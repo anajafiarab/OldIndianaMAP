@@ -1400,6 +1400,74 @@ const mm49Colors = {
   '6':   'rgb(247, 173, 195)',
   '7':   'rgb(252, 218, 230)'
 };
+const mm49Notes = {
+  'X':   { n1: 'Strip mines, quarries, made land, and large areas of artificial fill' },
+  'a':   { n1: 'Alluvium; silt, sand, and gravel deposits of and along present streams. Includes some colluvium along valley margins' },
+  'm':   { n1: 'Muck, peat, and marl' },
+  'bd':  { n1: 'Beach and dune sand along present and recently abandoned beaches' },
+  'ls':  { n1: 'Lake sand, beach sand, and slack-water sand and silt deposits of broad, shallow postglacial lakes. Includes much washed ablation drift and many small areas of dune sand' },
+  'lc':  { n1: 'Lake silt and clay; slack-water deposits of shallow postglacial lakes' },
+  's':   { n1: 'Dune sand' },
+  'bs':  { n1: 'Blanket sand; includes many small dune areas' },
+  'lo':  { n1: 'Loess; windblown silt. Mapped only where thicker than 5 feet (1.5 m)' },
+  'la':  { n1: 'Lake silt and clay; slack-water deposits of finger lakes adjacent to major outwash-carrying streams in southern Indiana' },
+  'o':   { n1: 'Undifferentiated outwash, mainly as valley train; sand and gravel. Atherton Formation in part' },
+  'of':  { n1: 'Outwash-fan deposits; sand and gravel' },
+  'op':  { n1: 'Intensely pitted outwash deposits, principally in fan form but including also some kame terrace. Sand and gravel' },
+  'g':   { n1: 'Ice-contact stratified drift; sand and gravel as isolated hills and ridges' },
+  'tg':  { n1: 'Mixed drift; till and stratified drift in chaotic form. In north-central Indiana, closely associated with units ts and tw' },
+  'tt':  { n1: 'Mixed drift; till and stratified drift in lineated form indicating collapse associated with subice tunnels and open ice-walled channels' },
+  'tw':  { n1: 'Clay-loam to silt-loam till of Wedron Formation, tw; areas of morainal topography, mw' },
+  'mw':  { n1: 'Clay-loam to silt-loam till of Wedron Formation, tw; areas of morainal topography, mw' },
+  'ts':  { n1: 'Loam to silty clay loam till, ts; areas of morainal topography, ms. Includes large areas of ablation drift and large-scale dead-ice landforms' },
+  'ms':  { n1: 'Loam to silty clay loam till, ts; areas of morainal topography, ms. Includes large areas of ablation drift and large-scale dead-ice landforms' },
+  'mc':  { n1: 'Silty clay-loam to clay-loam till of Lagro Formation, tc; areas of morainal topography, mc; thin clay-loam till over buried morainal topography, tc/m' },
+  'tc':  { n1: 'Silty clay-loam to clay-loam till of Lagro Formation, tc; areas of morainal topography, mc; thin clay-loam till over buried morainal topography, tc/m' },
+  'tc/m':{ n1: 'Silty clay-loam to clay-loam till of Lagro Formation, tc; areas of morainal topography, mc; thin clay-loam till over buried morainal topography, tc/m' },
+  'tv':  { n1: 'Loam till of Wedron Formation, tv; areas of morainal topography, mv. Includes a surface layer of loess 20 to 40 inches (0.5 to 1 m) thick' },
+  'mv':  { n1: 'Loam till of Wedron Formation, tv; areas of morainal topography, mv. Includes a surface layer of loess 20 to 40 inches (0.5 to 1 m) thick' },
+  'mb':  { n1: 'Loam till of Trafalgar Formation, tb; areas of morainal topography, mb; thin loam till over buried morainal topography, tb/m. Includes large areas of ablation drift and dead-ice landforms' },
+  'tb':  { n1: 'Loam till of Trafalgar Formation, tb; areas of morainal topography, mb; thin loam till over buried morainal topography, tb/m. Includes large areas of ablation drift and dead-ice landforms' },
+  'tb/m':{ n1: 'Loam till of Trafalgar Formation, tb; areas of morainal topography, mb; thin loam till over buried morainal topography, tb/m. Includes large areas of ablation drift and dead-ice landforms' },
+  'ta':  { n1: 'Loam till of Trafalgar Formation, ta; areas of morainal topography, ma. Includes a surface layer of loess 20 to 40 inches (0.5 to 1 m) thick' },
+  'ma':  { n1: 'Loam till of Trafalgar Formation, ta; areas of morainal topography, ma. Includes a surface layer of loess 20 to 40 inches (0.5 to 1 m) thick' },
+  'ru':  { n1: 'Upland silt complex; poorly stratified and poorly sorted sand and silt derived in part from underlying weathered material of varied origin and in part from windblown silt' },
+  'rl':  { n1: 'Lowland silt complex; poorly stratified sand and silt, in part alluvial and colluvial and in part windblown. Where present as terrace remnants in narrow valleys, this material has been assigned to the Prospect Formation' },
+
+  // Note 2 present (paleosol / loess cap)
+  'LC':  { n1: 'Lake silt and clay; terrace remnants of slack-water deposits of finger lakes adjacent to outwash-carrying streams',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+  '0':   { n1: 'Undifferentiated outwash, mainly as isolated scraps of valley train; sand and gravel',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+  'G':   { n1: 'Ice-contact stratified drift; sand and some gravel as isolated hills and ridges',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+  'TG':  { n1: 'Mixed drift; till and stratified drift in chaotic form',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+  'TN':  { n1: 'Loam till of Glasford Formation, northern source',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+  'TE':  { n1: 'Loam to sandy loam till of Jessup Formation, eastern source',
+           n2: 'In many places beyond the Wisconsinan glacial limit, materials mapped are capped by a thick relict (presumably Sangamonian) paleosol and a surface layer of loess as much as 5 feet (1.5 m) thick' },
+
+  // Bedrock units (Note 2 is the thin-cover statement)
+  '1':   { n1: 'Sandstone, shale, limestone, and coal of Middle Pennsylvanian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '2':   { n1: 'Sandstone, shale, and limestone of Late Mississippian and Early Pennsylvanian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '3':   { n1: 'Limestone of Middle Mississippian age overlain by regolith and colluvium as much as 5 feet (1.5 m) thick',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '3K':  { n1: 'Karst; many sinkholes, internal drainage, and regolith as much as 30 feet (10 m) thick over limestone of Middle Mississippian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '3T':  { n1: 'Terra rossa; red clayey regolith 5 to 50 feet (1.5 to 15 m) thick over limestone of Middle Mississippian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '4':   { n1: 'Siltstone and shale of Early to Middle Mississippian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '5':   { n1: 'Black shale of Middle Devonian to Early Mississippian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '6':   { n1: 'Limestone and dolomite of Silurian and Devonian age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' },
+  '7':   { n1: 'Shale and limestone of Late Ordovician age',
+           n2: 'Bedrock crops out or lies beneath a relatively thin cover of unconsolidated deposits. Beyond the glacial limit, deposits include regolith and colluvium that in part are pre-Quaternary; most have a surface layer of loess up to 5 feet (1.5 m) thick' }
+};
 
     function mm49Color(sym) {
       return mm49Colors[sym] || '#cccccc';
@@ -3028,11 +3096,13 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
         mapLink: layerDefs.mm49.mapLink,
         attrs: {
           'Symbol': p.SYMBOL || '—',
-          'Description': p.DESCRIPTIO || '—',
+          'Description': notes.n1 || p.DESCRIPTIO || '—',
+          'Note': notes.n2 || '',
           'Geologic Age': p.GEOLOGIC_A || '—',
           'Deposition': p.DEPOSITION || '—'
         }
       });
+      
     }
   });
 }
