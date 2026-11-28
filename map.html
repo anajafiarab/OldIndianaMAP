@@ -2968,21 +2968,21 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       }
     }
   });
-} else if (map.hasLayer(layerDefs.mm49.layer)) {
+} else if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
-    if (l.getBounds && l.getBounds().contains(e.latlng) && l.feature) {
+    if (l.feature && pointInPoly(e.latlng, l)) {
       const p = l.feature.properties;
       hits.push({
         layer: l,
         layerName: 'Surficial Geology (MM49)',
+        source: layerDefs.mm49.source,
+        mapLink: layerDefs.mm49.mapLink,
         attrs: {
           'Symbol': p.SYMBOL || '—',
           'Description': p.DESCRIPTIO || '—',
           'Geologic Age': p.GEOLOGIC_A || '—',
           'Deposition': p.DEPOSITION || '—'
-        },
-        source: layerDefs.mm49.source,
-        mapLink: layerDefs.mm49.mapLink
+        }
       });
     }
   });
