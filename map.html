@@ -12,6 +12,7 @@
   
   <style>
    * { box-sizing: border-box; }
+
 html, body {
   margin: 0;
   height: 100%;
@@ -499,6 +500,7 @@ html, body {
   color: #000 !important;
   background: rgba(255,255,255,0.85) !important;
 }
+
   </style>
 </head>
 <body>
@@ -1349,23 +1351,70 @@ async function loadMM49() {
     }
 
     // Placeholder color map — replace with SYMBOL → hex once sampled
-    const mm49Colors = {
-      // 'Al': '#ffcc99',
-      // 'At': '#ff9966',
-      // add the rest from the legend
-    };
+const mm49Colors = {
+  'X':   'rgb(220, 216, 214)',
+  'a':   'rgb(254, 254, 174)',
+  'm':   'rgb(133, 187, 239)',
+  'bd':  'rgb(252, 125, 133)',
+  'ls':  'rgb(253, 254, 161)',
+  'lc':  'rgb(197, 226, 125)',
+  's':   'rgb(252, 176, 121)',
+  'bs':  'rgb(253, 249, 211)',
+  'lo':  'rgb(252, 229, 114)',
+  'la':  'rgb(200, 244, 224)',
+  'o':   'rgb(253, 250, 252)',
+  'of':  'rgb(252, 205, 221)',
+  'op':  'rgb(252, 194, 178)',
+  'g':   'rgb(252, 130, 156)',
+  'tg':  'rgb(241, 162, 95)',
+  'tt':  'rgb(188, 150, 98)',
+  'tw':  'rgb(196, 216, 247)',
+  'mw':  'rgb(165, 181, 205)',
+  'ts':  'rgb(182, 114, 148)',
+  'ms':  'rgb(147, 97, 119)',
+  'mc':  'rgb(195, 186, 190)',
+  'tc':  'rgb(252, 247, 252)',
+  'tc/m':'rgb(221, 213, 220)',
+  'tv':  'rgb(189, 174, 211)',
+  'mv':  'rgb(163, 148, 175)',
+  'mb':  'rgb(204, 162, 180)',
+  'tb':  'rgb(247, 190, 217)',
+  'tb/m':'rgb(219, 180, 196)',
+  'ta':  'rgb(243, 125, 154)',
+  'ma':  'rgb(198, 110, 133)',
+  'ru':  'rgb(252, 242, 142)',
+  'rl':  'rgb(252, 170, 95)',
+  'LC':  'rgb(197, 190, 111)',
+  '0':   'rgb(247, 120, 132)',
+  'G':   'rgb(253, 96, 122)',
+  'TG':  'rgb(246, 101, 77)',
+  'TN':  'rgb(193, 159, 164)',
+  'TE':  'rgb(250, 176, 169)',
+  '1':   'rgb(219, 243, 220)',
+  '2':   'rgb(208, 245, 252)',
+  '3':   'rgb(168, 225, 251)',
+  '3K':  'rgb(205, 233, 235)',
+  '3T':  'rgb(203, 243, 251)',
+  '4':   'rgb(223, 252, 252)',
+  '5':   'rgb(200, 185, 214)',
+  '6':   'rgb(247, 173, 195)',
+  '7':   'rgb(252, 218, 230)'
+};
 
     function mm49Color(sym) {
       return mm49Colors[sym] || '#cccccc';
     }
 
     layerDefs.mm49.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-      style: f => ({
-        color: '#333',
-        weight: 0.4,
-        fillColor: mm49Color(f.properties.SYMBOL),
-        fillOpacity: 0.65
-      })
+style: f => {
+  const sym = (f.properties.SYMBOL || '').trim();
+  return {
+    color: '#000',
+    weight: 0.6,
+    fillColor: mm49Colors[sym] || '#cccccc',
+    fillOpacity: 0.7
+  };
+}
     });
   } finally {
     finishLoad();
