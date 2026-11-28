@@ -1064,6 +1064,8 @@ map.on('zoomend moveend', () => scaleDiv.update());
  // ──────────────────────────────────────────────
 // LAYER DEFINITIONS
 // ──────────────────────────────────────────────
+
+
 // Hydrogeologic cross-section lookup
 let hydrogeoUnits = {};
 fetch('data/hydrogeo-units.json')
@@ -1073,6 +1075,17 @@ fetch('data/hydrogeo-units.json')
 
   const layerDefs = {
 
+//Surficial Geology
+mm49: {
+  name: 'Surficial Geology (MM49)',
+  lazy: true,
+  load: loadMM49,
+  opacity: 0.65,
+  source: 'https://portal.igs.indiana.edu/arcgis/rest/services/Surficial_Geol_MM49_IN/FeatureServer',
+  mapLink: 'https://scholarworks.iu.edu/dspace/bitstreams/9f145342-5284-4f4c-9a7a-ed3224ba6ad4/download'
+},
+
+    // NIBI
   nibi: {
   name: 'Natl Index of Borehole Info',
   group: 'Geology',
@@ -1316,6 +1329,50 @@ spmsActive: {
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+//MM49 Loader
+async function loadMM49() {
+  if (layerDefs.mm49.layer) return;
+  startLoad('Surficial Geology (MM49)');
+
+  try {
+    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Surficial_Geol_MM49_IN/FeatureServer/0/query';
+    let all = [], offset = 0, page = 1000;
+
+    while (true) {
+      const url = `${base}?where=1%3D1&outFields=*&f=geojson&outSR=4326&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
+      const data = await (await fetch(url)).json();
+      if (data.features && data.features.length) {
+        all = all.concat(data.features);
+        offset += data.features.length;
+      }
+      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) break;
+    }
+
+    // Placeholder color map — replace with SYMBOL → hex once sampled
+    const mm49Colors = {
+      // 'Al': '#ffcc99',
+      // 'At': '#ff9966',
+      // add the rest from the legend
+    };
+
+    function mm49Color(sym) {
+      return mm49Colors[sym] || '#cccccc';
+    }
+
+    layerDefs.mm49.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+      style: f => ({
+        color: '#333',
+        weight: 0.4,
+        fillColor: mm49Color(f.properties.SYMBOL),
+        fillOpacity: 0.65
+      })
+    });
+  } finally {
+    finishLoad();
+  }
+}
+
+//NIBI Loader
 async function loadNIBI() {
   const def = layerDefs.nibi;
   if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
@@ -2368,6 +2425,7 @@ async function addLayer(id) {
   if (id === 'glacial') await loadGlacial();
   if (id === 'karst') await loadKarst();
   if (id === 'liq') await loadLiq();
+  if (id === 'mm49') await loadMM49();
 
   const def = layerDefs[id];
   if (def.layer && !map.hasLayer(def.layer)) {
@@ -2910,6 +2968,24 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       }
     }
   });
+} else if (map.hasLayer(layerDefs.mm49.layer)) {
+  layerDefs.mm49.layer.eachLayer(l => {
+    if (l.getBounds && l.getBounds().contains(e.latlng) && l.feature) {
+      const p = l.feature.properties;
+      hits.push({
+        layer: l,
+        layerName: 'Surficial Geology (MM49)',
+        attrs: {
+          'Symbol': p.SYMBOL || '—',
+          'Description': p.DESCRIPTIO || '—',
+          'Geologic Age': p.GEOLOGIC_A || '—',
+          'Deposition': p.DEPOSITION || '—'
+        },
+        source: layerDefs.mm49.source,
+        mapLink: layerDefs.mm49.mapLink
+      });
+    }
+  });
 }
 }); // closes active.forEach
 
@@ -2988,6 +3064,10 @@ if (h.source) {
     html += `Source: <a href="${url}" target="_blank" style="color:#3d5c3d;">${label}</a>`;
     html += `</div>`;
   }
+}
+// Full MM49 map (with cross sections)
+if (h.mapLink) {
+  html += `<div style="margin-top:6px; font-size:11px;"><a href="${h.mapLink}" target="_blank" rel="noopener" style="color:#113d43;">Open original MM49 map (with cross sections)</a></div>`;
 }
 // INDOT request form for NBI
 if (h.requestForm) {
@@ -3150,6 +3230,7 @@ if (map.hasLayer(lidarHS)) {
        <!-- <div class="basemap-item" data-add="landslides-hw">Landslide Inventory (Highways)</div>-->
         <div class="basemap-item" data-add="landslides">Landslide Inventory</div>
         <div class="basemap-item" data-add="nibi">Natl Index of Borehole Info</div>
+        <div class="basemap-item" data-add="mm49">Surficial Geology (MM49)</div>
         <div class="basemap-item" data-add="thickness">Unconsolidated Thickness Contours</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
