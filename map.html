@@ -2474,7 +2474,7 @@ let princetonDescriptions = {};
 fetch('princeton_descriptions.json')
   .then(r => r.json())
   .then(data => { princetonDescriptions = data; });
-  
+
 const princetonColors = {
   Pmc: '#62AFE5',
   Psh: '#5CA4D4',
@@ -3225,7 +3225,8 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
               'Name': info.name || p.unit_name || '—',
               'Age': info.age || p.age || '—',
               'Description': info.description || '—'
-            }
+            },
+            source: 'Source: Modified from <a href="https://doi.org/10.14434/ijes.v6i1.37100" target="_blank">IJES v6i1.37100</a> (reduced file for web use)'
           });
         }
       }
@@ -3309,6 +3310,10 @@ if (h.source) {
     html += `</div>`;
   }
 }
+//Princeton Bedrock source link    
+if (h.source) {
+      html += `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">${h.source}</div>`;
+    }
 // Full MM49 map (with cross sections)
 if (h.mapLink) {
   html += `<div style="margin-top:6px; font-size:11px;"><a href="${h.mapLink}" target="_blank" rel="noopener" style="color:#113d43;">Open original MM49 map (with cross sections)</a></div>`;
