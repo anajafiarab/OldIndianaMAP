@@ -3299,35 +3299,23 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       }
     });
   } else // WashJasper identify
+// WashJasper identify
 if (layerDefs.washjasper.layer && map.hasLayer(layerDefs.washjasper.layer)) {
   layerDefs.washjasper.layer.eachLayer(l => {
-    if (l.getBounds && l.getBounds().contains(e.latlng)) {
-      const pt = e.latlng;
-      let inside = false;
-      const rings = l.feature.geometry.coordinates[0];
-      for (let i = 0, j = rings.length - 1; i < rings.length; j = i++) {
-        const xi = rings[i][1], yi = rings[i][0];
-        const xj = rings[j][1], yj = rings[j][0];
-        if (((yi > pt.lng) !== (yj > pt.lng)) &&
-            (pt.lat < (xj - xi) * (pt.lng - yi) / (yj - yi) + xi)) {
-          inside = !inside;
-        }
-      }
-      if (inside) {
-        const unit = l.feature.properties.MapUnit || '—';
-        const info = (window.washjasperDescs || {})[unit] || {};
-        hits.push({
-          layer: l,
-          layerName: 'Washington-Jasper Quaternary Geology',
-          attrs: {
-            'Map Unit': unit,
-            'Formation': info.formation || '—',
-            'Description': info.description || '—'
-          },
-          sourceText: 'Source: Modified from Hasenmueller and others, 2023, IJES v5i1.36220 (reduced file for web use)',
-          sourceUrl: 'https://doi.org/10.14434/ijes.v5i1.36220'
-        });
-      }
+    if (l.feature && pointInPoly(e.latlng, l)) {
+      const unit = l.feature.properties.MapUnit || '—';
+      const info = (window.washjasperDescs || {})[unit] || {};
+      hits.push({
+        layer: l,
+        layerName: 'Washington-Jasper Quaternary Geology',
+        attrs: {
+          'Map Unit': unit,
+          'Formation': info.formation || '—',
+          'Description': info.description || '—'
+        },
+        sourceText: 'Source: Modified from Hasenmueller and others, 2023, IJES v5i1.36220 (reduced file for web use)',
+        sourceUrl: 'https://doi.org/10.14434/ijes.v5i1.36220'
+      });
     }
   });
 }
