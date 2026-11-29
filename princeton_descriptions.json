@@ -1,0 +1,42 @@
+{
+  "Pmc": {
+    "name": "Upper McLeansboro Group",
+    "age": "upper Desmoinesian and Missourian",
+    "description": "The McLeansboro Group (upper Desmoinesian and Missourian) extends from the top of the Danville Coal Member of the Dugger Formation to the top of the Pennsylvanian sequence (IGNIS). This group consists, in descending order, of the Mattoon Formation, Bond Formation, Patoka Formation, and Shelburn Formation. In the Princeton quadrangle, the McLeansboro Group does not include the entire section because of erosional truncation, and the upper extent is defined by the boundary between the bedrock and unconsolidated sediments. Shale and sandstone make up the majority of this sequence in this area, but minor amounts of siltstone, limestone, clay, and coal also are present."
+  },
+  "Psh": {
+    "name": "Shelburn Formation",
+    "age": "upper Desmoinesian",
+    "description": "The Shelburn Formation (upper Desmoinesian) is the lowermost formation of the McLeansboro Group and is underlain by the Danville Coal Member of the Dugger Formation (IGNIS). It includes sandstone, shale, siltstone, and thin, discontinuous coal beds (Burger and Wier, 1970). Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~180 ft (54.8 m). The upper boundary of this formation is defined by the West Franklin Limestone Member, a rather laterally extensive horizon whose middle layer marks the boundary between the Desmoinesian and Missourian Stages (~306 Ma) (Peppers, 1996; DiMichele and others, 2023)."
+  },
+  "Pd": {
+    "name": "Dugger Formation",
+    "age": "Desmoinesian",
+    "description": "The Dugger Formation (Desmoinesian) is the uppermost unit in the Carbondale Group, with the upper boundary at the top of the Danville Coal Member, and the lower boundary at the top of the underlying Springfield Coal Member of the Petersburg Formation (IGNIS). It includes, in descending order, the Danville Coal Member, Hymera Coal Member, Herrin Coal Member, and Bucktown Coal Member. The coals are underlain by paleosols and overlain either by marine organic-matter-rich shales or non-marine shales (e.g., Dykersburg Shale Member). Limestone horizons are also locally present. Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~150 ft (45.7 m)."
+  },
+  "Ppb": {
+    "name": "Petersburg Formation",
+    "age": "Desmoinesian",
+    "description": "The Petersburg Formation (Desmoinesian) includes a rock sequence between the top of the Springfield Coal Member and the top of the Survant Coal Member of the Linton Formation (IGNIS). It contains two coal members, the Springfield Coal Member and the Houchin Creek Coal Member; limestone horizons (e.g., Stendal Limestone Member); and both widespread marine (e.g., Excello Shale Member) and local non-marine shale layers. Siltstone, sandstone, and paleosols also are present. The interval between the Springfield and Houchin Creek coals consists of prodelta shales, coarsening-upward bay-fill sequences of shale and fine-grained sandstone, and fining-upward fluvial sandstone (e.g., Eggert and Adams, 1985). The interval between the Houchin Creek and the Survant consists dominantly of upward-coarsening progradational sequences with some upward-fining channel-fill sediments (Mastalerz and others, 2019). Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~120 ft (36.6 m)."
+  },
+  "Pl": {
+    "name": "Linton Formation",
+    "age": "Desmoinesian",
+    "description": "The Linton Formation (Desmoinesian) is the lowermost formation in the Carbondale Group, with the upper boundary at the top of the Survant Coal Member and the lower boundary at the base of the Seelyville Coal Member (IGNIS). It includes three coal members, in descending order: the Survant Coal Member, Colchester Coal Member, and Seelyville Coal Member. It also includes sandstone (Coxville Sandstone Member), shale (Mecca Quarry Shale Member and other unnamed horizons), and limestone (Velpen Limestone Member). Lateral lithologic variations and changes in thicknesses of lithological units of this formation are common (Burger, 1970). Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~130 ft (39.6 m)."
+  },
+  "Pst": {
+    "name": "Staunton Formation",
+    "age": "lower Desmoinesian",
+    "description": "The Staunton Formation (lower Desmoinesian) is the uppermost formation of the Raccoon Creek Group, bounded on the top by the base of the Seelyville Coal Member (IGNIS). The Staunton Formation consists of sandstone and shale and several formally unnamed coal beds. The coal beds are generally of little areal extent and vary in quality and thickness. The three formally named members of the Staunton Formation are limestones: the Silverwood Limestone Member, the Holland Limestone Member, and the Perth Limestone Member. The Perth Limestone occurs at or near the base of the Staunton Formation, at or close to the boundary between the Atokan and Desmoinesian Stages (~312 Ma) (Peppers, 1996; DiMichele and others, 2015). Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~120 ft (26.6 m)."
+  },
+  "Pbz": {
+    "name": "Brazil Formation",
+    "age": "Atokan",
+    "description": "The Brazil Formation (Atokan) is bounded by the top of the laterally contiguous Minshall Coal Member and Buffaloville Coal Member and at the bottom by the base of the Lower Block Coal Member (IGNIS). This formation consists of shale, sandstone, underclay, and coal. In descending order, the three named coal members are the Minshall/Buffaloville Coal Member, Upper Block Coal Member, and Lower Block Coal Member. The top of the Minshall/Buffaloville Coal Member is an important stratigraphic boundary marking the end of the Atokan Stage (Peppers, 1996; DiMichele and others, 2015). Coal seams of the Brazil Formation locally host high-quality, low-sulfur coal (Mastalerz and others, 2009). The Brazil Formation lithological units vary in thickness and extent, making correlations of units difficult (e.g., Kvale and others, 2004). Within the Princeton quadrangle, the thickness of this formation ranges from zero (subcrop) to ~90 ft (27.4 m)."
+  },
+  "Pm": {
+    "name": "Mansfield Formation",
+    "age": "Atokan, Morrowan",
+    "description": "The top of the Mansfield Formation (Atokan, Morrowan) is marked by the base of the Lower Block Coal Member. At its base, the formation rests unconformably on Mississippian rocks (Hutchison, 1970). The lowermost part of the Mansfield commonly consists of sandstone, which is generally cross-bedded and contains a quartz-pebble and chert conglomerate in places, but it also includes dark carbonaceous shale in many places (Hutchison and Hasenmueller, 1986). The seven named members of the Mansfield Formation, in descending order, are the Shady Lane Coal Member, Lead Creek Limestone Member, Mariah Hill Coal Member, Blue Creek Coal Member, Pinnick Coal Member, St. Meinrad Coal Member, and French Lick Coal Member. Coals of this formation are thin and discontinuous. The lower part of the Mansfield Formation belongs to the Morrowan Stage, and the upper part to the Atokan Stage (Peppers, 1996). Within the Princeton quadrangle, the thickness of this formation ranges from 50 ft (15.2 m) to ~800 ft (243.8 m) (Droste and Furer, 1995)."
+  }
+}

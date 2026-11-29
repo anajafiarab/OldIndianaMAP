@@ -2469,6 +2469,22 @@ function refreshSoils() {
 }
 
 map.on('moveend', refreshSoils);
+// Princeton Preloader
+let princetonDescriptions = {};
+fetch('princeton_descriptions.json')
+  .then(r => r.json())
+  .then(data => { princetonDescriptions = data; });
+  
+const princetonColors = {
+  Pmc: '#62AFE5',
+  Psh: '#5CA4D4',
+  Pd:  '#5298C3',
+  Ppb: '#4C8BB6',
+  Pl:  '#4480A5',
+  Pst: '#3C7193',
+  Pbz: '#366783',
+  Pm:  '#325A74'
+};
 
 // Princeton Loader (lazy)
 async function loadPrinceton() {
@@ -2479,8 +2495,15 @@ async function loadPrinceton() {
   if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
 
   def.layer = L.geoJSON(data, {
-    style: { color: '#555', weight: 0.8, fillOpacity: def.opacity * 0.5, fillColor: '#a67c52' },
-
+    style: f => {
+      const unit = f.properties.MapUnit;
+      return {
+        color: '#333',
+        weight: 0.6,
+        fillOpacity: def.opacity * 0.55,
+        fillColor: princetonColors[unit] || '#a67c52'
+      };
+    }
   });
 
   if (active.includes('princeton')) def.layer.addTo(map);
@@ -3175,6 +3198,7 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
     }
   });
 } else   // Princeton bedrock identify
+    // Princeton bedrock identify
   if (layerDefs.princeton.layer && map.hasLayer(layerDefs.princeton.layer)) {
     layerDefs.princeton.layer.eachLayer(l => {
       if (l.getBounds && l.getBounds().contains(e.latlng)) {
@@ -3191,14 +3215,16 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
         }
         if (inside) {
           const p = l.feature.properties;
+          const unit = p.MapUnit;
+          const info = princetonDescriptions[unit] || {};
           hits.push({
             layer: l,
             layerName: 'Princeton Bedrock',
             attrs: {
-              'Map Unit': p.MapUnit || '—',
-              'Name': p.unit_name || '—',
-              'Age': p.age || '—',
-              'Description': p.description || '—'
+              'Map Unit': unit || '—',
+              'Name': info.name || p.unit_name || '—',
+              'Age': info.age || p.age || '—',
+              'Description': info.description || '—'
             }
           });
         }
