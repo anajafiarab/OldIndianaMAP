@@ -2099,35 +2099,51 @@ async function loadLandslides() {
 }
 
 //Bedrock Preloader
+// Bedrock colors from original MM48 legend (STRATA codes)
 const bedrockColors = {
-  'Coldwater Shale': '#8B7D6B',
-  'Ellsworth Shale': '#6B8E23',
-  'Antrim Shale': '#2F4F4F',
-  'Wabash Formation': '#4682B4',
-  'Muscatatuck Group': '#DAA520',
-  'New Albany Shale': '#1C1C1C',
-  'Pleasant Mills Formation': '#5F9EA0',
-  'Borden Group': '#CD853F',
-  'Raccoon Creek Group': '#8B4513',
-  'Louisville Limestone through Brassfield Limestone, or Salamonie Dolomite, Cataract Formation, and Brassfield Limestone': '#87CEEB',
-  'Ordovician rocks undifferentiated': '#9370DB',
-  'Bond Formation': '#A0522D',
-  'West Baden Group': '#B8860B',
-  'Buffalo Wallow Group': '#D2691E',
-  'Carbondale Group': '#696969',
-  'Blue River Group': '#F0E68C',
-  'Stephensport Group': '#BC8F8F',
-  'Patoka and Shelburn Formations': '#778899',
-  'Mattoon Formation': '#556B2F',
-  'Lake': '#ADD8E6'
+  'P5': '#8EB77A',
+  'P4': '#B3DD8A',
+  'P3': '#C8EBA9',
+  'P2': '#B6E2A7',
+  'P1': '#C9EFC9',
+  'M6': '#8CD9FC',
+  'M5': '#C5EEFC',
+  'M4': '#6FAED5',
+  'M3': '#D8F9FD',
+  'M2': '#ABE3FA',
+  'M1': '#F5FEFE',
+  'M':  '#F5FDFD',
+  'R':  '#FFFFFE',
+  'Dm': '#B3C4F4',
+  'dM': '#B8C7F4',
+  'D2': '#AFA2D6',
+  'D':  '#DEDBF6',
+  'D1': '#DDDAF3',
+  'Da': '#D88AB8',
+  'S3': '#C0B4E7',
+  'S2': '#B8B4E5',
+  'Sa': '#DBA5DA',
+  'S':  '#DDB5E7',
+  'S1': '#E0B7E8',
+  'O4': '#FAD2EA',
+  'OC': '#FBC1DC',
+  'O3': '#FEFAFE',
+  'O':  '#FDC5E1',
+  'O2': '#F9BBDC',
+  'Ob': '#FD8DBA',
+  'O1': '#FC8BBA',
+  'CO': '#FBC292',
+  'Cb': '#FAA386',
+  'Ca': '#FB9572',
+  'Pc': '#997F71'
 };
 
 function getBedrockStyle(feature) {
-  const unit = (feature.properties.ROCK_UNITS || '').trim();
-  const color = bedrockColors[unit] || '#CCCCCC';
+  const code = (feature.properties.STRATA || '').trim();
+  const color = bedrockColors[code] || '#CCCCCC';
   return {
-    color: '#444',
-    weight: 0.6,
+    color: '#000000',      // black boundaries
+    weight: 0.7,
     fillColor: color,
     fillOpacity: 1
   };
