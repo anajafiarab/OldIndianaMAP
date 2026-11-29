@@ -1328,6 +1328,8 @@ spmsActive: {
 },
 princeton: {
   name: 'Princeton Bedrock (100k)',
+  lazy: true,
+  load: loadPrinceton,
   group: 'Geology',
   opacity: 0.6,
   layer: null,
@@ -3176,7 +3178,37 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       });
     }
   });
-}
+} else if (layerDefs.princeton.layer && map.hasLayer(layerDefs.princeton.layer)) {
+    layerDefs.princeton.layer.eachLayer(l => {
+      if (l.getBounds && l.getBounds().contains(e.latlng)) {
+        // simple point-in-polygon check for the reduced polygons
+        const pt = e.latlng;
+        let inside = false;
+        const rings = l.feature.geometry.coordinates[0];
+        for (let i = 0, j = rings.length - 1; i < rings.length; j = i++) {
+          const xi = rings[i][1], yi = rings[i][0];
+          const xj = rings[j][1], yj = rings[j][0];
+          if (((yi > pt.lng) !== (yj > pt.lng)) &&
+              (pt.lat < (xj - xi) * (pt.lng - yi) / (yj - yi) + xi)) {
+            inside = !inside;
+          }
+        }
+        if (inside) {
+          const p = l.feature.properties;
+          hits.push({
+            layer: l,
+            layerName: 'Princeton Bedrock',
+            attrs: {
+              'Map Unit': p.MapUnit || '—',
+              'Name': p.Name || '—',
+              'Age': p.Age || '—',
+              'Description': p.Description || '—'
+            }
+          });
+        }
+      }
+    });
+  }
 }); // closes active.forEach
 
   document.getElementById('legend-btn').click();
