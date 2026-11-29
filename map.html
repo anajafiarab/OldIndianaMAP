@@ -3089,6 +3089,7 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
       const p = l.feature.properties;
+      const notes = mm49Notes[p.SYMBOL] || {};   // ← this line was missing
       hits.push({
         layer: l,
         layerName: 'Surficial Geology (MM49)',
@@ -3102,7 +3103,6 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
           'Deposition': p.DEPOSITION || '—'
         }
       });
-      
     }
   });
 }
