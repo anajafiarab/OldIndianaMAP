@@ -1335,7 +1335,16 @@ princeton: {
   layer: null,
   reducedUrl: 'princeton_units_reduced.geojson',
   source: 'https://igws.indiana.edu/IGSMap/ (GM_MapUnitPolys + GM_DescriptionOfMapUnits)'
-}
+},
+washjasper: {
+  name: 'Quaternary Geology – Washington-Jasper',
+  lazy: true,
+  load: loadWashjasper,
+  url: 'washjasper_reduced.geojson',
+  colorField: 'MapUnit',
+  source: 'Modified from Antinao et al. (2023) Quaternary Geology of the Washington-Jasper Area (https://doi.org/10.14434/ijes.v5i1.36220) — reduced file for web use',
+  opacity: 0.7
+},
 
 };
 
@@ -2209,7 +2218,7 @@ async function loadBedrock250() {
     layerDefs.bedrock250.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
 style: function (f) {
   const code = (f.properties.Unit || '').trim();
-  console.log('Unit:', JSON.stringify(code), '→', bedrockColors[code]);
+  //console.log('Unit:', JSON.stringify(code), '→', bedrockColors[code]);
   const color = bedrockColors[code] || '#CCCCCC';
   return {
     color: '#000000',
@@ -2508,6 +2517,30 @@ async function loadPrinceton() {
 
   if (active.includes('princeton')) def.layer.addTo(map);
 }
+
+// WashJasper Loader (lazy)
+async function loadWashjasper() {
+  const def = layerDefs.washjasper;
+  if (def.layer) return;                 // already loaded
+
+  const r = await fetch('washjasper_reduced.geojson');
+  const data = await r.json();
+
+  def.layer = L.geoJSON(data, {
+    style: f => ({
+      color: '#333',
+      weight: 0.6,
+      fillOpacity: def.opacity * 0.55,
+      fillColor: '#a8d5a2'               // temporary — replace with color map later
+    }),
+    onEachFeature: (f, l) => {
+      const mu = f.properties.MapUnit || f.properties.Label || '';
+      if (mu) l.bindTooltip(mu, { sticky: true, className: 'unit-label' });
+    }
+  });
+
+  if (active.includes('washjasper')) def.layer.addTo(map);
+}
 //End of layer loaders
 
 
@@ -2634,6 +2667,8 @@ async function addLayer(id) {
   if (id === 'liq') await loadLiq();
   if (id === 'mm49') await loadMM49();
   if (id === 'princeton') await loadPrinceton();
+  if (id === 'washjasper') await loadWashjasper();
+
 
   const def = layerDefs[id];
   if (def.layer && !map.hasLayer(def.layer)) {
@@ -3489,7 +3524,9 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="nibi">Natl Index of Borehole Info</div>
         <div class="basemap-item" data-add="mm49">Surficial Geology (MM49)</div>
         <div class="basemap-item" data-add="thickness">Unconsolidated Thickness Contours</div>
+        <div style="font-weight:bold; margin:12px 0 4px;">Detailed Geologic Maps</div>
         <div class="basemap-item" data-add="princeton">Princeton Bedrock (100k)</div>
+        <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
       <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
