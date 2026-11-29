@@ -1331,25 +1331,8 @@ spmsActive: {
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
-//MM49 Loader
-async function loadMM49() {
-  if (layerDefs.mm49.layer) return;
-  startLoad('Surficial Geology (MM49)');
 
-  try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Surficial_Geol_MM49_IN/FeatureServer/0/query';
-    let all = [], offset = 0, page = 1000;
-
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=*&f=geojson&outSR=4326&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
-      }
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) break;
-    }
-
+//MM49 Preloader
     // Placeholder color map — replace with SYMBOL → hex once sampled
 const mm49Colors = {
   'X':   'rgb(220, 216, 214)',
@@ -1472,6 +1455,26 @@ const mm49Notes = {
     function mm49Color(sym) {
       return mm49Colors[sym] || '#cccccc';
     }
+//MM49 Loader
+async function loadMM49() {
+  if (layerDefs.mm49.layer) return;
+  startLoad('Surficial Geology (MM49)');
+
+  try {
+    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Surficial_Geol_MM49_IN/FeatureServer/0/query';
+    let all = [], offset = 0, page = 1000;
+
+    while (true) {
+      const url = `${base}?where=1%3D1&outFields=*&f=geojson&outSR=4326&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
+      const data = await (await fetch(url)).json();
+      if (data.features && data.features.length) {
+        all = all.concat(data.features);
+        offset += data.features.length;
+      }
+      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) break;
+    }
+
+
 
     layerDefs.mm49.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
 style: f => {
