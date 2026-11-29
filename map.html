@@ -2518,6 +2518,27 @@ async function loadPrinceton() {
   if (active.includes('princeton')) def.layer.addTo(map);
 }
 
+//WashJasper Preloader
+const washjasperColors = {
+  'Qml':  '#c7c75a',
+  'Qma':  '#fef9c2',
+  'Qma1': '#e6e65a',
+  'Qae':  '#caf296',
+  'Qas':  '#78be78',
+  'Qac':  '#defabe',
+  'Qal':  '#a0de6e',
+  'Qao':  '#bed28c',
+  'Qj':   '#beb782',
+  'Qje':  '#be966e',
+  'Qjc':  '#beaa51',
+  'Qjd':  '#e6ca96',
+  'Qjo':  '#ffca8e',
+  'Qjs':  '#a0a08c',
+  'Qjl':  '#d2aa96',
+  'Qp':   '#ff9696',
+  'PM':   '#63abde',
+  'XX':   '#fbe6e6'
+};
 // WashJasper Loader (lazy)
 async function loadWashjasper() {
   const def = layerDefs.washjasper;
@@ -2527,12 +2548,15 @@ async function loadWashjasper() {
   const data = await r.json();
 
   def.layer = L.geoJSON(data, {
-    style: f => ({
-      color: '#333',
-      weight: 0.6,
-      fillOpacity: def.opacity * 0.55,
-      fillColor: '#a8d5a2'               // temporary — replace with color map later
-    }),
+style: f => {
+  const unit = f.properties.MapUnit;
+  return {
+    color: '#333',
+    weight: 0.6,
+    fillOpacity: def.opacity * 0.55,
+    fillColor: washjasperColors[unit] || '#ccc'
+  };
+},
     onEachFeature: (f, l) => {
       const mu = f.properties.MapUnit || f.properties.Label || '';
       if (mu) l.bindTooltip(mu, { sticky: true, className: 'unit-label' });
@@ -2541,6 +2565,7 @@ async function loadWashjasper() {
 
   if (active.includes('washjasper')) def.layer.addTo(map);
 }
+
 //End of layer loaders
 
 

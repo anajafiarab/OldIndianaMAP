@@ -1,0 +1,74 @@
+{
+  "Qml": {
+    "formation": "Martinsville Formation (Holocene) – Paludal and lacustrine deposits",
+    "description": "Silt and fine sand interbedded with gyttja. Organic-rich sediments occur in saturated depressions, reflecting the poorly drained morphology developed in slackwater swamps, blocked by larger alluvial channels. Thickness ranges from less than 3 ft in abandoned swales to ~50 ft in deeply entrenched channels excavated during low phases of White and Patoka River excavation and backfilled during the Holocene. Beyond 5 ft deep, sediments might contain late-glacial deposits that grade upward into independently. Back swamp stacks are associated with successively younger deposits behind alluvial Holocene deposition. The unit includes sandy alluvial facies toward the base, too small to be mapped overbank deposits along the Patoka River."
+  },
+  "Qma": {
+    "formation": "Martinsville Formation (Holocene) – Alluvial deposits",
+    "description": "Silt, sand, and minor gravel in the bed and alluvial plain of modern river valleys. Alluvial channels are channels, with thickness up to 50 ft, mostly backfilled during the Holocene. Sediments mapped as Qma incised into Illinoian and Wisconsin sediments. Fine-grained alluvium and organic silt accumulated in might comprise interspersed units of Qml and Qma that are too small to be mapped independently. Beyond 5 ft deep, sediments might contain late-glacial deposits that grade upward into Holocene deposition. Qma1: 10-ft terraces developed at Patoka River east of Jasper and White River near Portersville."
+  },
+  "Qma1": {
+    "formation": "Martinsville Formation (Holocene) – Alluvial deposits",
+    "description": "Silt, sand, and minor gravel in the bed and alluvial plain of modern river valleys. Alluvial channels are channels, with thickness up to 50 ft, mostly backfilled during the Holocene. Sediments mapped as Qma incised into Illinoian and Wisconsin sediments. Fine-grained alluvium and organic silt accumulated in might comprise interspersed units of Qml and Qma that are too small to be mapped independently. Beyond 5 ft deep, sediments might contain late-glacial deposits that grade upward into Holocene deposition. Qma1: 10-ft terraces developed at Patoka River east of Jasper and White River near Portersville."
+  },
+  "Qae": {
+    "formation": "Atherton Formation (late Pleistocene) – Aeolian sand deposits",
+    "description": "Fine-grained sand that accumulated in dune deposits along major sand transport corridors in the White River during the late Wisconsin Glacial Episode. Irregular dune topography tops the landscape. Thickness of 10 to 20 ft"
+  },
+  "Qas": {
+    "formation": "Atherton Formation (late Pleistocene) – Loess",
+    "description": "Loess Silt that accumulated on broad plains and upland landscapes of south-central Indiana during the peak and immediately following deglaciation by the Lake Michigan and Huron-Erie Lobes of the Laurentide Ice Sheet. Peoria Loess Member. Brown to yellow, massive, with thickness of 5 to 10 ft in the western map area, thinning to the east. Might contain Qje silt toward the base (equivalent to the Loveland and Farmdale Loess members of the Atherton Formation according to Wayne, 1963; the latter is equivalent to the Roxana silt as defined in Illinois by Follmer, 1983)."
+  },
+  "Qac": {
+    "formation": "Atherton Formation (late Pleistocene) – Colluvium and alluvial fan deposits",
+    "description": "Silt, sand, and minor gravel, deposited in coalesced wedges and fans on drainage outlets and along hollows, gullies and erosional edges across the Illinoian till and lacustrine deposits. This unit also appears along the margins of sluiceways in the White River corridor. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation. Thickness not exceeding 15 to 25 ft. Most landform development and sediment deposition in the Illinoian glaciated areas likely started in pulses immediately following deglaciation in late Illinoian time, and colluvial development continued during the late Wisconsin. This unit includes loess-rich colluvium units, but the morphology is dictated by colluvial deposition. Along the White River corridor, a late-Wisconsin age is inferred for most of the landforms associated with the unit."
+  },
+  "Qal": {
+    "formation": "Atherton Formation (late Pleistocene) – Lacustrine deposits",
+    "description": "Silt, sand, and minor gravel deposited in ponded streams during the Wisconsin glacifluvial aggradation event that obstructed many smaller tributaries in the area. Thickness up to 50 ft (15 m)."
+  },
+  "Qao": {
+    "formation": "Atherton Formation (late Pleistocene) – Valley train outwash deposits",
+    "description": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel. Larger channelized beds fill the White River valley, covered by unit Qma. Unit includes silt, sand, and minor gyttja in depressions. The sediments comprise glacial outwash, 20 to >100 ft thick, locally interbedded with alluvial fan and colluvial sediments, mostly deposited in distal areas of the meltwater valley train channels associated with the Last Glacial Maximum."
+  },
+  "Qj": {
+    "formation": "Jessup Formation (middle Pleistocene) – Undifferentiated",
+    "description": "Fine-grained sand and silt deposited by glacial and glacilacustrine processes associated with an advance of the Laurentide Ice Sheet during the Illinoian Episode. The Sangamon Geosol (Follmer, 1983) is developed on all units of the Jessup Formation. Thickness of 10 to 20 ft."
+  },
+  "Qje": {
+    "formation": "Jessup Formation (middle Pleistocene) – Aeolian deposits",
+    "description": "Fine-grained sand and silt that accumulated in dune and sand sheet deposits and as a mantle of loess. Silt (loess) beds included in this unit toward the west portion of the map area cover the landscape immediately below unit Qas, therefore lacking surface expression. The coarser facies deposited along major sand transport corridors, topping sediments deposited in the ice-marginal lake developed from Ireland to Haysville during the late Illinoian Glacial Episode. Irregular dune topography tops the landscape. Thickness of 10 to 20 ft."
+  },
+  "Qjc": {
+    "formation": "Jessup Formation (middle Pleistocene) – Colluvium and alluvial fan deposits",
+    "description": "Silt, sand, and minor gravel, deposited in coalesced wedges and fans in hollows, gullies, and erosional edges across bedrock valleys on the east side of the map area. These deposits were incised during deposition of Atherton Formation units Qac and Qao. Thickness not exceeding 15 to 25 ft."
+  },
+  "Qjd": {
+    "formation": "Jessup Formation (middle Pleistocene) – Diamicton and glaciolacustrine complex beds",
+    "description": "Stratified and massive clay loam, silt-clay loam, silty clay diamicton with some stratified clay, silt, and sand and gravel deposits. Interpreted as subglacial till deposits and ice- marginal debris flows, including some glaciolacustrine pockets, associated with an advance of the Laurentide Ice Sheet, culminating in a moraine ridge that can be followed from Algiers to Haysville. Glaciolacustrine facies in the proglacial environment that grade into this unit, toward the top of the stratigraphic package, are included in unit Qjl. Diamicton units are 15 to 30 ft thick."
+  },
+  "Qjo": {
+    "formation": "Jessup Formation (middle Pleistocene)",
+    "description": "Sand and gravel. Unit associated with Illinoian Episode glaciofluvial terraces along the of Hindostan Falls. Glaciofluvial terraces along the East Fork White River valley and East Fork White River and West Boggs Creek valleys, including the paleomeander north tributaries are graded to the main glacial Lake Patoka basin. Generally greater than 30 ft thick, up to 115 ft thick within the Hindostan Falls paleomeander. One isolated occurrence of unit northeast of Montgomery is a kame deposit associated with ice disintegration during glacier retreat from the maximum Illinoian Episode glacial limit."
+  },
+  "Qjs": {
+    "formation": "Jessup Formation (middle Pleistocene)",
+    "description": "Medium-grained sand and fine gravel deposited along a fringe north of Jasper, against sandstone hills to the east. Interpreted as a kame terrace on a fast advance of the Laurentide Ice Sheet during the Illinoian Episode, before the building of the moraine developed at Algiers. Thickness of 20 to 25 ft."
+  },
+  "Qjl": {
+    "formation": "Jessup Formation (middle Pleistocene)",
+    "description": "Stratified silt and sand, and minor clay and gravel deposits. Proglacial glaciolacustrine sediment that accumulated in front of the ice margin. Coarsening upward sequence from silt to sand, capped by clay diamicton in many areas north of the White River and inbound of the ice margin defined by the moraine ridge running from Algiers to Portersville. Includes nearshore, colluvial, and fan-delta facies, with strictly lacustrine facies occurring under a sand cap near Ireland and Jasper. Variable thickness depends on accommodating space created by former topography. Sequence exceeds 100 ft in some sections, covering a deep bedrock valley that holds buried sand and gravel deposits that extend 50 ft deeper into the thalweg buried under the Illinoian deposits."
+  },
+  "Qp": {
+    "formation": "Prospect Formation (early to middle Pleistocene) – Alluvial deposits",
+    "description": "Silt, sand, and minor gravel. Alluvial sediment that accumulated on now-degraded terraces 20 to 50 ft above the floodplain of present streams east of the Illinoian ice margin. Fining upward sequences are alluvial in origin with deep weathering profiles (Gray and others, 1960; Wayne, 1963)."
+  },
+  "PM": {
+    "formation": "Bedrock (Mississippian-Pennsylvanian) – Undifferentiated",
+    "description": "Shale, sandstone, coal and limestone; mostly Raccoon Creek Group with minor Mississippian units to the east (Shaver and others, 1986)."
+  },
+  "XX": {
+    "formation": "Anthropogenic (Modern) – Disturbed or made land",
+    "description": "Includes mines, quarries, and excavation/fill associated with infrastructure."
+  }
+}
