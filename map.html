@@ -3263,63 +3263,55 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       });
     }
   });
-} else   // Princeton bedrock identify
-    // Princeton bedrock identify
+}
+  }); // closes active.forEach
+
+  // Princeton bedrock identify
+  // Pulled out of the active.forEach / else-if chain so it always runs when the layer is on.
+  // The forEach only processes one id at a time; if we left this inside the chain it would
+  // be skipped whenever any other layer matched first. Independent if = both can be hit together.
   if (layerDefs.princeton.layer && map.hasLayer(layerDefs.princeton.layer)) {
     layerDefs.princeton.layer.eachLayer(l => {
-      if (l.getBounds && l.getBounds().contains(e.latlng)) {
-        const pt = e.latlng;
-        let inside = false;
-        const rings = l.feature.geometry.coordinates[0];
-        for (let i = 0, j = rings.length - 1; i < rings.length; j = i++) {
-          const xi = rings[i][1], yi = rings[i][0];
-          const xj = rings[j][1], yj = rings[j][0];
-          if (((yi > pt.lng) !== (yj > pt.lng)) &&
-              (pt.lat < (xj - xi) * (pt.lng - yi) / (yj - yi) + xi)) {
-            inside = !inside;
-          }
-        }
-        if (inside) {
-          const p = l.feature.properties;
-          const unit = p.MapUnit;
-          const info = princetonDescriptions[unit] || {};
-          hits.push({
-            layer: l,
-            layerName: 'Princeton Bedrock',
-            attrs: {
-              'Map Unit': unit || '—',
-              'Name': info.name || p.unit_name || '—',
-              'Age': info.age || p.age || '—',
-              'Description': info.description || '—'
-            },
-            sourceText: 'Source: Modified from IJES v6i1.37100 (reduced file for web use)',
-            sourceUrl: 'https://doi.org/10.14434/ijes.v6i1.37100'
-          });
-        }
+      if (l.feature && pointInPoly(e.latlng, l)) {
+        const p = l.feature.properties;
+        const unit = p.MapUnit;
+        const info = princetonDescriptions[unit] || {};
+        hits.push({
+          layer: l,
+          layerName: 'Princeton Bedrock',
+          attrs: {
+            'Map Unit': unit || '—',
+            'Name': info.name || p.unit_name || '—',
+            'Age': info.age || p.age || '—',
+            'Description': info.description || '—'
+          },
+          sourceText: 'Source: Modified from IJES v6i1.37100 (reduced file for web use)',
+          sourceUrl: 'https://doi.org/10.14434/ijes.v6i1.37100'
+        });
       }
     });
-  } else // WashJasper identify
-// WashJasper identify
-if (layerDefs.washjasper.layer && map.hasLayer(layerDefs.washjasper.layer)) {
-  layerDefs.washjasper.layer.eachLayer(l => {
-    if (l.feature && pointInPoly(e.latlng, l)) {
-      const unit = l.feature.properties.MapUnit || '—';
-      const info = (window.washjasperDescs || {})[unit] || {};
-      hits.push({
-        layer: l,
-        layerName: 'Washington-Jasper Quaternary Geology',
-        attrs: {
-          'Map Unit': unit,
-          'Formation': info.formation || '—',
-          'Description': info.description || '—'
-        },
-        sourceText: 'Source: Modified from Hasenmueller and others, 2023, IJES v5i1.36220 (reduced file for web use)',
-        sourceUrl: 'https://doi.org/10.14434/ijes.v5i1.36220'
-      });
-    }
-  });
-}
-}); // closes active.forEach
+  }
+
+  // WashJasper identify
+  if (layerDefs.washjasper.layer && map.hasLayer(layerDefs.washjasper.layer)) {
+    layerDefs.washjasper.layer.eachLayer(l => {
+      if (l.feature && pointInPoly(e.latlng, l)) {
+        const unit = l.feature.properties.MapUnit || '—';
+        const info = (window.washjasperDescs || {})[unit] || {};
+        hits.push({
+          layer: l,
+          layerName: 'Washington-Jasper Quaternary Geology',
+          attrs: {
+            'Map Unit': unit,
+            'Formation': info.formation || '—',
+            'Description': info.description || '—'
+          },
+          sourceText: 'Source: Modified from Hasenmueller and others, 2023, IJES v5i1.36220 (reduced file for web use)',
+          sourceUrl: 'https://doi.org/10.14434/ijes.v5i1.36220'
+        });
+      }
+    });
+  }
 
   document.getElementById('legend-btn').click();
   const sb = document.getElementById('sidebar');
