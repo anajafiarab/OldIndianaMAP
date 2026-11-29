@@ -2582,13 +2582,31 @@ style: f => {
 }
 // Indianapolis Bedrock Preloader
 const indianapolisBedrockColors = {
-  // colors will go here after it plots
+  'Pm':    '#68a0c9',
+  'Mwb':   '#6868c9',
+  'Mbr':   '#cacdd2',
+  'Ms':    '#8091ac',
+  'Mske':  '#99aec3',
+  'Mnp':   '#b2b5c7',
+  'DMnar': '#7d7bb7',
+  'Dm':    '#cabddb',
+  'Sw':    '#b072b5',
+  'Spm':   '#dec7e1'
 };
 
 // Indianapolis Bedrock Loader (lazy)
 async function loadIndianapolisBedrock() {
   const def = layerDefs.indianapolisBedrock;
-  if (def.layer) return;                 // already loaded
+  if (def.layer) return;
+
+  if (!window.indianapolisBedrockDescs) {
+    try {
+      const dr = await fetch('indianapolis_bedrock_descriptions.json');
+      window.indianapolisBedrockDescs = await dr.json();
+    } catch (e) {
+      window.indianapolisBedrockDescs = {};
+    }
+  }
 
   const r = await fetch('indianapolis_bedrock_reduced.geojson');
   const data = await r.json();
@@ -2602,7 +2620,7 @@ async function loadIndianapolisBedrock() {
         fillOpacity: def.opacity * 0.55,
         fillColor: indianapolisBedrockColors[unit] || '#c4a484'
       };
-    },
+    }
   });
 
   if (active.includes('indianapolisBedrock')) def.layer.addTo(map);
@@ -3351,6 +3369,26 @@ if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
       }
     });
   }
+  // Indianapolis Bedrock identify
+if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBedrock.layer)) {
+  layerDefs.indianapolisBedrock.layer.eachLayer(l => {
+    if (l.feature && pointInPoly(e.latlng, l)) {
+      const unit = l.feature.properties.MapUnit || '—';
+      const desc = (window.indianapolisBedrockDescs || {})[unit] || '—';
+      hits.push({
+        layer: l,
+        layerName: 'Bedrock Geology – Indianapolis 100k',
+        attrs: {
+          'Map Unit': unit,
+          'Description': desc
+        },
+        sourceText: 'Source: Modified from Hasenmueller et al. (2023) Bedrock Geology of the Indianapolis Area (reduced file for web use)',
+        sourceUrl: 'https://doi.org/10.14434/ijes.v5i1.36421'
+      });
+    }
+  });
+}
+
 //End of plain if
 
   document.getElementById('legend-btn').click();
