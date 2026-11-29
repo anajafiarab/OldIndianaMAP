@@ -1345,6 +1345,15 @@ washjasper: {
   source: 'Modified from Antinao et al. (2023) Quaternary Geology of the Washington-Jasper Area (https://doi.org/10.14434/ijes.v5i1.36220) — reduced file for web use',
   opacity: 0.7
 },
+indianapolisBedrock: {
+  name: 'Bedrock Geology – Indianapolis 100k',
+  lazy: true,
+  load: loadIndianapolisBedrock,
+  url: 'indianapolis_bedrock_reduced.geojson',
+  colorField: 'MapUnit',
+  source: 'Modified from Hasenmueller et al. (2023) Bedrock Geology of the Indianapolis Area (https://doi.org/10.14434/ijes.v5i1.36421) — reduced file for web use',
+  opacity: 0.7
+},
 
 };
 
@@ -2571,7 +2580,33 @@ style: f => {
 
   if (active.includes('washjasper')) def.layer.addTo(map);
 }
+// Indianapolis Bedrock Preloader
+const indianapolisBedrockColors = {
+  // colors will go here after it plots
+};
 
+// Indianapolis Bedrock Loader (lazy)
+async function loadIndianapolisBedrock() {
+  const def = layerDefs.indianapolisBedrock;
+  if (def.layer) return;                 // already loaded
+
+  const r = await fetch('indianapolis_bedrock_reduced.geojson');
+  const data = await r.json();
+
+  def.layer = L.geoJSON(data, {
+    style: f => {
+      const unit = f.properties.MapUnit;
+      return {
+        color: '#333',
+        weight: 0.6,
+        fillOpacity: def.opacity * 0.55,
+        fillColor: indianapolisBedrockColors[unit] || '#c4a484'
+      };
+    },
+  });
+
+  if (active.includes('indianapolisBedrock')) def.layer.addTo(map);
+}
 //End of layer loaders
 
 
@@ -2699,6 +2734,7 @@ async function addLayer(id) {
   if (id === 'mm49') await loadMM49();
   if (id === 'princeton') await loadPrinceton();
   if (id === 'washjasper') await loadWashjasper();
+  if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
 
 
   const def = layerDefs[id];
@@ -3572,6 +3608,7 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="mm49">Surficial Geology (MM49)</div>
         <div class="basemap-item" data-add="thickness">Unconsolidated Thickness Contours</div>
         <div style="font-weight:bold; margin:12px 0 4px;">Detailed Geologic Maps</div>
+        <div class="basemap-item" data-add="indianapolisBedrock">Indianapolis Bedrock (100K)</div>
         <div class="basemap-item" data-add="princeton">Princeton Bedrock (100k)</div>
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
 
