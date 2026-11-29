@@ -2469,23 +2469,25 @@ function refreshSoils() {
 
 map.on('moveend', refreshSoils);
 
-function loadPrinceton(useFull = false) {
+// Princeton Loader (lazy)
+async function loadPrinceton(useFull = false) {
   const def = layerDefs.princeton;
   const url = useFull ? def.fullUrl : def.reducedUrl;
-  fetch(url)
-    .then(r => r.json())
-    .then(data => {
-      if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
-      def.layer = L.geoJSON(data, {
-        style: { color: '#555', weight: 0.8, fillOpacity: def.opacity * 0.5, fillColor: '#a67c52' },
-        onEachFeature: (f, l) => {
-          const p = f.properties;
-          const label = p.MapUnit || p.Name || '';
-          if (label) l.bindTooltip(label, { permanent: false, direction: 'center', className: 'unit-label' });
-        }
-      });
-      if (active.includes('princeton')) def.layer.addTo(map);
-    });
+  const r = await fetch(url);
+  const data = await r.json();
+
+  if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
+
+  def.layer = L.geoJSON(data, {
+    style: { color: '#555', weight: 0.8, fillOpacity: def.opacity * 0.5, fillColor: '#a67c52' },
+    onEachFeature: (f, l) => {
+      const p = f.properties;
+      const label = p.MapUnit || p.Name || '';
+      if (label) l.bindTooltip(label, { permanent: false, direction: 'center', className: 'unit-label' });
+    }
+  });
+
+  if (active.includes('princeton')) def.layer.addTo(map);
 }
 
 // load the reduced version by default
@@ -2615,6 +2617,7 @@ async function addLayer(id) {
   if (id === 'karst') await loadKarst();
   if (id === 'liq') await loadLiq();
   if (id === 'mm49') await loadMM49();
+  if (id === 'princeton') await loadPrinceton();
 
   const def = layerDefs[id];
   if (def.layer && !map.hasLayer(def.layer)) {
