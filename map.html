@@ -2196,16 +2196,17 @@ async function loadBedrock250() {
     }
 
     layerDefs.bedrock250.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-      style: function (f) {
-        const code = (f.properties.Unit || '').trim();
-        const color = bedrockColors[code] || '#CCCCCC';
-        return {
-          color: '#000000',
-          weight: 0.6,
-          fillColor: color,
-          fillOpacity: 1
-        };
-      }
+style: function (f) {
+  const code = (f.properties.Unit || '').trim();
+  console.log('Unit:', JSON.stringify(code), '→', bedrockColors[code]);
+  const color = bedrockColors[code] || '#CCCCCC';
+  return {
+    color: '#000000',
+    weight: 0.8,
+    fillColor: color,
+    fillOpacity: 1
+  };
+}
     });
     applyOpacity(layerDefs.bedrock250.layer, layerDefs.bedrock250.opacity);
   } finally {
