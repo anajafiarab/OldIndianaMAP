@@ -3065,24 +3065,11 @@ hits.push({
       });
     }
   });
-} else if (layerDefs.liq.layer && map.hasLayer(layerDefs.liq.layer)) {
-  layerDefs.liq.layer.eachLayer(l => {
-    if (l.feature && pointInPoly(e.latlng, l)) {
-      const p = l.feature.properties;
-      hits.push({
-        layer: l,
-        layerName: 'Liquefaction Potential',
-        source: layerDefs.liq.source,
-        sourceLabel: layerDefs.liq.sourceLabel,
-        attrs: {
-          'Potential': p.DESCRIPTIO || '—',
-          'OBJECTID': p.OBJECTID || '—'
-        }
-      });
-    }
-  });
-} else// inside the map.on('click') handler, when testing NBI
-if (map.hasLayer(layerDefs.nbi.layer)) {
+} 
+
+  }); // closes active.forEach
+
+  if (map.hasLayer(layerDefs.nbi.layer)) {
   layerDefs.nbi.layer.eachLayer(l => {
     if (l.getLatLng && l.getLatLng().distanceTo(e.latlng) < 30) {  // meters, adjust if needed
       const p = l.feature.properties;
@@ -3104,8 +3091,26 @@ if (map.hasLayer(layerDefs.nbi.layer)) {
 });
     }
   });
-// SPMS
-} else if (layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
+} 
+
+  if (layerDefs.liq.layer && map.hasLayer(layerDefs.liq.layer)) {
+  layerDefs.liq.layer.eachLayer(l => {
+    if (l.feature && pointInPoly(e.latlng, l)) {
+      const p = l.feature.properties;
+      hits.push({
+        layer: l,
+        layerName: 'Liquefaction Potential',
+        source: layerDefs.liq.source,
+        sourceLabel: layerDefs.liq.sourceLabel,
+        attrs: {
+          'Potential': p.DESCRIPTIO || '—',
+          'OBJECTID': p.OBJECTID || '—'
+        }
+      });
+    }
+  });
+}
+  if (layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
   layerDefs.spms.layer.eachLayer(l => {
     let hit = false;
     if (l.getLatLngs) {
@@ -3141,9 +3146,7 @@ if (map.hasLayer(layerDefs.nbi.layer)) {
     });
   });
 }
-
-// Active Letting
-else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
+if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
   layerDefs.spmsActive.layer.eachLayer(l => {
     let hit = false;
     if (l.getLatLngs) {
@@ -3179,7 +3182,8 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
         : null
     });
   });
-} else if (layerDefs.nibi.layer && map.hasLayer(layerDefs.nibi.layer)) {
+} 
+  if (layerDefs.nibi.layer && map.hasLayer(layerDefs.nibi.layer)) {
   layerDefs.nibi.layer.eachLayer(l => {
     if (l.getLatLng && map.latLngToLayerPoint(l.getLatLng()).distanceTo(map.latLngToLayerPoint(e.latlng)) < 12) {
       const n = l._nibi || {};
@@ -3243,7 +3247,8 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       }
     }
   });
-} else if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
+} 
+if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
       const p = l.feature.properties;
@@ -3264,8 +3269,6 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
     }
   });
 }
-  }); // closes active.forEach
-
   // Princeton bedrock identify
   // Pulled out of the active.forEach / else-if chain so it always runs when the layer is on.
   // The forEach only processes one id at a time; if we left this inside the chain it would
@@ -3312,6 +3315,7 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       }
     });
   }
+//End of plain if
 
   document.getElementById('legend-btn').click();
   const sb = document.getElementById('sidebar');
