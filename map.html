@@ -643,8 +643,30 @@ html, body {
 <script>
   // Point-in-polygon test for Leaflet layers
 function pointInPoly(point, layer) {
-  if (!layer.getLatLngs) return false;
+  if (!layer.feature || !layer.feature.geometry) return false;
+  const geom = layer.feature.geometry;
   const lat = point.lat, lng = point.lng;
+
+  function inRing(ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > lat) !== (yj > lat)) &&
+        (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  if (geom.type === 'Polygon') {
+    return inRing(geom.coordinates[0]);
+  }
+  if (geom.type === 'MultiPolygon') {
+    return geom.coordinates.some(poly => inRing(poly[0]));
+  }
+  return false;
+}
 
   function rayCast(ring) {
     let inside = false;
