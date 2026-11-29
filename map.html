@@ -2480,11 +2480,7 @@ async function loadPrinceton() {
 
   def.layer = L.geoJSON(data, {
     style: { color: '#555', weight: 0.8, fillOpacity: def.opacity * 0.5, fillColor: '#a67c52' },
-    onEachFeature: (f, l) => {
-      const p = f.properties;
-      const label = p.MapUnit || p.Name || '';
-      if (label) l.bindTooltip(label, { permanent: false, direction: 'center', className: 'unit-label' });
-    }
+
   });
 
   if (active.includes('princeton')) def.layer.addTo(map);
@@ -3178,10 +3174,10 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
       });
     }
   });
-} else if (layerDefs.princeton.layer && map.hasLayer(layerDefs.princeton.layer)) {
+} else   // Princeton bedrock identify
+  if (layerDefs.princeton.layer && map.hasLayer(layerDefs.princeton.layer)) {
     layerDefs.princeton.layer.eachLayer(l => {
       if (l.getBounds && l.getBounds().contains(e.latlng)) {
-        // simple point-in-polygon check for the reduced polygons
         const pt = e.latlng;
         let inside = false;
         const rings = l.feature.geometry.coordinates[0];
@@ -3200,9 +3196,9 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
             layerName: 'Princeton Bedrock',
             attrs: {
               'Map Unit': p.MapUnit || '—',
-              'Name': p.Name || '—',
-              'Age': p.Age || '—',
-              'Description': p.Description || '—'
+              'Name': p.unit_name || '—',
+              'Age': p.age || '—',
+              'Description': p.description || '—'
             }
           });
         }
