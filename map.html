@@ -1332,7 +1332,6 @@ princeton: {
   opacity: 0.6,
   layer: null,
   reducedUrl: 'princeton_units_reduced.geojson',
-  fullUrl: 'princeton_units_joined.geojson',
   source: 'https://igws.indiana.edu/IGSMap/ (GM_MapUnitPolys + GM_DescriptionOfMapUnits)'
 }
 
@@ -2470,10 +2469,9 @@ function refreshSoils() {
 map.on('moveend', refreshSoils);
 
 // Princeton Loader (lazy)
-async function loadPrinceton(useFull = false) {
+async function loadPrinceton() {
   const def = layerDefs.princeton;
-  const url = useFull ? def.fullUrl : def.reducedUrl;
-  const r = await fetch(url);
+  const r = await fetch(def.reducedUrl);
   const data = await r.json();
 
   if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
@@ -2489,9 +2487,6 @@ async function loadPrinceton(useFull = false) {
 
   if (active.includes('princeton')) def.layer.addTo(map);
 }
-
-// load the reduced version by default
-loadPrinceton(false);
 //End of layer loaders
 
 
