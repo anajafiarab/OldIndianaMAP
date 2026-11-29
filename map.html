@@ -3226,7 +3226,8 @@ else if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer))
               'Age': info.age || p.age || '—',
               'Description': info.description || '—'
             },
-            source: 'Source: Modified from <a href="https://doi.org/10.14434/ijes.v6i1.37100" target="_blank">IJES v6i1.37100</a> (reduced file for web use)'
+            sourceText: 'Source: Modified from IJES v6i1.37100 (reduced file for web use)',
+            sourceUrl: 'https://doi.org/10.14434/ijes.v6i1.37100'
           });
         }
       }
@@ -3311,8 +3312,15 @@ if (h.source) {
   }
 }
 //Princeton Bedrock source link    
-if (h.source) {
-      html += `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">${h.source}</div>`;
+    if (h.sourceText) {
+      let sourceHtml = `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">`;
+      if (h.sourceUrl) {
+        sourceHtml += `<a href="${h.sourceUrl}" target="_blank" style="color:#3d5c3d;">${h.sourceText}</a>`;
+      } else {
+        sourceHtml += h.sourceText;
+      }
+      sourceHtml += `</div>`;
+      html += sourceHtml;
     }
 // Full MM49 map (with cross sections)
 if (h.mapLink) {
