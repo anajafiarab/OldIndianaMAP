@@ -1683,22 +1683,7 @@ async function loadLiq() {
   startLoad('Liquefaction Potential');
 
   try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Earthquake_Liquefaction_Potential_MM81_IN/FeatureServer/0/query';
-    let all = [], offset = 0, page = 1000;
-
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=*&f=geojson&outSR=4326&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
-      }
-
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) {
-        break;
-      }
-    }
+    const data = await (await fetch('liq_potential.geojson')).json();
 
     function liqColor(desc) {
       if (!desc) return '#999';
@@ -1710,7 +1695,7 @@ async function loadLiq() {
       return '#999';
     }
 
-    layerDefs.liq.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+    layerDefs.liq.layer = L.geoJSON(data, {
       style: f => ({
         color: '#333',
         weight: 0.5,
