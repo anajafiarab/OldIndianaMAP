@@ -1485,37 +1485,24 @@ const mm49Notes = {
     function mm49Color(sym) {
       return mm49Colors[sym] || '#cccccc';
     }
-//MM49 Loader
+// MM49 Loader
 async function loadMM49() {
   if (layerDefs.mm49.layer) return;
   startLoad('Surficial Geology (MM49)');
 
   try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Surficial_Geol_MM49_IN/FeatureServer/0/query';
-    let all = [], offset = 0, page = 1000;
+    const data = await (await fetch('mm49_surficial.geojson')).json();
 
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=*&f=geojson&outSR=4326&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
+    layerDefs.mm49.layer = L.geoJSON(data, {
+      style: f => {
+        const sym = (f.properties.SYMBOL || '').trim();
+        return {
+          color: '#000',
+          weight: 0.6,
+          fillColor: mm49Colors[sym] || '#cccccc',
+          fillOpacity: 0.7
+        };
       }
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) break;
-    }
-
-
-
-    layerDefs.mm49.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-style: f => {
-  const sym = (f.properties.SYMBOL || '').trim();
-  return {
-    color: '#000',
-    weight: 0.6,
-    fillColor: mm49Colors[sym] || '#cccccc',
-    fillOpacity: 0.7
-  };
-}
     });
   } finally {
     finishLoad();
