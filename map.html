@@ -1851,7 +1851,7 @@ function refreshBoreRecords() {
   startLoad('INDOT BoreRecords');
   const b = map.getBounds();
   const envelope = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
-const url = 'https://example.com/fail' +
+const url = '/this-file-does-not-exist.geojson' +
 
     '?where=1%3D1' +
     '&geometry=' + encodeURIComponent(envelope) +
