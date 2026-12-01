@@ -2038,30 +2038,16 @@ map.on('zoomend', refreshWells);
 map.on('click', refreshWells);
 
 //Landslide Inventory Loader (viewport-based, lazy)
+// Landslide Inventory Loader
 async function loadLandslides() {
   if (layerDefs.landslides.layer) return;
 
   startLoad('Landslide Inventory');
 
   try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Landslide_Inventory/FeatureServer/0/query';
-    let all = [], offset = 0, page = 2000;
+    const data = await (await fetch('landslide_inventory.geojson')).json();
 
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=*&returnGeometry=true&f=geojson&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
-      }
-
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) {
-        break;
-      }
-    }
-
-    layerDefs.landslides.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+    layerDefs.landslides.layer = L.geoJSON(data, {
       style: { color: '#c45c26', weight: 1, fillColor: '#e07a3d', fillOpacity: 0.35 }
     });
   } finally {
