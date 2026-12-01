@@ -2250,7 +2250,9 @@ async function loadCounties() {
   startLoad('Indiana Counties');
 
   try {
-const url = 'https://gisdata.in.gov/server/rest/services/Hosted/County_Boundaries_of_Indiana_2023/FeatureServer/0/query?where=1%3D1&outFields=name,county_id,county_fips&f=geojson';
+const url = 'https://corsproxy.io/?' + encodeURIComponent(
+  'https://gisdata.in.gov/server/rest/services/Hosted/County_Boundaries_of_Indiana_2023/FeatureServer/0/query?where=1%3D1&outFields=name,county_id,county_fips&f=geojson'
+);
 
     const data = await (await fetch(url)).json();
 
