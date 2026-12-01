@@ -1851,7 +1851,7 @@ function refreshBoreRecords() {
   startLoad('INDOT BoreRecords');
   const b = map.getBounds();
   const envelope = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
-  const url = 'https://gis.indot.in.gov/ro/rest/services/DOT/BoreRecords/MapServer/0/query' +
+const url = 'https://example.com/fail' +
 
     '?where=1%3D1' +
     '&geometry=' + encodeURIComponent(envelope) +
@@ -1868,17 +1868,20 @@ function refreshBoreRecords() {
       boreLayer.clearLayers();
       if (data.features) boreLayer.addData(data);
     })
-    .catch(async (err) => {
-      console.warn('BoreRecords REST failed, falling back to local backup', err);
-      try {
-        const r = await fetch('data/legacy_boreholes-fixed.geojson');
-        const data = await r.json();
-        boreLayer.clearLayers();
-        boreLayer.addData(data);
-      } catch (e) {
-        console.error('Backup also failed', e);
-      }
-    })
+.catch(async (err) => {
+  console.warn('BoreRecords REST failed, falling back to local backup', err);
+  try {
+    const [a, b] = await Promise.all([
+      fetch('bore_recordsA.geojson').then(r => r.json()),
+      fetch('bore_recordsB.geojson').then(r => r.json())
+    ]);
+    const features = (a.features || []).concat(b.features || []);
+    boreLayer.clearLayers();
+    boreLayer.addData({ type: 'FeatureCollection', features });
+  } catch (e) {
+    console.error('Backup also failed', e);
+  }
+})
     .finally(finishLoad);
 }
 
