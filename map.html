@@ -2672,7 +2672,7 @@ async function addLayer(id) {
   // Load layer data only when first requested (on first use)
   if (id === 'thickness') await loadThickness();   // Lazy load thickness contours
   if (id === 'plss')      await loadPLSS(); //Lazy load PLSS
-  if (id === 'boreholes') await loadBoreRecords();
+  if (id === 'boreholes') await refreshBoreRecords();
   if (id === 'spms') await loadSPMS();
   if (id === 'spmsActive') await loadSPMSActive();
   if (id === 'nibi') await loadNIBI();
