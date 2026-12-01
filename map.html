@@ -2250,16 +2250,12 @@ async function loadCounties() {
   startLoad('Indiana Counties');
 
   try {
-const url = 'https://corsproxy.io/?' + encodeURIComponent(
-  'https://gisdata.in.gov/server/rest/services/Hosted/County_Boundaries_of_Indiana_2023/FeatureServer/0/query?where=1%3D1&outFields=name,county_id,county_fips&f=geojson'
-);
-
-    const data = await (await fetch(url)).json();
+    const data = await (await fetch('counties.geojson')).json();
 
     layerDefs.counties.layer = L.geoJSON(data, {
       style: { color: '#000', weight: 1.5, fillColor: '#3d5c3d', fillOpacity: 0.08 },
       onEachFeature: (f, l) => {
-        const name = f.properties.name || '';
+        const name = f.properties.NAME || '';
         if (name) l.bindTooltip(name, { permanent: true, direction: 'center', className: 'county-label' });
       }
     });
