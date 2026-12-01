@@ -1922,24 +1922,9 @@ async function loadHydrogeo() {
   startLoad('Hydrogeologic Settings');
 
   try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Hydrogeology_Settings_IN/MapServer/0/query';
-    let all = [], offset = 0, page = 1000;
+    const data = await (await fetch('hydrogeo_settings.geojson')).json();
 
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=SETTING,TERRAIN&f=geojson&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
-      }
-
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) {
-        break;
-      }
-    }
-
-    layerDefs.hydrogeo.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+    layerDefs.hydrogeo.layer = L.geoJSON(data, {
       style: { 
         color: '#000000',
         weight: 1,
