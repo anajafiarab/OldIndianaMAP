@@ -1758,24 +1758,9 @@ async function loadGlacial() {
   startLoad('Glacial Quaternary Geology');
 
   try {
-    const base = 'https://portal.igs.indiana.edu/arcgis/rest/services/Glacial_Quaternary_Geology/FeatureServer/70/query';
-    let all = [], offset = 0, page = 2000;
+    const data = await (await fetch('glacial_quaternary.geojson')).json();
 
-    while (true) {
-      const url = `${base}?where=1%3D1&outFields=SYMBOL,DESCRIPTIO,GEOLOGIC_A,DEPOSITION&f=geojson&returnGeometry=true&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += data.features.length;
-      }
-
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) {
-        break;
-      }
-    }
-
-    layerDefs.glacial.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+    layerDefs.glacial.layer = L.geoJSON(data, {
       style: f => {
         const p = f.properties || {};
         const sym = (p.SYMBOL || '').toLowerCase().trim();
