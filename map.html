@@ -1591,6 +1591,24 @@ function refreshNIBI() {
 // refresh on every pan or zoom (same as NBI)
 map.on('moveend', refreshNIBI);
 
+//SPMS Helper For Viewport
+function featureIntersectsBounds(feature, bounds) {
+  const geom = feature.geometry;
+  if (!geom || !geom.coordinates) return false;
+
+  function anyPointInside(coords) {
+    // coords can be [lon,lat], [[lon,lat],...], or deeper
+    if (typeof coords[0] === 'number') {
+      const [lon, lat] = coords;
+      return lat >= bounds.getSouth() && lat <= bounds.getNorth() &&
+             lon >= bounds.getWest() && lon <= bounds.getEast();
+    }
+    return coords.some(anyPointInside);
+  }
+
+  return anyPointInside(geom.coordinates);
+}
+
 // SPMS projects (viewport, live priority, local backup)
 async function loadSPMS() {
   if (!active.includes('spms') || map.getZoom() < 9) {
@@ -1627,27 +1645,19 @@ async function loadSPMS() {
       }
     } catch (e) {}
 
-    // Local backup filtered to view
-    if (!drawn) {
-      const [a, bFile, c] = await Promise.all([
-        fetch('spmsA.geojson').then(r => r.json()).catch(() => ({ features: [] })),
-        fetch('spmsB.geojson').then(r => r.json()).catch(() => ({ features: [] })),
-        fetch('spmsC.geojson').then(r => r.json()).catch(() => ({ features: [] }))
-      ]);
-      const all = (a.features || []).concat(bFile.features || [], c.features || []);
-      const filtered = all.filter(f => {
-        const c = f.geometry && f.geometry.coordinates;
-        if (!c) return false;
-        // simple point-in-bounds check (works for most SPMS features)
-        const lon = Array.isArray(c[0]) ? c[0][0] : c[0];
-        const lat = Array.isArray(c[0]) ? c[0][1] : c[1];
-        return lat >= b.getSouth() && lat <= b.getNorth() &&
-               lon >= b.getWest() && lon <= b.getEast();
-      });
-      layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
-        style: { color: '#c45c26', weight: 2, opacity: 0.8 }
-      });
-    }
+// Local backup filtered to view
+if (!drawn) {
+  const [a, bFile, c] = await Promise.all([
+    fetch('spmsA.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+    fetch('spmsB.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+    fetch('spmsC.geojson').then(r => r.json()).catch(() => ({ features: [] }))
+  ]);
+  const all = (a.features || []).concat(bFile.features || [], c.features || []);
+  const filtered = all.filter(f => featureIntersectsBounds(f, b));
+  layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
+    style: { color: '#c45c26', weight: 2, opacity: 0.8 }
+  });
+}
 
     if (wasOn && layerDefs.spms.layer) layerDefs.spms.layer.addTo(map);
   } finally {
