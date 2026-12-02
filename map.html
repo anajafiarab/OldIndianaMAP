@@ -677,6 +677,20 @@ document.getElementById('search-input').addEventListener('keydown', e => {
     e.target.value = '';
   }
 });
+async function fetchWithTimeout(url, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(id);
+    if (!response.ok) throw new Error('bad response');
+    return await response.json();
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
 //Soil Data Helper Functions
 async function fetchSoilDetails(mukey) {
   if (!mukey) return null;
@@ -1603,7 +1617,8 @@ async function loadSPMS() {
         '&spatialRel=esriSpatialRelIntersects' +
         '&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,YEAR,LETTING_DATE,DIST_NAME' +
         '&returnGeometry=true&f=geojson&resultRecordCount=2000';
-      const data = await (await fetch(url)).json();
+      //const data = await (await fetch(url)).json();
+      const data = await fetchWithTimeout(url, 15000);   // 15-second limit per page
       if (data.features && data.features.length) {
         layerDefs.spms.layer = L.geoJSON(data, {
           style: { color: '#c45c26', weight: 2, opacity: 0.8 }
@@ -1892,6 +1907,7 @@ function refreshBoreRecords() {
   const envelope = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
   //const url = 'https://gis.indot.in.gov/broken/rest/services/DOT/BoreRecords/MapServer/0/query' +
   const url = 'https://gis.indot.in.gov/ro/rest/services/DOT/BoreRecords/MapServer/0/query' +
+  
 
     '?where=1%3D1' +
     '&geometry=' + encodeURIComponent(envelope) +
@@ -1993,7 +2009,8 @@ async function loadPileTests() {
     let all = [], offset = 0, page = 1000;
     while (true) {
       const url = `${base}?where=1%3D1&outFields=OBJECTID,YEAR,CONTRACT,ROAD,NAME,ITEM_TYPE,PILE_TYPE,HYPERLINK&f=geojson&outSR=4326&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
+      const data = await fetchWithTimeout(url, 15000);   // 15-second limit per page
+      //const data = await (await fetch(url)).json();
       if (data.features && data.features.length) {
         all = all.concat(data.features);
         offset += data.features.length;
@@ -2098,7 +2115,8 @@ async function refreshWells() {
         '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
         '&f=geojson' +
         '&resultRecordCount=2000';
-      const data = await (await fetch(url)).json();
+      //const data = await (await fetch(url)).json();
+      const data = await fetchWithTimeout(url, 15000);   // 15-second limit per page
       if (data.features && data.features.length &&
           data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
         wellsLayer.clearLayers();
