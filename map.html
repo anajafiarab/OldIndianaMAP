@@ -1573,12 +1573,36 @@ function refreshNIBI() {
 // refresh on every pan or zoom (same as NBI)
 map.on('moveend', refreshNIBI);
 
-// SPMS projects (local)
+// SPMS projects (live priority, local backup)
 async function loadSPMS() {
   if (layerDefs.spms.layer) return;
 
   startLoad('SPMS Projects');
 
+  try {
+    // Try live service first (full statewide)
+    const base = 'https://gis.indot.in.gov/ro/rest/services/DOT/VENDOR_SPMS/FeatureServer/0/query';
+    let all = [], offset = 0, page = 2000, more = true;
+    while (more) {
+      const url = `${base}?where=1%3D1&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,YEAR,LETTING_DATE,DIST_NAME&f=geojson&resultOffset=${offset}&resultRecordCount=${page}`;
+      const data = await (await fetch(url)).json();
+      if (data.features && data.features.length) {
+        all = all.concat(data.features);
+        offset += page;
+        if (data.features.length < page) more = false;
+      } else more = false;
+    }
+    if (all.length) {
+      layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+        style: { color: '#c45c26', weight: 2, opacity: 0.8 }
+      });
+      return;
+    }
+  } catch (e) {
+    // live failed, fall through to local
+  }
+
+  // Local backup
   try {
     const [a, b, c] = await Promise.all([
       fetch('spmsA.geojson').then(r => r.json()),
