@@ -2382,10 +2382,10 @@ function getSoilStyle(feature) {
     (/loess|alford|iona|sylvan|ross|miami|crosby|fincastle|russell|wea|princeton|bloomfield|alvin/.test(name) && p._loess !== false) ||
     /loess/.test(pm);
 
-  const isLacustrine =
-    p._lacustrine === true ||
-    (/lacustrine|medaryville|radioville|mermill|sebewa|ragsdale|brookston|delmar|peotone/.test(name) && p._lacustrine !== false) ||
-    /lacustrine/.test(pm);
+const isLacustrine =
+  p._lacustrine === true ||
+  (/lacustrine|lakebed|medaryville|radioville|mermill|sebewa|ragsdale|brookston|delmar|peotone/.test(name) && p._lacustrine !== false) ||
+  /lacustrine|lakebed/.test(pm);
 
   if (isOrganic) {
     return { color: '#8B2500', weight: 1.5, fillColor: '#A0522D', fillOpacity: 0.55 };
@@ -2439,7 +2439,7 @@ async function markLacustrineSoils() {
       const text = [row[1], row[2], row[3]].filter(Boolean).join(' ').toLowerCase();
       if (!info[mukey]) info[mukey] = { lacustrine: false, loess: false, pm: '' };
       info[mukey].pm = text;
-      if (/lacustrine/.test(text)) info[mukey].lacustrine = true;
+      if (/lacustrine|lakebed/.test(text)) info[mukey].lacustrine = true;
       if (/loess/.test(text)) info[mukey].loess = true;
     });
 
