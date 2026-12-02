@@ -1905,7 +1905,7 @@ const boreLayer = L.geoJSON(null, {
 });
 layerDefs.boreholes.layer = boreLayer;
 
-function refreshBoreRecords() {
+async function refreshBoreRecords() {
   if (!map.hasLayer(boreLayer)) return;
   if (map.getZoom() < 11) {
     boreLayer.clearLayers();
@@ -1915,40 +1915,37 @@ function refreshBoreRecords() {
   startLoad('INDOT BoreRecords');
   const b = map.getBounds();
   const envelope = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
-  //const url = 'https://gis.indot.in.gov/broken/rest/services/DOT/BoreRecords/MapServer/0/query' +
   const url = 'https://gis.indot.in.gov/ro/rest/services/DOT/BoreRecords/MapServer/0/query' +
-  
-
     '?where=1%3D1' +
     '&geometry=' + encodeURIComponent(envelope) +
     '&geometryType=esriGeometryEnvelope' +
     '&inSR=4326&spatialRel=esriSpatialRelIntersects' +
     '&outFields=*&f=geojson&resultRecordCount=2000';
 
-  fetch(url)
-    .then(r => {
-      if (!r.ok) throw new Error('REST failed');
-      return r.json();
-    })
-    .then(data => {
-      boreLayer.clearLayers();
-      if (data.features) boreLayer.addData(data);
-    })
-.catch(async (err) => {
-  console.warn('BoreRecords REST failed, falling back to local backup', err);
   try {
-    const [a, b] = await Promise.all([
-      fetch('bore_recordsA.geojson').then(r => r.json()),
-      fetch('bore_recordsB.geojson').then(r => r.json())
-    ]);
-    const features = (a.features || []).concat(b.features || []);
-    boreLayer.clearLayers();
-    boreLayer.addData({ type: 'FeatureCollection', features });
-  } catch (e) {
-    console.error('Backup also failed', e);
+    let drawn = false;
+
+    try {
+      const data = await fetchWithTimeout(url, 15000);
+      boreLayer.clearLayers();
+      if (data.features) {
+        boreLayer.addData(data);
+        drawn = true;
+      }
+    } catch (e) {}
+
+    if (!drawn) {
+      const [a, bFile] = await Promise.all([
+        fetch('bore_recordsA.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+        fetch('bore_recordsB.geojson').then(r => r.json()).catch(() => ({ features: [] }))
+      ]);
+      const features = (a.features || []).concat(bFile.features || []);
+      boreLayer.clearLayers();
+      boreLayer.addData({ type: 'FeatureCollection', features });
+    }
+  } finally {
+    finishLoad();
   }
-})
-    .finally(finishLoad);
 }
 
 map.on('moveend', refreshBoreRecords);
