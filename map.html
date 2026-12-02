@@ -851,6 +851,7 @@ if (wtMin != null) {
 
 // Loader Helper
 let pendingLoads = 0;
+let loadTimer = null;
 
 function startLoad(label) {
   pendingLoads++;
@@ -863,6 +864,7 @@ function startLoad(label) {
     bar.style.width = pct + '%';
     loader.style.display = 'flex';
   }
+  if (loadTimer) clearTimeout(loadTimer);
 }
 
 function finishLoad() {
@@ -870,8 +872,10 @@ function finishLoad() {
   const bar = document.getElementById('loading-bar');
   if (pendingLoads === 0 && bar) {
     bar.style.width = '100%';
-    setTimeout(() => {
-      document.getElementById('loader').style.display = 'none';
+    if (loadTimer) clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => {
+      const loader = document.getElementById('loader');
+      if (loader) loader.style.display = 'none';
       bar.style.width = '0%';
     }, 400);
   }
