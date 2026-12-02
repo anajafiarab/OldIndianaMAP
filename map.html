@@ -2037,7 +2037,7 @@ async function refreshWells() {
       xmax: b.getEast(), ymax: b.getNorth(),
       spatialReference: { wkid: 4326 }
     });
-    const url = 'https://gisdata.in.gov/BROKENserver/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
+    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
       '?where=1%3D1' +
       '&geometry=' + encodeURIComponent(geom) +
       '&geometryType=esriGeometryEnvelope' +
