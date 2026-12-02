@@ -2032,7 +2032,7 @@ async function loadPileTests() {
 // IDNR Water Wells (live priority, local backup)
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
-let wellsLocal = null;   // cached full local set
+let wellsLocal = null;
 
 async function ensureWellsLocal() {
   if (wellsLocal) return wellsLocal;
@@ -2046,12 +2046,15 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
+let wellsLoading = false;
 async function refreshWells() {
+  if (wellsLoading) return;
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
   }
 
+  wellsLoading = true;
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
@@ -2072,7 +2075,7 @@ async function refreshWells() {
       '&f=geojson' +
       '&resultRecordCount=2000';
     const data = await (await fetch(url)).json();
-    if (data.features) {
+    if (data.features && data.features.length > 0) {
       wellsLayer.clearLayers();
       L.geoJSON(data, {
         pointToLayer: (f, latlng) => {
@@ -2090,7 +2093,7 @@ async function refreshWells() {
       return;
     }
   } catch (e) {
-    // live failed → local
+    // live failed → fall through to local
   }
 
   try {
@@ -2117,6 +2120,7 @@ async function refreshWells() {
     }).addTo(wellsLayer);
   } finally {
     finishLoad();
+    wellsLoading = false;
   }
 }
 
