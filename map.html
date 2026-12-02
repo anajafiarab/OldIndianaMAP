@@ -1577,86 +1577,102 @@ function refreshNIBI() {
 // refresh on every pan or zoom (same as NBI)
 map.on('moveend', refreshNIBI);
 
-// SPMS projects (live priority, local backup)
+// SPMS projects (viewport, live priority, local backup)
 async function loadSPMS() {
-  if (layerDefs.spms.layer) return;
-
-  startLoad('SPMS Projects');
-
-  try {
-    // Try live service first (full statewide)
-    const base = 'https://gis.indot.in.gov/ro/rest/services/DOT/VENDOR_SPMS/FeatureServer/0/query';
-    let all = [], offset = 0, page = 2000, more = true;
-    while (more) {
-      const url = `${base}?where=1%3D1&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,YEAR,LETTING_DATE,DIST_NAME&f=geojson&resultOffset=${offset}&resultRecordCount=${page}`;
-      const data = await (await fetch(url)).json();
-      if (data.features && data.features.length) {
-        all = all.concat(data.features);
-        offset += page;
-        if (data.features.length < page) more = false;
-      } else more = false;
+  if (!active.includes('spms') || map.getZoom() < 9) {
+    if (layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
+      map.removeLayer(layerDefs.spms.layer);
     }
-    if (all.length) {
-      layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-        style: { color: '#c45c26', weight: 2, opacity: 0.8 }
-      });
-      return;
-    }
-  } catch (e) {
-    // live failed, fall through to local
+    return;
   }
 
-  // Local backup
+  const wasOn = layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer);
+  if (wasOn) map.removeLayer(layerDefs.spms.layer);
+
+  startLoad('SPMS Projects');
+  const b = map.getBounds();
+
   try {
-    const [a, b, c] = await Promise.all([
-      fetch('spmsA.geojson').then(r => r.json()),
-      fetch('spmsB.geojson').then(r => r.json()),
-      fetch('spmsC.geojson').then(r => r.json())
-    ]);
-    const all = (a.features || []).concat(b.features || [], c.features || []);
-    layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-      style: { color: '#c45c26', weight: 2, opacity: 0.8 }
-    });
+    let drawn = false;
+
+    // Live viewport query
+    try {
+      const url = 'https://gis.indot.in.gov/ro/rest/services/DOT/VENDOR_SPMS/FeatureServer/0/query' +
+        `?geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}` +
+        '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326' +
+        '&spatialRel=esriSpatialRelIntersects' +
+        '&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,YEAR,LETTING_DATE,DIST_NAME' +
+        '&returnGeometry=true&f=geojson&resultRecordCount=2000';
+      const data = await (await fetch(url)).json();
+      if (data.features && data.features.length) {
+        layerDefs.spms.layer = L.geoJSON(data, {
+          style: { color: '#c45c26', weight: 2, opacity: 0.8 }
+        });
+        drawn = true;
+      }
+    } catch (e) {}
+
+    // Local backup filtered to view
+    if (!drawn) {
+      const [a, bFile, c] = await Promise.all([
+        fetch('spmsA.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+        fetch('spmsB.geojson').then(r => r.json()).catch(() => ({ features: [] })),
+        fetch('spmsC.geojson').then(r => r.json()).catch(() => ({ features: [] }))
+      ]);
+      const all = (a.features || []).concat(bFile.features || [], c.features || []);
+      const filtered = all.filter(f => {
+        const c = f.geometry && f.geometry.coordinates;
+        if (!c) return false;
+        // simple point-in-bounds check (works for most SPMS features)
+        const lon = Array.isArray(c[0]) ? c[0][0] : c[0];
+        const lat = Array.isArray(c[0]) ? c[0][1] : c[1];
+        return lat >= b.getSouth() && lat <= b.getNorth() &&
+               lon >= b.getWest() && lon <= b.getEast();
+      });
+      layerDefs.spms.layer = L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
+        style: { color: '#c45c26', weight: 2, opacity: 0.8 }
+      });
+    }
+
+    if (wasOn && layerDefs.spms.layer) layerDefs.spms.layer.addTo(map);
   } finally {
     finishLoad();
   }
 }
 
-// SPMS Active Letting (viewport and lazy)
+// SPMS Active Letting (viewport)
 async function loadSPMSActive() {
-  if (!active.includes('spmsActive')) return;
+  if (!active.includes('spmsActive') || map.getZoom() < 9) {
+    if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
+      map.removeLayer(layerDefs.spmsActive.layer);
+    }
+    return;
+  }
 
   const wasOn = layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer);
   if (wasOn) map.removeLayer(layerDefs.spmsActive.layer);
 
   const b = map.getBounds();
-  const url = `https://gis.indot.in.gov/ro/rest/services/DOT/SPMS_ACTIVE_LET/FeatureServer/0/query` +
+  const url = 'https://gis.indot.in.gov/ro/rest/services/DOT/SPMS_ACTIVE_LET/FeatureServer/0/query' +
     `?geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}` +
-    `&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326` +
-    `&spatialRel=esriSpatialRelIntersects` +
-    `&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,LETTING_FY,DIST_NAME,COUNTY,LETTING_DATE` +
-    `&returnGeometry=true&f=geojson&resultRecordCount=2000`;
+    '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326' +
+    '&spatialRel=esriSpatialRelIntersects' +
+    '&outFields=DES,CONTRACT,LOCATION,WORKTYPE,WORKDESC,LETTING_FY,DIST_NAME,COUNTY,LETTING_DATE' +
+    '&returnGeometry=true&f=geojson&resultRecordCount=2000';
 
   try {
     const data = await (await fetch(url)).json();
     layerDefs.spmsActive.layer = L.geoJSON(data, {
       style: { color: '#1a6b8a', weight: 3, opacity: 0.9 }
     });
-    if (wasOn) layerDefs.spmsActive.layer.addTo(map);
-  } catch (e) {
-    console.warn('SPMS Active load failed', e);
-  }
+    if (wasOn && layerDefs.spmsActive.layer) layerDefs.spmsActive.layer.addTo(map);
+  } catch (e) {}
 }
 
-// One shared moveend for both
+// Shared moveend
 map.on('moveend', () => {
-  if (map.getZoom() < 9) return;
-  if (active.includes('spms') && layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
-    loadSPMS();
-  }
-  if (active.includes('spmsActive') && layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
-    loadSPMSActive();
-  }
+  if (active.includes('spms')) loadSPMS();
+  if (active.includes('spmsActive')) loadSPMSActive();
 });
 
 // National Bridge Inventory (viewport-based)
