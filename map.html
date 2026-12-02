@@ -2046,12 +2046,13 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
+let wellsLoading = false;
 async function refreshWells() {
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
   }
-
+wellsLoading = true;
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
@@ -2117,6 +2118,7 @@ async function refreshWells() {
     }).addTo(wellsLayer);
   } finally {
     finishLoad();
+    wellsLoading = false;
   }
 }
 
