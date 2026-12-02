@@ -2029,7 +2029,7 @@ async function loadPileTests() {
   }
 }
 
-// IDNR Water Wells (local primary, live if it returns real lat/lon)
+// IDNR Water Wells (local only — live service still returns UTM meters)
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
 let wellsLocal = null;
@@ -2044,12 +2044,6 @@ async function ensureWellsLocal() {
   parts.forEach(p => { if (p.features) all.push(...p.features); });
   wellsLocal = { type: 'FeatureCollection', features: all };
   return wellsLocal;
-}
-
-function isValidIndianaPoint(c) {
-  if (!c || c.length < 2) return false;
-  const lon = c[0], lat = c[1];
-  return lon > -88.5 && lon < -84.5 && lat > 37.5 && lat < 41.8;
 }
 
 function drawWells(features) {
@@ -2081,34 +2075,7 @@ async function refreshWells() {
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
-  // Try live, but only accept it if points are clearly in Indiana lat/lon
-  let usedLive = false;
   try {
-    const geom = JSON.stringify({
-      xmin: b.getWest(), ymin: b.getSouth(),
-      xmax: b.getEast(), ymax: b.getNorth(),
-      spatialReference: { wkid: 4326 }
-    });
-    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
-      '?where=1%3D1' +
-      '&geometry=' + encodeURIComponent(geom) +
-      '&geometryType=esriGeometryEnvelope' +
-      '&inSR=4326&outSR=4326' +
-      '&spatialRel=esriSpatialRelIntersects' +
-      '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
-      '&f=geojson' +
-      '&resultRecordCount=2000';
-    const data = await (await fetch(url)).json();
-    if (data.features && data.features.length &&
-        data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
-      drawWells(data.features);
-      usedLive = true;
-    }
-  } catch (e) {
-    // ignore
-  }
-
-  if (!usedLive) {
     const local = await ensureWellsLocal();
     const filtered = local.features.filter(f => {
       const c = f.geometry && f.geometry.coordinates;
@@ -2118,10 +2085,10 @@ async function refreshWells() {
              lon >= b.getWest() && lon <= b.getEast();
     });
     drawWells(filtered);
+  } finally {
+    finishLoad();
+    wellsLoading = false;
   }
-
-  finishLoad();
-  wellsLoading = false;
 }
 
 map.on('moveend', refreshWells);
