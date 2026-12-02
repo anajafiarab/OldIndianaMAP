@@ -2046,14 +2046,12 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
-let wellsLoading = false;
 async function refreshWells() {
-  if (wellsLoading) return;
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
   }
-  wellsLoading = true;
+
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
@@ -2074,7 +2072,7 @@ async function refreshWells() {
       '&f=geojson' +
       '&resultRecordCount=2000';
     const data = await (await fetch(url)).json();
-    if (data.features && data.features.length > 0) {
+    if (data.features) {
       wellsLayer.clearLayers();
       L.geoJSON(data, {
         pointToLayer: (f, latlng) => {
@@ -2119,7 +2117,6 @@ async function refreshWells() {
     }).addTo(wellsLayer);
   } finally {
     finishLoad();
-    wellsLoading = false;
   }
 }
 
