@@ -1907,6 +1907,7 @@ function refreshBoreRecords() {
 
 map.on('moveend', refreshBoreRecords);
 
+// Unconsolidated Potentiometric Surface (viewport-based)
 async function loadUnconsolidatedPSM() {
   if (layerDefs.unconsolidatedPSM.layer) return;
 
@@ -1960,31 +1961,51 @@ async function loadHydrogeo() {
   }
 }
 
-//Pile Testing Loader
+// Pile Testing Reports (live priority, local backup)
 async function loadPileTests() {
   if (layerDefs.piletests.layer) return;
 
   startLoad('Pile Testing Reports');
 
   try {
-    const base = 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6/query';
+    // Live first
+    const base = 'https://gis.indot.in.gov/ro/rest/BROKENservices/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6/query';
     let all = [], offset = 0, page = 1000;
-
     while (true) {
       const url = `${base}?where=1%3D1&outFields=OBJECTID,YEAR,CONTRACT,ROAD,NAME,ITEM_TYPE,PILE_TYPE,HYPERLINK&f=geojson&outSR=4326&resultOffset=${offset}&resultRecordCount=${page}`;
       const data = await (await fetch(url)).json();
-
       if (data.features && data.features.length) {
         all = all.concat(data.features);
         offset += data.features.length;
       }
-
-      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) {
-        break;
-      }
+      if (!data.exceededTransferLimit && (!data.features || data.features.length < page)) break;
     }
+    if (all.length) {
+      layerDefs.piletests.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+        pointToLayer: (f, latlng) => {
+          const pt = (f.properties.PILE_TYPE || '').toLowerCase();
+          let color = '#c45c26';
+          if (pt.includes('h pile')) color = '#2e8b57';
+          else if (pt.includes('pipe')) color = '#1e90ff';
+          return L.circleMarker(latlng, {
+            radius: 5,
+            color: '#222',
+            weight: 1,
+            fillColor: color,
+            fillOpacity: 0.9
+          });
+        }
+      });
+      return;
+    }
+  } catch (e) {
+    // live failed, fall through
+  }
 
-    layerDefs.piletests.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+  // Local backup
+  try {
+    const data = await (await fetch('piletests.geojson')).json();
+    layerDefs.piletests.layer = L.geoJSON(data, {
       pointToLayer: (f, latlng) => {
         const pt = (f.properties.PILE_TYPE || '').toLowerCase();
         let color = '#c45c26';
@@ -2447,6 +2468,7 @@ function refreshSoils() {
 }
 
 map.on('moveend', refreshSoils);
+
 // Princeton Preloader
 let princetonDescriptions = {};
 fetch('princeton_descriptions.json')
