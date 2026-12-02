@@ -2038,7 +2038,7 @@ async function ensureWellsLocal() {
   if (wellsLocal) return wellsLocal;
   const files = ['A','B','C','D','E','F','G','H','I'];
   const parts = await Promise.all(
-files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
+    files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
   );
   const all = [];
   parts.forEach(p => { if (p.features) all.push(...p.features); });
@@ -2048,12 +2048,12 @@ files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
 
 let wellsLoading = false;
 async function refreshWells() {
-  if (wellsLoading) return;                       // add this
+  if (wellsLoading) return;
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
   }
-wellsLoading = true;
+  wellsLoading = true;
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
@@ -2074,7 +2074,7 @@ wellsLoading = true;
       '&f=geojson' +
       '&resultRecordCount=2000';
     const data = await (await fetch(url)).json();
-    if (data.features) {
+    if (data.features && data.features.length > 0) {
       wellsLayer.clearLayers();
       L.geoJSON(data, {
         pointToLayer: (f, latlng) => {
