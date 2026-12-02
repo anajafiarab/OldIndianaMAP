@@ -2038,7 +2038,7 @@ async function ensureWellsLocal() {
   if (wellsLocal) return wellsLocal;
   const files = ['A','B','C','D','E','F','G','H','I'];
   const parts = await Promise.all(
-    files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
+files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
   );
   const all = [];
   parts.forEach(p => { if (p.features) all.push(...p.features); });
@@ -2048,6 +2048,7 @@ async function ensureWellsLocal() {
 
 let wellsLoading = false;
 async function refreshWells() {
+  if (wellsLoading) return;                       // add this
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
