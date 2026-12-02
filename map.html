@@ -2029,7 +2029,7 @@ async function loadPileTests() {
   }
 }
 
-// IDNR Water Wells (local primary, live optional)
+// IDNR Water Wells (live priority, local backup)
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
 let wellsLocal = null;
@@ -2046,6 +2046,31 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
+function looksLikeLatLon(features) {
+  if (!features || !features.length) return false;
+  const c = features[0].geometry && features[0].geometry.coordinates;
+  if (!c) return false;
+  const lon = c[0], lat = c[1];
+  return lon > -90 && lon < -80 && lat > 35 && lat < 45;
+}
+
+function drawWells(features) {
+  wellsLayer.clearLayers();
+  L.geoJSON({ type: 'FeatureCollection', features }, {
+    pointToLayer: (f, latlng) => {
+      const loc = (f.properties.loc_type || '').toLowerCase();
+      const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
+      return L.circleMarker(latlng, {
+        radius: 4,
+        color: isField ? '#1a5c1a' : '#8b4513',
+        weight: 1,
+        fillColor: isField ? '#3cb371' : '#daa520',
+        fillOpacity: 0.75
+      });
+    }
+  }).addTo(wellsLayer);
+}
+
 let wellsLoading = false;
 async function refreshWells() {
   if (wellsLoading) return;
@@ -2059,6 +2084,31 @@ async function refreshWells() {
   const b = map.getBounds();
 
   try {
+    // Live first
+    const geom = JSON.stringify({
+      xmin: b.getWest(), ymin: b.getSouth(),
+      xmax: b.getEast(), ymax: b.getNorth(),
+      spatialReference: { wkid: 4326 }
+    });
+    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
+      '?where=1%3D1' +
+      '&geometry=' + encodeURIComponent(geom) +
+      '&geometryType=esriGeometryEnvelope' +
+      '&inSR=4326&outSR=4326' +
+      '&spatialRel=esriSpatialRelIntersects' +
+      '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
+      '&f=geojson' +
+      '&resultRecordCount=2000';
+    const data = await (await fetch(url)).json();
+    if (data.features && looksLikeLatLon(data.features)) {
+      drawWells(data.features);
+      return;
+    }
+  } catch (e) {
+    // live failed → local
+  }
+
+  try {
     const local = await ensureWellsLocal();
     const filtered = local.features.filter(f => {
       const c = f.geometry && f.geometry.coordinates;
@@ -2067,20 +2117,7 @@ async function refreshWells() {
       return lat >= b.getSouth() && lat <= b.getNorth() &&
              lon >= b.getWest() && lon <= b.getEast();
     });
-    wellsLayer.clearLayers();
-    L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
-      pointToLayer: (f, latlng) => {
-        const loc = (f.properties.loc_type || '').toLowerCase();
-        const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
-        return L.circleMarker(latlng, {
-          radius: 4,
-          color: isField ? '#1a5c1a' : '#8b4513',
-          weight: 1,
-          fillColor: isField ? '#3cb371' : '#daa520',
-          fillOpacity: 0.75
-        });
-      }
-    }).addTo(wellsLayer);
+    drawWells(filtered);
   } finally {
     finishLoad();
     wellsLoading = false;
