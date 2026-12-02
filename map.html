@@ -2046,6 +2046,12 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
+function isValidIndianaPoint(c) {
+  if (!c || c.length < 2) return false;
+  const lon = c[0], lat = c[1];
+  return lon > -88.5 && lon < -84.5 && lat > 37.5 && lat < 41.8;
+}
+
 let wellsLoading = false;
 async function refreshWells() {
   if (wellsLoading) return;
@@ -2061,7 +2067,7 @@ async function refreshWells() {
   try {
     let drawn = false;
 
-    // Live first
+    // Live first — only accept if coordinates are real lat/lon
     try {
       const geom = JSON.stringify({
         xmin: b.getWest(), ymin: b.getSouth(),
@@ -2078,7 +2084,8 @@ async function refreshWells() {
         '&f=geojson' +
         '&resultRecordCount=2000';
       const data = await (await fetch(url)).json();
-      if (data.features && data.features.length) {
+      if (data.features && data.features.length &&
+          data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
         wellsLayer.clearLayers();
         L.geoJSON(data, {
           pointToLayer: (f, latlng) => {
@@ -2096,7 +2103,7 @@ async function refreshWells() {
         drawn = true;
       }
     } catch (e) {
-      // live failed → fall through to local
+      // live failed → local
     }
 
     if (!drawn) {
