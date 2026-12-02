@@ -1969,7 +1969,7 @@ async function loadPileTests() {
 
   try {
     // Live first
-    const base = 'https://gis.indot.in.gov/ro/rest/BROKENservices/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6/query';
+    const base = 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6/query';
     let all = [], offset = 0, page = 1000;
     while (true) {
       const url = `${base}?where=1%3D1&outFields=OBJECTID,YEAR,CONTRACT,ROAD,NAME,ITEM_TYPE,PILE_TYPE,HYPERLINK&f=geojson&outSR=4326&resultOffset=${offset}&resultRecordCount=${page}`;
