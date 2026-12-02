@@ -2054,7 +2054,7 @@ function isValidIndianaPoint(c) {
 
 let wellsLoading = false;
 async function refreshWells() {
-  if (wellsLoading) { console.log('wells: skipped (already loading)'); return; }
+  if (wellsLoading) return;
   if (!active.includes('wells') || map.getZoom() < 11) {
     wellsLayer.clearLayers();
     return;
@@ -2063,7 +2063,6 @@ async function refreshWells() {
   wellsLoading = true;
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
-  console.log('wells: refresh', map.getZoom(), b.toBBoxString());
 
   try {
     let drawn = false;
@@ -2084,8 +2083,6 @@ async function refreshWells() {
         '&f=geojson' +
         '&resultRecordCount=2000';
       const data = await (await fetch(url)).json();
-      const first = data.features && data.features[0] && data.features[0].geometry && data.features[0].geometry.coordinates;
-      console.log('wells: live', data.features ? data.features.length : 0, 'first coord', first);
       if (data.features && data.features.length &&
           data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
         wellsLayer.clearLayers();
@@ -2103,16 +2100,10 @@ async function refreshWells() {
           }
         }).addTo(wellsLayer);
         drawn = true;
-        console.log('wells: used live');
-      } else {
-        console.log('wells: live rejected');
       }
-    } catch (e) {
-      console.log('wells: live error', e);
-    }
+    } catch (e) {}
 
     if (!drawn) {
-      console.log('wells: falling back to local');
       const local = await ensureWellsLocal();
       const filtered = local.features.filter(f => {
         const c = f.geometry && f.geometry.coordinates;
@@ -2120,7 +2111,6 @@ async function refreshWells() {
         const lat = c[1], lon = c[0];
         return lat >= b.getSouth() && lat <= b.getNorth() && lon >= b.getWest() && lon <= b.getEast();
       });
-      console.log('wells: local filtered', filtered.length);
       wellsLayer.clearLayers();
       L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
         pointToLayer: (f, latlng) => {
