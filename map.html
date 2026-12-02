@@ -2029,7 +2029,7 @@ async function loadPileTests() {
   }
 }
 
-// IDNR Water Wells (live priority, local backup)
+// IDNR Water Wells (local primary, live if it returns real lat/lon)
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
 let wellsLocal = null;
@@ -2046,12 +2046,10 @@ async function ensureWellsLocal() {
   return wellsLocal;
 }
 
-function looksLikeLatLon(features) {
-  if (!features || !features.length) return false;
-  const c = features[0].geometry && features[0].geometry.coordinates;
-  if (!c) return false;
+function isValidIndianaPoint(c) {
+  if (!c || c.length < 2) return false;
   const lon = c[0], lat = c[1];
-  return lon > -90 && lon < -80 && lat > 35 && lat < 45;
+  return lon > -88.5 && lon < -84.5 && lat > 37.5 && lat < 41.8;
 }
 
 function drawWells(features) {
@@ -2083,8 +2081,9 @@ async function refreshWells() {
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
 
+  // Try live, but only accept it if points are clearly in Indiana lat/lon
+  let usedLive = false;
   try {
-    // Live first
     const geom = JSON.stringify({
       xmin: b.getWest(), ymin: b.getSouth(),
       xmax: b.getEast(), ymax: b.getNorth(),
@@ -2100,15 +2099,16 @@ async function refreshWells() {
       '&f=geojson' +
       '&resultRecordCount=2000';
     const data = await (await fetch(url)).json();
-    if (data.features && looksLikeLatLon(data.features)) {
+    if (data.features && data.features.length &&
+        data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
       drawWells(data.features);
-      return;
+      usedLive = true;
     }
   } catch (e) {
-    // live failed → local
+    // ignore
   }
 
-  try {
+  if (!usedLive) {
     const local = await ensureWellsLocal();
     const filtered = local.features.filter(f => {
       const c = f.geometry && f.geometry.coordinates;
@@ -2118,10 +2118,10 @@ async function refreshWells() {
              lon >= b.getWest() && lon <= b.getEast();
     });
     drawWells(filtered);
-  } finally {
-    finishLoad();
-    wellsLoading = false;
   }
+
+  finishLoad();
+  wellsLoading = false;
 }
 
 map.on('moveend', refreshWells);
