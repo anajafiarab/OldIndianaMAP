@@ -2059,25 +2059,56 @@ async function refreshWells() {
   const b = map.getBounds();
 
   try {
+    let drawn = false;
+
     // Live first
-    const geom = JSON.stringify({
-      xmin: b.getWest(), ymin: b.getSouth(),
-      xmax: b.getEast(), ymax: b.getNorth(),
-      spatialReference: { wkid: 4326 }
-    });
-    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
-      '?where=1%3D1' +
-      '&geometry=' + encodeURIComponent(geom) +
-      '&geometryType=esriGeometryEnvelope' +
-      '&inSR=4326&outSR=4326' +
-      '&spatialRel=esriSpatialRelIntersects' +
-      '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
-      '&f=geojson' +
-      '&resultRecordCount=2000';
-    const data = await (await fetch(url)).json();
-    if (data.features) {
+    try {
+      const geom = JSON.stringify({
+        xmin: b.getWest(), ymin: b.getSouth(),
+        xmax: b.getEast(), ymax: b.getNorth(),
+        spatialReference: { wkid: 4326 }
+      });
+      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
+        '?where=1%3D1' +
+        '&geometry=' + encodeURIComponent(geom) +
+        '&geometryType=esriGeometryEnvelope' +
+        '&inSR=4326&outSR=4326' +
+        '&spatialRel=esriSpatialRelIntersects' +
+        '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
+        '&f=geojson' +
+        '&resultRecordCount=2000';
+      const data = await (await fetch(url)).json();
+      if (data.features && data.features.length) {
+        wellsLayer.clearLayers();
+        L.geoJSON(data, {
+          pointToLayer: (f, latlng) => {
+            const loc = (f.properties.loc_type || '').toLowerCase();
+            const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
+            return L.circleMarker(latlng, {
+              radius: 4,
+              color: isField ? '#1a5c1a' : '#8b4513',
+              weight: 1,
+              fillColor: isField ? '#3cb371' : '#daa520',
+              fillOpacity: 0.75
+            });
+          }
+        }).addTo(wellsLayer);
+        drawn = true;
+      }
+    } catch (e) {
+      // live failed → fall through to local
+    }
+
+    if (!drawn) {
+      const local = await ensureWellsLocal();
+      const filtered = local.features.filter(f => {
+        const c = f.geometry && f.geometry.coordinates;
+        if (!c) return false;
+        const lat = c[1], lon = c[0];
+        return lat >= b.getSouth() && lat <= b.getNorth() && lon >= b.getWest() && lon <= b.getEast();
+      });
       wellsLayer.clearLayers();
-      L.geoJSON(data, {
+      L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
         pointToLayer: (f, latlng) => {
           const loc = (f.properties.loc_type || '').toLowerCase();
           const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
@@ -2090,34 +2121,7 @@ async function refreshWells() {
           });
         }
       }).addTo(wellsLayer);
-      return; // finally still runs
     }
-  } catch (e) {
-    // live failed → local
-  }
-
-  try {
-    const local = await ensureWellsLocal();
-    const filtered = local.features.filter(f => {
-      const c = f.geometry && f.geometry.coordinates;
-      if (!c) return false;
-      const lat = c[1], lon = c[0];
-      return lat >= b.getSouth() && lat <= b.getNorth() && lon >= b.getWest() && lon <= b.getEast();
-    });
-    wellsLayer.clearLayers();
-    L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
-      pointToLayer: (f, latlng) => {
-        const loc = (f.properties.loc_type || '').toLowerCase();
-        const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
-        return L.circleMarker(latlng, {
-          radius: 4,
-          color: isField ? '#1a5c1a' : '#8b4513',
-          weight: 1,
-          fillColor: isField ? '#3cb371' : '#daa520',
-          fillOpacity: 0.75
-        });
-      }
-    }).addTo(wellsLayer);
   } finally {
     finishLoad();
     wellsLoading = false;
