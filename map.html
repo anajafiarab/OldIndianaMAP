@@ -4112,6 +4112,39 @@ active.forEach(id => {
 });
 
   document.getElementById('active-layers-btn').click();
+//------------------------------------------------------------
+  // Top-level mode tabs (Map Viewer / Tools / Weather)
+document.querySelectorAll('.tab[data-mode]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const mode = tab.dataset.mode;
+
+    // Update active tab styling
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+
+    // Show only the matching tool group
+    document.querySelectorAll('.tool-group').forEach(group => {
+      group.style.display = (group.dataset.mode === mode) ? 'flex' : 'none';
+    });
+
+    // Optional: clear or reset sidebar when switching modes
+    // (you can expand this later)
+    if (mode === 'map') {
+      // restore normal map sidebar if desired
+      // document.getElementById('active-layers-btn').click();
+    } else if (mode === 'tools') {
+      document.getElementById('sidebar').innerHTML = `
+        <h3>Tools</h3>
+        <p style="color:#666;">Select a tool from the toolbar.</p>
+      `;
+    } else if (mode === 'weather') {
+      document.getElementById('sidebar').innerHTML = `
+        <h3>Weather</h3>
+        <p style="color:#666;">Radar, precipitation, and field tools.</p>
+      `;
+    }
+  });
+});
 </script>
 </body>
 </html>
