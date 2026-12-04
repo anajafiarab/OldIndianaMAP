@@ -518,10 +518,10 @@ html, body {
     </div>
   </div>
 
-  <div class="tabs">
-    <div class="tab active">Map Viewer</div>
-    <div class="tab">Map Gallery</div>
-    <div class="tab">Layer Gallery</div>
+<div class="tabs">
+  <div class="tab active" data-mode="map">Map Viewer</div>
+  <div class="tab" data-mode="tools">Tools</div>
+  <div class="tab" data-mode="weather">Weather</div>
     <div id="loader" style="margin-left:auto; display:none; align-items:center; gap:8px; padding-right:16px; flex:0 0 auto; white-space:nowrap; background:transparent;">
       <span id="loader-text" style="color:#fff; font-size:13px;"></span>
       <div style="width:80px; height:6px; background:rgba(255,255,255,0.3); border-radius:3px; overflow:hidden; flex:0 0 auto;">
@@ -533,6 +533,8 @@ html, body {
   <div class="tool-wrap">
 
 <div class="toolbar">
+  <!-- Map Viewer tools -->
+  <div class="tool-group" data-mode="map">
     <div class="tool" id="basemaps-btn">
       <img src="basemaps.icon.png" alt="Basemaps">
       Basemaps
@@ -553,89 +555,134 @@ html, body {
       <img src="reset.png" alt="Reset">
       Reset
     </div>
+  </div>
 
-    <div class="tool-right">
-      <div class="tool-tab" id="identify-btn" title="Identify">
-        <img src="identify.png" alt="Identify">
-      </div>
-      <div class="tool-tab" id="draw-btn" title="Draw">
-        <img src="Draw.png" alt="Draw">
-      </div>
-      <div class="tool-tab" id="measure-btn" title="Measure">
-        <img src="Measurement.png" alt="Measure">
-      </div>
-      <div class="tool-tab" id="query-btn" title="Query">
-        <img src="query.png" alt="Query">
-      </div>
-      <div class="tool-tab" id="share-btn" title="Share">
-        <img src="share.png" alt="Share">
-      </div>
-      <div class="tool-tab" id="print-btn" title="Print">
-        <img src="printer.png" alt="Print">
-      </div>
+  <!-- Tools mode -->
+  <div class="tool-group" data-mode="tools" style="display:none;">
+    <div class="tool" id="tool-list-btn">
+      <img src="toolList.png" alt="Tools">
+      Tools
     </div>
+    <div class="tool" id="kmz-btn">
+      <img src="kmz.png" alt="KMZ">
+      KMZ
     </div>
-    
-      <div id="measure-panel">
-    <div class="measure-header">
-      <span>Measurement Tool</span>
-      <span class="close-x" id="measure-close">×</span>
+    <div class="tool" id="settings-btn">
+      <img src="settings.png" alt="Settings">
+      Settings
     </div>
-    <div class="measure-body">
-      <div class="measure-tools">
-        <img src="Measure_Area16.png" id="meas-area" title="Area" alt="Area">
-        <img src="Measure_Distance16.png" id="meas-dist" title="Distance" alt="Distance">
-        <img src="Measure_Point16.png" id="meas-point" title="Location" alt="Location">
-        <span class="sep">|</span>
-        <select id="measure-units"></select>
-      </div>
-      <div class="measure-result" id="measure-result">
-        Click the map to measure.
-      </div>
+    <div class="tool" id="results-btn">
+      <img src="results.png" alt="Results">
+      Results
     </div>
+    <div class="tool" id="reset-tools-btn">
+      <img src="reset.png" alt="Reset">
+      Reset
     </div>
+  </div>
 
-    <div id="draw-panel">
-    <div class="draw-header">
-      <span>Draw Tool</span>
-      <span class="close-x" id="draw-close">×</span>
+  <!-- Weather mode -->
+  <div class="tool-group" data-mode="weather" style="display:none;">
+    <div class="tool" id="radar-btn">
+      <img src="radar.png" alt="Radar">
+      Radar
     </div>
-    <div class="draw-body">
-      <div class="draw-tools">
-        <button id="draw-point">Point</button>
-        <button id="draw-line">Line</button>
-        <button id="draw-poly">Polygon</button>
-        <button id="draw-clear">Clear</button>
-      </div>
-      <div class="draw-colors" id="draw-colors">
-        <span data-color="#c00" style="background:#c00" class="active"></span>
-        <span data-color="#e60" style="background:#e60"></span>
-        <span data-color="#090" style="background:#090"></span>
-        <span data-color="#06c" style="background:#06c"></span>
-        <span data-color="#000" style="background:#000"></span>
-        <span data-color="#fff" style="background:#fff"></span>
-      </div>
-      <div style="font-size:12px; color:#555;">
-        Click to draw. Double-click to finish lines and polygons.
-      </div>
+    <div class="tool" id="precip-btn">
+      <img src="precip.png" alt="Precipitation">
+      Precipitation
+    </div>
+    <div class="tool" id="stations-btn">
+      <img src="stations.png" alt="Stations">
+      Stations
+    </div>
+    <div class="tool" id="gauges-btn">
+      <img src="gauges.png" alt="Gauges">
+      Gauges
+    </div>
+    <div class="tool" id="reset-weather-btn">
+      <img src="reset.png" alt="Reset">
+      Reset
+    </div>
+  </div>
+
+  <!-- Right-side tools (always visible) -->
+  <div class="tool-right">
+    <div class="tool-tab" id="identify-btn" title="Identify">
+      <img src="identify.png" alt="Identify">
+    </div>
+    <div class="tool-tab" id="draw-btn" title="Draw">
+      <img src="Draw.png" alt="Draw">
+    </div>
+    <div class="tool-tab" id="measure-btn" title="Measure">
+      <img src="Measurement.png" alt="Measure">
+    </div>
+    <div class="tool-tab" id="query-btn" title="Query">
+      <img src="query.png" alt="Query">
+    </div>
+    <div class="tool-tab" id="share-btn" title="Share">
+      <img src="share.png" alt="Share">
+    </div>
+    <div class="tool-tab" id="print-btn" title="Print">
+      <img src="printer.png" alt="Print">
     </div>
   </div>
 </div>
-  <div class="main">
 
-<div class="sidebar" id="sidebar">
-  <h3>Error</h3>
-  <p style="color:#666; padding:8px;">Refresh the page or email contact@oldindianamap.com</p>
+<div id="measure-panel">
+  <div class="measure-header">
+    <span>Measurement Tool</span>
+    <span class="close-x" id="measure-close">×</span>
+  </div>
+  <div class="measure-body">
+    <div class="measure-tools">
+      <img src="Measure_Area16.png" id="meas-area" title="Area" alt="Area">
+      <img src="Measure_Distance16.png" id="meas-dist" title="Distance" alt="Distance">
+      <img src="Measure_Point16.png" id="meas-point" title="Location" alt="Location">
+      <span class="sep">|</span>
+      <select id="measure-units"></select>
+    </div>
+    <div class="measure-result" id="measure-result">
+      Click the map to measure.
+    </div>
+  </div>
 </div>
-    <div id="map">
-      <!--
-      <div id="map-quote">
-        “You have to see it to solve it.”
-        <span class="author">— J.C. Lommler</span>
-      </div>
-    -->
-     
-    </div><!-- end of .main -->
+
+<div id="draw-panel">
+  <div class="draw-header">
+    <span>Draw Tool</span>
+    <span class="close-x" id="draw-close">×</span>
+  </div>
+  <div class="draw-body">
+    <div class="draw-tools">
+      <button id="draw-point">Point</button>
+      <button id="draw-line">Line</button>
+      <button id="draw-poly">Polygon</button>
+      <button id="draw-clear">Clear</button>
+    </div>
+    <div class="draw-colors" id="draw-colors">
+      <span data-color="#c00" style="background:#c00" class="active"></span>
+      <span data-color="#e60" style="background:#e60"></span>
+      <span data-color="#090" style="background:#090"></span>
+      <span data-color="#06c" style="background:#06c"></span>
+      <span data-color="#000" style="background:#000"></span>
+      <span data-color="#fff" style="background:#fff"></span>
+    </div>
+    <div style="font-size:12px; color:#555;">
+      Click to draw. Double-click to finish lines and polygons.
+    </div>
+  </div>
+</div>
+</div> <!-- end tool-wrap -->
+
+<div class="main">
+  <div class="sidebar" id="sidebar">
+    <h3>Error</h3>
+    <p style="color:#666; padding:8px;">Refresh the page or email contact@oldindianamap.com</p>
+  </div>
+  <div id="map">
+    <!-- map content -->
+  </div>
+</div>
 
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
