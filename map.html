@@ -3089,8 +3089,10 @@ if (id === 'counties') {
     if (!l.getLatLng) return;
     const d = map.distance(e.latlng, l.getLatLng());
     if (d < 80) {
-      const p = l.feature.properties;
+           const p = l.feature.properties;
       const oid = p.OBJECTID;
+      const contractRaw = String(p.CONTRACT || '');
+      const contractNum = contractRaw.replace(/\D/g, ''); // B-XXXXXX → digits only
       const hit = {
         layerName: 'PDA & Static Test Data',
         layer: l,
@@ -3102,7 +3104,10 @@ if (id === 'counties') {
           'Pile Type': p.PILE_TYPE || '—',
           'Report': 'Loading…'
         },
-        source: def.source || null
+        source: def.source || null,
+        contractDocuments: contractNum
+          ? `https://erms12c.indot.in.gov/viewdocs/Results.aspx?DocumentType=All&ContractNumber=${encodeURIComponent(contractNum)}&District=0&LettingMonth=0&LettingYear=0`
+          : null
       };
       hits.push(hit);
 
