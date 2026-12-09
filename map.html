@@ -3279,8 +3279,8 @@ hits.push({
     });
   });
 }
-if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
-  layerDefs.spmsActive.layer.eachLayer(l => {
+if (layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
+  layerDefs.spms.layer.eachLayer(l => {
     let hit = false;
     if (l.getLatLngs) {
       const latlngs = l.getLatLngs().flat ? l.getLatLngs().flat() : l.getLatLngs();
@@ -3297,8 +3297,10 @@ if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
 
     const p = l.feature.properties;
     const des = p.DES || '';
+    const contractRaw = String(p.CONTRACT || '');
+    const contractNum = contractRaw.replace(/\D/g, ''); // number only (strips B, R, and any other non-digits)
     hits.push({
-      layerName: 'Active Letting (Current FY)',
+      layerName: 'INDOT Projects (SPMS)',
       layer: l,
       attrs: {
         'DES': des || '—',
@@ -3306,16 +3308,15 @@ if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
         'Location': p.LOCATION || '—',
         'Work Type': p.WORKTYPE || '—',
         'Description': p.WORKDESC || '—',
-        'Letting FY': p.LETTING_FY || '—',
-        'District': p.DIST_NAME || '—',
-        'County': p.COUNTY || '—'
+        'Year': p.YEAR || '—',
+        'District': p.DIST_NAME || '—'
       },
-      geotechReport: des
-        ? `https://erms12c.indot.in.gov/DocViewer/Default.aspx?Category=Geotech%20Report&DESNumber=${encodeURIComponent(des)}`
+      contractDocuments: contractNum
+        ? `https://erms12c.indot.in.gov/viewdocs/Results.aspx?DocumentType=All&ContractNumber=${encodeURIComponent(contractNum)}&District=0&LettingMonth=0&LettingYear=0`
         : null
     });
   });
-} 
+}
   if (layerDefs.nibi.layer && map.hasLayer(layerDefs.nibi.layer)) {
   layerDefs.nibi.layer.eachLayer(l => {
     if (l.getLatLng && map.latLngToLayerPoint(l.getLatLng()).distanceTo(map.latLngToLayerPoint(e.latlng)) < 12) {
@@ -3531,9 +3532,14 @@ for (let k in h.attrs) {
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
-// Geotech Report link for INDOT BoreRecords
+// Geotech Report link for INDOT BoreRecords (DES only — no contract number)
 if (h.geotechReport) {
   html += `<div style="margin-top:10px;"><a href="${h.geotechReport}" target="_blank" style="color:#113d43; font-weight:bold;">Geotech Report</a></div>`;
+}
+
+// Contract Documents link for SPMS / Active Letting (contract number, digits only)
+if (h.contractDocuments) {
+  html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
 }
 
 // Source link (Source Block)
