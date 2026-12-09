@@ -3553,16 +3553,7 @@ if (h.contractDocuments) {
   html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
 }
 
-// Source link (Source Block)
-if (h.source) {
-  const url = typeof h.source === 'string' ? h.source : h.source.url;
-  const label = typeof h.source === 'string' ? 'Source' : (h.source.label || 'Source');
-  if (url) {
-    html += `<div style="margin-top:14px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#666;">`;
-    html += `Source: <a href="${url}" target="_blank" style="color:#3d5c3d;">${label}</a>`;
-    html += `</div>`;
-  }
-}
+
 //Princeton and washjasper Bedrock source link    
     if (h.sourceText) {
       let sourceHtml = `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">`;
@@ -3639,6 +3630,17 @@ if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
   });
 }
   }
+// Source link — appended last so it stays below any deferred content (soil description, etc.)
+if (h.source) {
+  const url = typeof h.source === 'string' ? h.source : h.source.url;
+  const label = typeof h.source === 'string' ? 'Source' : (h.source.label || 'Source');
+  if (url) {
+    const srcDiv = document.createElement('div');
+    srcDiv.style.cssText = 'margin-top:14px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#666;';
+    srcDiv.innerHTML = `Source: <a href="${url}" target="_blank" style="color:#3d5c3d;">${label}</a>`;
+    sb.appendChild(srcDiv);
+  }
+}
   show(0);
 }
 
