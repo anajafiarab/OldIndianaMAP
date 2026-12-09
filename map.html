@@ -3264,7 +3264,7 @@ hits.push({
 
       const dcLink = p.datacore_link || '';
       const isGuide = !dcLink || /guides\.libraries\.indiana\.edu|libraries\.indiana\.edu\/sanborn/i.test(dcLink);
-      const dcLabel = isGuide ? 'Request from IU Libraries' : 'Download from DataCORE';
+      const requestUrl = dcLink || 'https://guides.libraries.indiana.edu/SanbornMaps';
 
       const attrs = {
         'City': p.city || '—',
@@ -3274,11 +3274,11 @@ hits.push({
         attrs['LOC Years'] = locYearsLabel;
       }
       attrs['Library of Congress'] = p.loc_link
-        ? `<a href="${p.loc_link}" target="_blank" rel="noopener">Preview</a>`
+        ? `<a href="${p.loc_link}" target="_blank" rel="noopener">Link</a>`
         : '—';
-      attrs[isGuide ? 'IU Libraries' : 'DataCORE'] = dcLink
-        ? `<a href="${dcLink}" target="_blank" rel="noopener">${isGuide ? 'Request' : 'Download'}</a>`
-        : '—';
+      attrs[isGuide ? 'IU Libraries' : 'DataCORE'] = isGuide
+        ? `<a href="${requestUrl}" target="_blank" rel="noopener">Request</a>`
+        : `<a href="${dcLink}" target="_blank" rel="noopener">Link</a>`;
 
       hits.push({
         layerName: 'Sanborn Fire Insurance Maps',
