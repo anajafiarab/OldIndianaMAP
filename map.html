@@ -1407,6 +1407,19 @@ indianapolisBedrock: {
   source: 'Modified from Hasenmueller et al. (2023) Bedrock Geology of the Indianapolis Area (https://doi.org/10.14434/ijes.v5i1.36421) — reduced file for web use',
   opacity: 0.7
 },
+// Sanborn Fire Insurance Maps (city points + links; not the maps themselves)
+sanborn: {
+  name: 'Sanborn Fire Insurance Maps',
+  lazy: true,
+  load: loadSanborn,
+  group: 'Historical Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Library of Congress and IU DataCORE',
+    url: 'https://libraries.indiana.edu/sanborn-maps'
+  }
+},
 
 };
 
@@ -1849,6 +1862,32 @@ async function loadKarst() {
       }),
       onEachFeature: (f, l) => {
         l.feature = f;
+      }
+    });
+  } finally {
+    finishLoad();
+  }
+}
+
+//Sanborn loader
+async function loadSanborn() {
+  if (layerDefs.sanborn.layer) return;
+
+  startLoad('Sanborn Fire Insurance Maps');
+
+  try {
+    const data = await (await fetch('sanborn_coverage.geojson')).json();
+    layerDefs.sanborn.layer = L.geoJSON(data, {
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+        radius: 6,
+        color: '#4a1c1c',
+        weight: 1,
+        fillColor: '#8B3A3A',
+        fillOpacity: 0.85
+      }),
+      onEachFeature: (f, l) => {
+        const city = (f.properties && f.properties.city) || '';
+        if (city) l.bindTooltip(city, { direction: 'top' });
       }
     });
   } finally {
@@ -2832,6 +2871,7 @@ async function addLayer(id) {
   if (id === 'princeton') await loadPrinceton();
   if (id === 'washjasper') await loadWashjasper();
   if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
+  if (id === 'sanborn') await loadSanborn();
 
 
   const def = layerDefs[id];
@@ -3203,7 +3243,55 @@ hits.push({
       });
     }
   });
-} 
+} else if (id === 'sanborn') {
+  if (!def.layer || !map.hasLayer(def.layer)) return;
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    const d = map.distance(e.latlng, l.getLatLng());
+    if (d < 80) {
+      const p = l.feature.properties || {};
+      const years = p.years || '';
+      const yearCount = p.year_count != null ? p.year_count : '';
+      const yearsLabel = years
+        ? (yearCount !== '' ? `${years} (${yearCount})` : years)
+        : '—';
+
+      const locYears = p.loc_years || '';
+      const locYearCount = p.loc_year_count != null ? p.loc_year_count : '';
+      const locYearsLabel = locYears
+        ? (locYearCount !== '' ? `${locYears} (${locYearCount})` : locYears)
+        : '';
+
+      const dcLink = p.datacore_link || '';
+      const isGuide = !dcLink || /guides\.libraries\.indiana\.edu|libraries\.indiana\.edu\/sanborn/i.test(dcLink);
+      const dcLabel = isGuide ? 'Request from IU Libraries' : 'Download from DataCORE';
+
+      const attrs = {
+        'City': p.city || '—',
+        'Years': yearsLabel
+      };
+      if (locYearsLabel && locYearsLabel !== yearsLabel) {
+        attrs['LOC Years'] = locYearsLabel;
+      }
+      attrs['Preview on Library of Congress'] = p.loc_link
+        ? `<a href="${p.loc_link}" target="_blank" rel="noopener">Preview on Library of Congress</a>`
+        : '—';
+      attrs[dcLabel] = dcLink
+        ? `<a href="${dcLink}" target="_blank" rel="noopener">${dcLabel}</a>`
+        : '—';
+
+      hits.push({
+        layerName: 'Sanborn Fire Insurance Maps',
+        layer: l,
+        attrs,
+        source: {
+          label: 'Library of Congress and IU DataCORE',
+          url: 'https://libraries.indiana.edu/sanborn-maps'
+        }
+      });
+    }
+  });
+}
 
   }); // closes active.forEach
 
@@ -3769,6 +3857,9 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="indianapolisBedrock">Indianapolis Bedrock (100K)</div>
         <div class="basemap-item" data-add="princeton">Princeton Bedrock (100k)</div>
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
+
+        <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
+<div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
       <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
