@@ -3273,11 +3273,11 @@ hits.push({
       if (locYearsLabel && locYearsLabel !== yearsLabel) {
         attrs['LOC Years'] = locYearsLabel;
       }
-      attrs['Preview on Library of Congress'] = p.loc_link
-        ? `<a href="${p.loc_link}" target="_blank" rel="noopener">Preview on Library of Congress</a>`
+      attrs['Library of Congress'] = p.loc_link
+        ? `<a href="${p.loc_link}" target="_blank" rel="noopener">Preview</a>`
         : '—';
-      attrs[dcLabel] = dcLink
-        ? `<a href="${dcLink}" target="_blank" rel="noopener">${dcLabel}</a>`
+      attrs[isGuide ? 'IU Libraries' : 'DataCORE'] = dcLink
+        ? `<a href="${dcLink}" target="_blank" rel="noopener">${isGuide ? 'Request' : 'Download'}</a>`
         : '—';
 
       hits.push({
