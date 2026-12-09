@@ -548,8 +548,8 @@ html, body {
       Active Layers
     </div>
     <div class="tool" id="legend-btn">
-      <img src="legend.png" alt="Legend">
-      Legend
+      <img src="legend.png" alt="Results">
+      Results
     </div>
     <div class="tool" id="reset-btn">
       <img src="reset.png" alt="Reset">
@@ -3486,7 +3486,7 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
   const sb = document.getElementById('sidebar');
 
 if (!hits.length) {
-  sb.innerHTML = `<h3>Legend</h3><p style="color:#666;">No features at this location.</p>`;
+  sb.innerHTML = `<h3>Results</h3><p style="color:#666;">No features at this location.</p>`;
 } else {
   let idx = 0;
 //SHOW FUNCTION
@@ -3525,7 +3525,7 @@ if (!hits.length) {
       }).addTo(map);
     }
 
-    let html = `<h3>Legend</h3>`;
+    let html = `<h3>Results</h3>`;
     html += `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">`;
     html += `<button id="prev-hit">‹</button>`;
     html += `<span>${idx + 1} of ${hits.length}</span>`;
@@ -3612,7 +3612,7 @@ if (h.requestForm) {
         map.removeLayer(searchMarker);
         searchMarker = null;
       }
-      sb.innerHTML = `<h3>Legend</h3><p style="color:#666;">Click the map to identify features.</p>`;
+      sb.innerHTML = `<h3>Results</h3><p style="color:#666;">Click the map to identify features.</p>`;
     };
     // Soil details
 if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
@@ -3997,7 +3997,7 @@ if (map.hasLayer(lidarHS)) {
 
   document.getElementById('legend-btn').addEventListener('click', () => {
     setActiveTool('legend-btn');
-    sidebar.innerHTML = `<h3>Legend</h3><p style="color:#666;">Click the map to identify features.</p>`;
+    sidebar.innerHTML = `<h3>Results</h3><p style="color:#666;">Click the map to identify features.</p>`;
   });
     document.getElementById('reset-btn').addEventListener('click', () => {
     // Clear active layers
@@ -4036,10 +4036,10 @@ if (map.hasLayer(lidarHS)) {
       renderActive();
     }
 
-    // Reset Legend panel
+    // Reset Results panel
     const sb = document.getElementById('sidebar');
-    if (sb && sb.querySelector('h3') && sb.querySelector('h3').textContent === 'Legend') {
-      sb.innerHTML = `<h3>Legend</h3><p style="color:#666;">Click the map to identify features.</p>`;
+    if (sb && sb.querySelector('h3') && sb.querySelector('h3').textContent === 'Results') {
+      sb.innerHTML = `<h3>Results</h3><p style="color:#666;">Click the map to identify features.</p>`;
     }
   });
   // Search
