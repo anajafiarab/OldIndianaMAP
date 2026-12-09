@@ -3277,7 +3277,11 @@ if (layerDefs.spms.layer && map.hasLayer(layerDefs.spms.layer)) {
       },
       contractDocuments: contractNum
         ? `https://erms12c.indot.in.gov/viewdocs/Results.aspx?DocumentType=All&ContractNumber=${encodeURIComponent(contractNum)}&District=0&LettingMonth=0&LettingYear=0`
-        : null
+        : null,
+      source: {
+        label: 'INDOT VENDOR_SPMS FeatureServer',
+        url: 'https://gis.indot.in.gov/ro/rest/services/DOT/VENDOR_SPMS/FeatureServer'
+      }
     });
   });
 }
@@ -3316,7 +3320,11 @@ if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
       },
       contractDocuments: contractNum
         ? `https://erms12c.indot.in.gov/viewdocs/Results.aspx?DocumentType=All&ContractNumber=${encodeURIComponent(contractNum)}&District=0&LettingMonth=0&LettingYear=0`
-        : null
+        : null,
+      source: {
+        label: 'INDOT SPMS_ACTIVE_LET FeatureServer',
+        url: 'https://gis.indot.in.gov/ro/rest/services/DOT/SPMS_ACTIVE_LET/FeatureServer'
+      }
     });
   });
 }
