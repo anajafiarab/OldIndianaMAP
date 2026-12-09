@@ -3553,7 +3553,6 @@ if (h.contractDocuments) {
   html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
 }
 
-
 //Princeton and washjasper Bedrock source link    
     if (h.sourceText) {
       let sourceHtml = `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">`;
@@ -3605,6 +3604,7 @@ if (h.requestForm) {
       }
       sb.innerHTML = `<h3>Results</h3><p style="color:#666;">Click the map to identify features.</p>`;
     };
+
     // Soil details
 if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
   const placeholder = document.createElement('div');
@@ -3629,8 +3629,8 @@ if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
     placeholder.innerHTML = '<em>Soil details unavailable.</em>';
   });
 }
-  }
-// Source link — appended last so it stays below any deferred content (soil description, etc.)
+
+// Source link — last thing inside show()
 if (h.source) {
   const url = typeof h.source === 'string' ? h.source : h.source.url;
   const label = typeof h.source === 'string' ? 'Source' : (h.source.label || 'Source');
@@ -3641,8 +3641,10 @@ if (h.source) {
     sb.appendChild(srcDiv);
   }
 }
+  }   // closes show()
+
   show(0);
-}
+}     // closes else
 
 // Elevation in feet when lidar hillshade is on
 if (map.hasLayer(lidarHS)) {
