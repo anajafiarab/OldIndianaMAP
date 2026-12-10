@@ -1226,11 +1226,9 @@ piletests: {
   source: { label: 'INDOT Pile Driving (PDA & Static)', url: 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6' }
 },
 
-// INDOT Pavement Cores (Core New + Pre Migration)
+// INDOT Pavement Cores (viewport-based; Core New + Pre Migration)
 cores: {
   name: 'INDOT Pavement Cores',
-  lazy: true,
-  load: loadCores,
   group: 'Engineering',
   layer: null,
   opacity: 1,
@@ -2965,7 +2963,7 @@ async function addLayer(id) {
   if (id === 'washjasper') await loadWashjasper();
   if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
   if (id === 'sanborn') await loadSanborn();
-  if (id === 'cores') await loadCores();
+if (id === 'cores') await refreshCores();
 
 
   const def = layerDefs[id];
