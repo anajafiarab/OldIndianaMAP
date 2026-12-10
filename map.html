@@ -1226,6 +1226,20 @@ piletests: {
   source: { label: 'INDOT Pile Driving (PDA & Static)', url: 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_GeoTech/INDOT_AGO_PileDriving_ro/FeatureServer/6' }
 },
 
+// INDOT Pavement Cores (Core New + Pre Migration)
+cores: {
+  name: 'INDOT Pavement Cores',
+  lazy: true,
+  load: loadCores,
+  group: 'Engineering',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'INDOT Pavement Cores',
+    url: 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer'
+  }
+},
+
     //All Slides
   landslides: {
   name: 'Landslide Inventory',
@@ -2148,6 +2162,67 @@ async function loadPileTests() {
   }
 }
 
+// INDOT Pavement Cores — live only, both MapServer layers, colored by family
+const coreFamilyColors = {
+  'Thickness': '#1e6bb8',
+  'Distress':  '#c0392b',
+  'Testing':   '#8e44ad',
+  'Widening':  '#d68910',
+  'New':       '#148f77',
+  'Other':     '#7f8c8d'
+};
+
+function coreFamilyColor(family) {
+  return coreFamilyColors[family] || coreFamilyColors.Other;
+}
+
+async function loadCores() {
+  if (layerDefs.cores.layer) return;
+
+  startLoad('INDOT Pavement Cores');
+
+  try {
+    const base = 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer';
+    const all = [];
+
+    async function pageLayer(layerId, tagFamily) {
+      let offset = 0;
+      const page = 2000;
+      while (true) {
+        const url = `${base}/${layerId}/query?where=1%3D1&outFields=*&f=geojson&outSR=4326&resultOffset=${offset}&resultRecordCount=${page}`;
+        const data = await fetchWithTimeout(url, 20000);
+        const feats = (data && data.features) || [];
+        feats.forEach(f => {
+          f.properties = f.properties || {};
+          // Pre-migration carries CORETYPE; Core New does not
+          const raw = (f.properties.CORETYPE || '').trim();
+          f.properties._family = raw || tagFamily;
+          f.properties._coreLayer = layerId === 0 ? 'Core New' : 'Pre Migration';
+        });
+        all.push(...feats);
+        offset += feats.length;
+        if (!data.exceededTransferLimit && feats.length < page) break;
+        if (!feats.length) break;
+      }
+    }
+
+    await pageLayer(1, 'Other');   // Pre Migration — family from CORETYPE
+    await pageLayer(0, 'New');     // Core New — no CORETYPE, own color
+
+    layerDefs.cores.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+        radius: 4,
+        color: '#222',
+        weight: 1,
+        fillColor: coreFamilyColor(f.properties && f.properties._family),
+        fillOpacity: 0.9
+      })
+    });
+  } finally {
+    finishLoad();
+  }
+}
+
 // IDNR Water Wells (live priority, local backup)
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
@@ -2872,6 +2947,7 @@ async function addLayer(id) {
   if (id === 'washjasper') await loadWashjasper();
   if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
   if (id === 'sanborn') await loadSanborn();
+  if (id === 'cores') await loadCores();
 
 
   const def = layerDefs[id];
@@ -3840,8 +3916,10 @@ if (map.hasLayer(lidarHS)) {
       <div class="basemap-item" data-add="spmsActive">INDOT PROJECTS (Current FY)</div>
       <div class="basemap-item" data-add="liq">Liquefaction Potential</div>
       <div class="basemap-item" data-add="nbi">National Bridge Inventory</div>
+      <div class="basemap-item" data-add="cores">INDOT Pavement Cores</div>
         <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
 
+      <div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology</div>
@@ -3860,19 +3938,19 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
-<div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
+        <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
 
-      <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
-      <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
-      <div class="basemap-item" data-add="wells">IDNR Water Wells</div>
-      <div class="basemap-item" data-add="unconsolidatedPSM">Unconsolidated Potentiometric Surface</div>
+        <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
+        <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
+        <div class="basemap-item" data-add="wells">IDNR Water Wells</div>
+        <div class="basemap-item" data-add="unconsolidatedPSM">Unconsolidated Potentiometric Surface</div>
 
 
 
-      <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
+        <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
         <div class="basemap-item" data-add="soils">SSURGO Soil Map Units</div>
 
-      <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
+         <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
         <button id="add-kmz-btn" style="width:100%; padding:6px;">Add .kmz</button>
         <input type="file" id="kmz-file" accept=".kmz,.kml" style="display:none;">
       </div>
