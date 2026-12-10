@@ -674,6 +674,10 @@ html, body {
 
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/proj4@2.9.0/dist/proj4.js"></script>
+<script src="https://unpkg.com/georaster/dist/georaster.browser.bundle.min.js"></script>
+<script src="https://unpkg.com/georaster-layer-for-leaflet/dist/georaster-layer-for-leaflet.min.js"></script>
 
 <script>
   // Point-in-polygon test for Leaflet layers
@@ -1433,6 +1437,20 @@ sanborn: {
   }
 },
 
+// Local GeoTIFF overlays — not a feature layer, just a georeferenced image
+elkhartQ: {
+  name: 'Elkhart Quaternary (Overlay)',
+  lazy: true,
+  load: loadElkhartQ,
+  group: 'Overlays',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'Local overlay: elkhart_quaternary.tif',
+    url: ''
+  }
+},
+
 };
 
 // ──────────────────────────────────────────────
@@ -1906,7 +1924,46 @@ async function loadSanborn() {
     finishLoad();
   }
 }
+function defineIndianaProjections() {
+  if (typeof proj4 === 'undefined' || defineIndianaProjections.done) return;
+  proj4.defs('EPSG:26916', '+proj=utm +zone=16 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+  proj4.defs('EPSG:2965', '+proj=tmerc +lat_0=37.5 +lon_0=-85.66666666666667 +k=0.999966667 +x_0=100000 +y_0=250000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs');
+  proj4.defs('EPSG:2966', '+proj=tmerc +lat_0=37.5 +lon_0=-87.08333333333333 +k=0.999966667 +x_0=900000 +y_0=250000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs');
+  defineIndianaProjections.done = true;
+}
 
+async function loadElkhartQ() {
+  if (layerDefs.elkhartQ.layer) return;
+  if (typeof parseGeoraster !== 'function' || typeof GeoRasterLayer !== 'function') {
+    alert('Overlay libraries did not load. Check the network tab for georaster.');
+    return;
+  }
+
+  startLoad('Elkhart Quaternary');
+  defineIndianaProjections();
+
+  try {
+    const response = await fetch('elkhart_quaternary.tif');
+    if (!response.ok) throw new Error('file not found');
+    const buffer = await response.arrayBuffer();
+    const georaster = await parseGeoraster(buffer);
+
+    layerDefs.elkhartQ.layer = new GeoRasterLayer({
+      georaster: georaster,
+      opacity: layerDefs.elkhartQ.opacity || 0.75,
+      resolution: 256
+    });
+
+    const bounds = layerDefs.elkhartQ.layer.getBounds();
+    if (bounds && bounds.isValid()) map.fitBounds(bounds);
+  } catch (e) {
+    alert('Could not load elkhart_quaternary.tif. It needs to sit next to map.html.');
+  } finally {
+    finishLoad();
+  }
+}
+
+//Glacial Loader
 async function loadGlacial() {
   if (layerDefs.glacial.layer) return;
 
@@ -3123,6 +3180,7 @@ async function addLayer(id) {
   if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
   if (id === 'sanborn') await loadSanborn();
   if (id === 'cores') await refreshCores();
+  if (id === 'elkhartQ') await loadElkhartQ();
 
 
   const def = layerDefs[id];
@@ -4135,6 +4193,9 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="indianapolisBedrock">Indianapolis Bedrock (100K)</div>
         <div class="basemap-item" data-add="princeton">Princeton Bedrock (100k)</div>
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
+
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
+<div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
