@@ -2162,7 +2162,7 @@ async function loadPileTests() {
   }
 }
 
-// INDOT Pavement Cores — live only, both MapServer layers, colored by family
+// INDOT Pavement Cores — viewport only, both MapServer layers, colored by family
 const coreFamilyColors = {
   'Thickness': '#1e6bb8',
   'Distress':  '#c0392b',
@@ -2176,52 +2176,70 @@ function coreFamilyColor(family) {
   return coreFamilyColors[family] || coreFamilyColors.Other;
 }
 
-async function loadCores() {
-  if (layerDefs.cores.layer) return;
+const coresLayer = L.geoJSON(null, {
+  pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+    radius: 4,
+    color: '#222',
+    weight: 1,
+    fillColor: coreFamilyColor(f.properties && f.properties._family),
+    fillOpacity: 0.9
+  })
+});
+layerDefs.cores.layer = coresLayer;
 
+let coresLoading = false;
+async function refreshCores() {
+  if (coresLoading) return;
+  if (!map.hasLayer(coresLayer)) return;
+  if (map.getZoom() < 11) {
+    coresLayer.clearLayers();
+    return;
+  }
+
+  coresLoading = true;
   startLoad('INDOT Pavement Cores');
 
   try {
     const base = 'https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer';
+    const b = map.getBounds();
+    const envelope = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
     const all = [];
 
-    async function pageLayer(layerId, tagFamily) {
-      let offset = 0;
-      const page = 2000;
-      while (true) {
-        const url = `${base}/${layerId}/query?where=1%3D1&outFields=*&f=geojson&outSR=4326&resultOffset=${offset}&resultRecordCount=${page}`;
-        const data = await fetchWithTimeout(url, 20000);
-        const feats = (data && data.features) || [];
-        feats.forEach(f => {
-          f.properties = f.properties || {};
-          // Pre-migration carries CORETYPE; Core New does not
-          const raw = (f.properties.CORETYPE || '').trim();
-          f.properties._family = raw || tagFamily;
-          f.properties._coreLayer = layerId === 0 ? 'Core New' : 'Pre Migration';
-        });
-        all.push(...feats);
-        offset += feats.length;
-        if (!data.exceededTransferLimit && feats.length < page) break;
-        if (!feats.length) break;
-      }
+    async function queryLayer(layerId, tagFamily) {
+      const url = `${base}/${layerId}/query` +
+        '?where=1%3D1' +
+        '&geometry=' + encodeURIComponent(envelope) +
+        '&geometryType=esriGeometryEnvelope' +
+        '&inSR=4326&outSR=4326' +
+        '&spatialRel=esriSpatialRelIntersects' +
+        '&outFields=*&f=geojson&resultRecordCount=2000';
+      const data = await fetchWithTimeout(url, 20000);
+      const feats = (data && data.features) || [];
+      feats.forEach(f => {
+        f.properties = f.properties || {};
+        const raw = (f.properties.CORETYPE || '').trim();
+        f.properties._family = raw || tagFamily;
+        f.properties._coreLayer = layerId === 0 ? 'Core New' : 'Pre Migration';
+      });
+      all.push(...feats);
     }
 
-    await pageLayer(1, 'Other');   // Pre Migration — family from CORETYPE
-    await pageLayer(0, 'New');     // Core New — no CORETYPE, own color
+    await Promise.all([
+      queryLayer(1, 'Other'),  // Pre Migration — family from CORETYPE
+      queryLayer(0, 'New')     // Core New — no CORETYPE, own color
+    ]);
 
-    layerDefs.cores.layer = L.geoJSON({ type: 'FeatureCollection', features: all }, {
-      pointToLayer: (f, latlng) => L.circleMarker(latlng, {
-        radius: 4,
-        color: '#222',
-        weight: 1,
-        fillColor: coreFamilyColor(f.properties && f.properties._family),
-        fillOpacity: 0.9
-      })
-    });
+    coresLayer.clearLayers();
+    if (all.length) coresLayer.addData({ type: 'FeatureCollection', features: all });
+  } catch (e) {
+    // leave whatever is already drawn
   } finally {
+    coresLoading = false;
     finishLoad();
   }
 }
+
+map.on('moveend', refreshCores);
 
 // IDNR Water Wells (live priority, local backup)
 let wellsLayer = L.layerGroup();
@@ -3912,11 +3930,11 @@ if (map.hasLayer(lidarHS)) {
 
       <div style="font-weight:bold; margin:12px 0 4px;">Engineering</div>
       <div class="basemap-item" data-add="boreholes">INDOT BoreRecords</div>
+      <div class="basemap-item" data-add="cores">INDOT Pavement Cores</div>
       <div class="basemap-item" data-add="spms">INDOT Projects (SPMS)</div>
       <div class="basemap-item" data-add="spmsActive">INDOT PROJECTS (Current FY)</div>
       <div class="basemap-item" data-add="liq">Liquefaction Potential</div>
       <div class="basemap-item" data-add="nbi">National Bridge Inventory</div>
-      <div class="basemap-item" data-add="cores">INDOT Pavement Cores</div>
         <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
