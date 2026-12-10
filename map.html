@@ -3829,6 +3829,7 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
       if (!l.getLatLng) return;
       if (map.distance(e.latlng, l.getLatLng()) > 20) return;
       const p = l.feature.properties || {};
+      const des = p.DES_NUMBER || '';
       hits.push({
         layerName: 'INDOT Pavement Cores',
         layer: l,
@@ -3837,6 +3838,9 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
           'Label': p.CORE_LABEL || p.LABEL || '—'
         },
         detailHtml: buildCoreDetail(p),
+        geotechReport: des
+          ? `https://erms12c.indot.in.gov/DocViewer/Default.aspx?Category=Geotech%20Report&DESNumber=${encodeURIComponent(des)}`
+          : null,
         source: layerDefs.cores.source || null
       });
     });
@@ -3917,7 +3921,7 @@ if (!hits.length) {
       }
     }
     html += `</div>`;
-    
+
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
