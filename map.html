@@ -2238,6 +2238,165 @@ async function refreshCores() {
 }
 
 map.on('moveend', refreshCores);
+// Pavement Cores Helper
+function coreFmt(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && v > 1e11) {
+    const d = new Date(v);
+    if (!isNaN(d)) return d.toLocaleDateString();
+  }
+  return String(v);
+}
+
+function coreMaterialStyle(type) {
+  const t = (type || '').toLowerCase();
+  if (/hma|asphalt|bitum/.test(t)) return { bg: '#2b2b2b', fg: '#fff' };
+  if (/concrete|pcc/.test(t)) return { bg: '#d5d5d5', fg: '#222' };
+  if (/brick/.test(t)) return { bg: '#a0522d', fg: '#fff' };
+  if (/sand/.test(t)) return { bg: '#e6d3a3', fg: '#222' };
+  if (/gravel|agg/.test(t)) return { bg: '#b8956a', fg: '#222' };
+  if (/soil|clay|subgrade/.test(t)) return { bg: '#8d6e4c', fg: '#fff' };
+  return { bg: '#c5c5c5', fg: '#222' };
+}
+
+function buildCoreSection(layers) {
+  const usable = layers.filter(l => l.thick > 0);
+  if (!usable.length) return '';
+  const total = usable.reduce((s, l) => s + l.thick, 0);
+  const pxPerIn = Math.min(16, 150 / total);
+  let html = `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc;">`;
+  html += `<strong>Section</strong> <span style="color:#666; font-size:12px;">${total.toFixed(1)} in total, surface at top</span>`;
+  html += `<div style="margin-top:8px; width:160px; border:1px solid #333;">`;
+  usable.forEach(l => {
+    const h = Math.max(16, Math.round(l.thick * pxPerIn));
+    const st = coreMaterialStyle(l.type);
+    const label = `${l.type || l.name} · ${l.thick.toFixed(1)}"`;
+    html += `<div style="height:${h}px; background:${st.bg}; color:${st.fg}; font-size:11px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid #333; text-align:center; padding:0 4px; line-height:1.2;">${label}</div>`;
+  });
+  html += `</div></div>`;
+  return html;
+}
+
+function coreLayersFrom(p) {
+  const layers = [];
+  const isNew = p._coreLayer === 'Core New';
+  if (isNew) {
+    for (let i = 1; i <= 4; i++) {
+      const thick = parseFloat(p['LYR' + i + '_THICKNESS']);
+      const type = p['LYR' + i + '_TYPE'] || '';
+      if ((thick > 0) || type) layers.push({ name: 'Layer ' + i, thick: isNaN(thick) ? 0 : thick, type });
+    }
+    const sb = parseFloat(p.SUBBASE_THICKNESS);
+    let sbType = p.SUBBASE_TYPE || '';
+    if (sbType === 'Other' && p.SUBBASE_TYPE_OTHER) sbType = p.SUBBASE_TYPE_OTHER;
+    if ((sb > 0) || sbType) layers.push({ name: 'Subbase', thick: isNaN(sb) ? 0 : sb, type: sbType || 'Subbase' });
+  } else {
+    for (let i = 1; i <= 5; i++) {
+      const thick = parseFloat(p['LYR' + i + 'THICK']);
+      const type = p['LYR' + i + 'TYPE'] || '';
+      const comp = p[i === 1 ? 'LRY1COMP' : ('LYR' + i + 'COMP')] || '';
+      const label = [type, comp].filter(Boolean).join(' / ');
+      if ((thick > 0) || label) layers.push({ name: 'Layer ' + i, thick: isNaN(thick) ? 0 : thick, type: label });
+    }
+  }
+  return layers;
+}
+
+function buildCoreDetail(p) {
+  const groups = p._coreLayer === 'Core New'
+    ? [
+        ['Record', [
+          ['Family', p._family],
+          ['Record set', p._coreLayer],
+          ['Core Label', p.CORE_LABEL],
+          ['Status', p.STATUS],
+          ['Vendor', p.VENDOR]
+        ]],
+        ['Location', [
+          ['Road Type', p.ROAD_TYPE],
+          ['Road Number', p.ROAD_NUMBER],
+          ['Direction', p.DIRECTION],
+          ['Core Location', p.CORE_LOCATION],
+          ['Lane Number', p.LANE_NUMBER],
+          ['Zone', p.ZONE]
+        ]],
+        ['Collection', [
+          ['Date Collected', p.DATE_COLLECTIED],
+          ['Recovery', p.RECOVERY],
+          ['Distress Core', p.DISTRESSED_CORE === 1 || p.DISTRESSED_CORE === '1' ? 'Yes' : (p.DISTRESSED_CORE === 0 || p.DISTRESSED_CORE === '0' ? 'No' : p.DISTRESSED_CORE)]
+        ]],
+        ['Layers', [
+          ['Layer 1', [p.LYR1_TYPE, p.LYR1_THICKNESS != null ? p.LYR1_THICKNESS + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 2', [p.LYR2_TYPE, p.LYR2_THICKNESS != null ? p.LYR2_THICKNESS + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 3', [p.LYR3_TYPE, p.LYR3_THICKNESS != null ? p.LYR3_THICKNESS + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 4', [p.LYR4_TYPE, p.LYR4_THICKNESS != null ? p.LYR4_THICKNESS + ' in' : ''].filter(Boolean).join(', ')]
+        ]],
+        ['Subbase', [
+          ['Thickness', p.SUBBASE_THICKNESS != null ? p.SUBBASE_THICKNESS + ' in' : null],
+          ['Type', p.SUBBASE_TYPE],
+          ['Other Type', p.SUBBASE_TYPE_OTHER]
+        ]],
+        ['Notes', [['Notes', p.NOTES]]],
+        ['Audit', [
+          ['Created By', p.CREATED_BY],
+          ['Created', p.CREATED_DATE],
+          ['Edited By', p.EDITED_BY],
+          ['Edited', p.EDITED_DATE],
+          ['Retired', p.RETIRED_DATE]
+        ]]
+      ]
+    : [
+        ['Record', [
+          ['Family', p._family],
+          ['Record set', p._coreLayer],
+          ['Label', p.LABEL],
+          ['Core Type', p.CORETYPE],
+          ['Route', p.RTETYPE || p.ROUTEID],
+          ['District', p.DISTRICT],
+          ['DES', p.DES_NUMBER],
+          ['Vendor', p.VENDOR],
+          ['Status', p.STATUS]
+        ]],
+        ['Location', [
+          ['Direction', p.DIR],
+          ['Lane', p.LANE],
+          ['Distance from CL', p.DISTFRMCL],
+          ['Measure', p.MEAS]
+        ]],
+        ['Condition', [
+          ['Surface Type', p.SURFACE_TYPE],
+          ['Distress Type', p.DISTRTYPE],
+          ['Distress Severity', p.DISTRSEVER]
+        ]],
+        ['Layers', [
+          ['Layer 1', [p.LYR1TYPE, p.LRY1COMP, p.LYR1THICK != null ? p.LYR1THICK + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 2', [p.LYR2TYPE, p.LYR2COMP, p.LYR2THICK != null ? p.LYR2THICK + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 3', [p.LYR3TYPE, p.LYR3COMP, p.LYR3THICK != null ? p.LYR3THICK + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 4', [p.LYR4TYPE, p.LYR4COMP, p.LYR4THICK != null ? p.LYR4THICK + ' in' : ''].filter(Boolean).join(', ')],
+          ['Layer 5', [p.LYR5TYPE, p.LYR5COMP, p.LYR5THICK != null ? p.LYR5THICK + ' in' : ''].filter(Boolean).join(', ')]
+        ]],
+        ['Notes', [['Notes', p.NOTES]]],
+        ['Audit', [
+          ['Date Obtained', p.DATE_],
+          ['Created By', p.CREATED_BY],
+          ['Created', p.DATE_CREATED],
+          ['Edited By', p.EDITED_BY],
+          ['Edited', p.DATE_EDITED]
+        ]]
+      ];
+
+  let html = '';
+  groups.forEach(([title, rows]) => {
+    const shown = rows.map(([k, v]) => [k, coreFmt(v)]).filter(([, v]) => v);
+    if (!shown.length) return;
+    html += `<div style="margin-top:8px;"><strong>${title}</strong></div>`;
+    shown.forEach(([k, v]) => {
+      html += `<div style="margin:2px 0 2px 8px;"><span style="color:#555;">${k}:</span> ${v}</div>`;
+    });
+  });
+  html += buildCoreSection(coreLayersFrom(p));
+  return html;
+}//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
 let wellsLayer = L.layerGroup();
@@ -2963,7 +3122,7 @@ async function addLayer(id) {
   if (id === 'washjasper') await loadWashjasper();
   if (id === 'indianapolisBedrock') await loadIndianapolisBedrock();
   if (id === 'sanborn') await loadSanborn();
-if (id === 'cores') await refreshCores();
+  if (id === 'cores') await refreshCores();
 
 
   const def = layerDefs[id];
@@ -3665,7 +3824,23 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
     }
   });
 }
-
+  if (layerDefs.cores.layer && map.hasLayer(layerDefs.cores.layer)) {
+    layerDefs.cores.layer.eachLayer(l => {
+      if (!l.getLatLng) return;
+      if (map.distance(e.latlng, l.getLatLng()) > 20) return;
+      const p = l.feature.properties || {};
+      hits.push({
+        layerName: 'INDOT Pavement Cores',
+        layer: l,
+        attrs: {
+          'Family': p._family || '—',
+          'Label': p.CORE_LABEL || p.LABEL || '—'
+        },
+        detailHtml: buildCoreDetail(p),
+        source: layerDefs.cores.source || null
+      });
+    });
+  }
 //End of plain if
 
   document.getElementById('legend-btn').click();
@@ -3733,12 +3908,16 @@ if (!hits.length) {
     html += `</div>`;
     html += `<strong>${h.layerName}</strong>`;
     html += `<div style="margin-top:6px; font-size:13px;">`;
-for (let k in h.attrs) {
-  if (k === 'mukey') continue;   // keep internal, don't display
-  html += `<div style="margin:3px 0;"><span style="color:#555;">${k}:</span> ${h.attrs[k]}</div>`;
-}
+    if (h.detailHtml) {
+      html += h.detailHtml;
+    } else {
+      for (let k in h.attrs) {
+        if (k === 'mukey') continue; // keep internal
+        html += `<div style="margin:3px 0;"><span style="color:#555;">${k}:</span> ${h.attrs[k]}</div>`;
+      }
+    }
     html += `</div>`;
-
+    
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
