@@ -1462,6 +1462,18 @@ logansportBedrock: {
     url: 'https://doi.org/10.14434/ijes.v1i0.27314'
   }
 },
+southbendQ: {
+  name: 'South Bend Quaternary (Overlay)',
+  lazy: true,
+  load: loadSouthbendQ,
+  group: 'Overlays',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'Antinao and Rupp (2021)',
+    url: 'https://doi.org/10.14434/ijes.v3i1.33241'
+  }
+},
 
 };
 
@@ -1957,6 +1969,16 @@ const overlaySheets = {
       label: 'McLaughlin, Bancroft, and Johnson (2019)',
       url: 'https://doi.org/10.14434/ijes.v1i0.27314'
     }
+  },
+    southbendQ: {
+    title: 'South Bend Quaternary',
+    unitsUrl: 'southbend_units.json',
+    note: 'Match the color on the sheet to a symbol below.',
+    disclaimer: 'Modified for web use from Antinao and Rupp (2021). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Antinao and Rupp (2021)',
+      url: 'https://doi.org/10.14434/ijes.v3i1.33241'
+    }
   }
 };
 const overlayUnits = {};
@@ -2109,6 +2131,9 @@ async function loadElkhartQ() {
 }
 async function loadLogansportBedrock() {
   return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock_web.tif');
+}
+async function loadSouthbendQ() {
+  return loadGeoTiffOverlay('southbendQ', 'southbend_quaternary_web.tif');
 }
 
 //Glacial Loader
@@ -3330,6 +3355,7 @@ async function addLayer(id) {
   if (id === 'cores') await refreshCores();
   if (id === 'elkhartQ') await loadElkhartQ();
   if (id === 'logansportBedrock') await loadLogansportBedrock();
+  if (id === 'southbendQ') await loadSouthbendQ();
 
 
   const def = layerDefs[id];
@@ -4365,6 +4391,7 @@ if (map.hasLayer(lidarHS)) {
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
         <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
         <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
+        <div class="basemap-item" data-add="southbendQ">South Bend Quaternary (2021)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
