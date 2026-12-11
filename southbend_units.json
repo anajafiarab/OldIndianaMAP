@@ -1,1 +1,321 @@
-[]
+[
+  {
+    "symbol": "Qma",
+    "rgb": [
+      255,
+      249,
+      183
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and minor gravel in the bed and alluvial plain of modern river valleys. Alluvial channels are incised into pre-Chippewa phase sediments. Typical thickness of about 15 ft. A maximum thickness of up to 50 ft is composed of fine-grained alluvium and organic silt accumulated in channels, mostly backfilled during the Nipissing phase (Brown and Thompson, 1995). Sediments mapped Qma may comprise interspersed units Qml and Qma, including paludal and lacustrine deposits too small to be mapped independently."
+  },
+  {
+    "symbol": "Qml",
+    "rgb": [
+      238,
+      244,
+      238
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Paludal and lacustrine deposits",
+    "writeup": "Gyttja, marl, sedge peat, and sphagnum peat interbedded with silt and sand. Organic-rich sediments occur in saturated depressions, reflecting the poorly drained morphology developed in backbarrier lagoon swamps. Unit is found lakeward of the Valparaiso Moraine, in collapsed outwash fan surfaces and channels or diamicton substrate on the Valparaiso Moraine, or immediately to the south, between the moraine and the Kankakee lowlands. Thickness ranges from less than 3 ft in abandoned swales to ~50 ft in backfilled Nipissing and post-Nipissing phase lagoons, which were entrenched during low phases of\nLake Michigan during the Holocene (Brown and Thompson, 1995), or in former subglacial (tunnel) channels near the Valparaiso Moraine (Brown and others, 1996). Where thickness is greater than 5 ft, sediments in places contain late glacial deposits that grade upwards into Holocene deposition. The unit can include sandy alluvial facies toward the base, too small to be mapped independently. For lagoon sediment stacks associated with successively younger deposits behind beach and dune complex deposits along the Lake Michigan shoreline, numbers denote order of successive stacks that can be differentiated in the unit: 1: Calumet lagoon deposits; 2: Toleston lagoon deposits (cf. Bretz, 1951; Brown and Thompson, 1995)."
+  },
+  {
+    "symbol": "Qml2",
+    "rgb": [
+      235,
+      238,
+      205
+    ],
+    "formation": "",
+    "description": "(Toleston Lagoon Deposits) Paludal and lacustrine deposits",
+    "writeup": "Gyttja, marl, sedge peat, and sphagnum peat interbedded with silt and sand. Organic-rich sediments occur in saturated depressions, reflecting the poorly drained morphology developed in backbarrier lagoon swamps. Unit is found lakeward of the Valparaiso Moraine, in collapsed outwash fan surfaces and channels or diamicton substrate on the Valparaiso Moraine, or immediately to the south, between the moraine and the Kankakee lowlands. Thickness ranges from less than 3 ft in abandoned swales to ~50 ft in backfilled Nipissing and post-Nipissing phase lagoons, which were entrenched during low phases of\nLake Michigan during the Holocene (Brown and Thompson, 1995), or in former subglacial (tunnel) channels near the Valparaiso Moraine (Brown and others, 1996). Where thickness is greater than 5 ft, sediments in places contain late glacial deposits that grade upwards into Holocene deposition. The unit can include sandy alluvial facies toward the base, too small to be mapped independently. For lagoon sediment stacks associated with successively younger deposits behind beach and dune complex deposits along the Lake Michigan shoreline, numbers denote order of successive stacks that can be differentiated in the unit: 1: Calumet lagoon deposits; 2: Toleston lagoon deposits (cf. Bretz, 1951; Brown and Thompson, 1995)."
+  },
+  {
+    "symbol": "Qml1",
+    "rgb": [
+      235,
+      238,
+      219
+    ],
+    "formation": "",
+    "description": "(Calumet Lagoon Deposits) Paludal and lacustrine deposits",
+    "writeup": "Gyttja, marl, sedge peat, and sphagnum peat interbedded with silt and sand. Organic-rich sediments occur in saturated depressions, reflecting the poorly drained morphology developed in backbarrier lagoon swamps. Unit is found lakeward of the Valparaiso Moraine, in collapsed outwash fan surfaces and channels or diamicton substrate on the Valparaiso Moraine, or immediately to the south, between the moraine and the Kankakee lowlands. Thickness ranges from less than 3 ft in abandoned swales to ~50 ft in backfilled Nipissing and post-Nipissing phase lagoons, which were entrenched during low phases of\nLake Michigan during the Holocene (Brown and Thompson, 1995), or in former subglacial (tunnel) channels near the Valparaiso Moraine (Brown and others, 1996). Where thickness is greater than 5 ft, sediments in places contain late glacial deposits that grade upwards into Holocene deposition. The unit can include sandy alluvial facies toward the base, too small to be mapped independently. For lagoon sediment stacks associated with successively younger deposits behind beach and dune complex deposits along the Lake Michigan shoreline, numbers denote order of successive stacks that can be differentiated in the unit: 1: Calumet lagoon deposits; 2: Toleston lagoon deposits (cf. Bretz, 1951; Brown and Thompson, 1995)."
+  },
+  {
+    "symbol": "Qms2",
+    "rgb": [
+      254,
+      217,
+      189
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "(Toleston Dunes) Sand sheets, littoral sands, and parabolic dune deposits",
+    "writeup": "Moderately to well-sorted medium to fine-grained sand forming beach ridges, and high relief-domal, linear and parabolic dunes with relief as much as 130 ft toward Lake Michigan (unit Qms2), decreasing inland (5-40 ft in unit Qms1), developed along former Holocene shorelines of Lake Michigan. The sand sheets and dunes are interpreted as aeolian deposits on top of Pleistocene sediments, indicating wind direction from the west. The oldest Holocene dune deposits in the area, the Calumet dunes (Qms1), started to form near 11.8 ka, when the Calumet shoreline was established. The youngest set of dunes, associated with the Toleston beach unit, started to form near 4.5 ka (Thompson,\n1992; Argyilan and others, 2014) and the main phase of deposition was around 3.5-3.4 ka (Unit Qms2; Argyilan and others, 2014). Some of the sand sheets of Qms1 cover and blend into sand dunes of unit Qas (late Glenwood phase dunes, cf. Brown and others, 1996). Numbers denote order of successive sediment stacks that can be differentiated in this unit. 1: Calumet dunes; 2: Toleston dunes; 1b: Calumet shoreline nearshore facies; 2b: Littoral facies, last 150 years of sedimentation around Michigan City."
+  },
+  {
+    "symbol": "Qms2b",
+    "rgb": [
+      254,
+      235,
+      189
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "(Littoral facies) Sand sheets, littoral sands, and parabolic dune deposits",
+    "writeup": "Moderately to well-sorted medium to fine-grained sand forming beach ridges, and high relief-domal, linear and parabolic dunes with relief as much as 130 ft toward Lake Michigan (unit Qms2), decreasing inland (5-40 ft in unit Qms1), developed along former Holocene shorelines of Lake Michigan. The sand sheets and dunes are interpreted as aeolian deposits on top of Pleistocene sediments, indicating wind direction from the west. The oldest Holocene dune deposits in the area, the Calumet dunes (Qms1), started to form near 11.8 ka, when the Calumet shoreline was established. The youngest set of dunes, associated with the Toleston beach unit, started to form near 4.5 ka (Thompson,\n1992; Argyilan and others, 2014) and the main phase of deposition was around 3.5-3.4 ka (Unit Qms2; Argyilan and others, 2014). Some of the sand sheets of Qms1 cover and blend into sand dunes of unit Qas (late Glenwood phase dunes, cf. Brown and others, 1996). Numbers denote order of successive sediment stacks that can be differentiated in this unit. 1: Calumet dunes; 2: Toleston dunes; 1b: Calumet shoreline nearshore facies; 2b: Littoral facies, last 150 years of sedimentation around Michigan City."
+  },
+  {
+    "symbol": "Qms1",
+    "rgb": [
+      255,
+      192,
+      210
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "(Calumet Dunes) Sand sheets, littoral sands, and parabolic dune deposits",
+    "writeup": "Moderately to well-sorted medium to fine-grained sand forming beach ridges, and high relief-domal, linear and parabolic dunes with relief as much as 130 ft toward Lake Michigan (unit Qms2), decreasing inland (5-40 ft in unit Qms1), developed along former Holocene shorelines of Lake Michigan. The sand sheets and dunes are interpreted as aeolian deposits on top of Pleistocene sediments, indicating wind direction from the west. The oldest Holocene dune deposits in the area, the Calumet dunes (Qms1), started to form near 11.8 ka, when the Calumet shoreline was established. The youngest set of dunes, associated with the Toleston beach unit, started to form near 4.5 ka (Thompson,\n1992; Argyilan and others, 2014) and the main phase of deposition was around 3.5-3.4 ka (Unit Qms2; Argyilan and others, 2014). Some of the sand sheets of Qms1 cover and blend into sand dunes of unit Qas (late Glenwood phase dunes, cf. Brown and others, 1996). Numbers denote order of successive sediment stacks that can be differentiated in this unit. 1: Calumet dunes; 2: Toleston dunes; 1b: Calumet shoreline nearshore facies; 2b: Littoral facies, last 150 years of sedimentation around Michigan City."
+  },
+  {
+    "symbol": "Qms1b",
+    "rgb": [
+      255,
+      227,
+      227
+    ],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "(Calumet Shoeline Nearshore Facies) Sand sheets, littoral sands, and parabolic dune deposits",
+    "writeup": "Moderately to well-sorted medium to fine-grained sand forming beach ridges, and high relief-domal, linear and parabolic dunes with relief as much as 130 ft toward Lake Michigan (unit Qms2), decreasing inland (5-40 ft in unit Qms1), developed along former Holocene shorelines of Lake Michigan. The sand sheets and dunes are interpreted as aeolian deposits on top of Pleistocene sediments, indicating wind direction from the west. The oldest Holocene dune deposits in the area, the Calumet dunes (Qms1), started to form near 11.8 ka, when the Calumet shoreline was established. The youngest set of dunes, associated with the Toleston beach unit, started to form near 4.5 ka (Thompson,\n1992; Argyilan and others, 2014) and the main phase of deposition was around 3.5-3.4 ka (Unit Qms2; Argyilan and others, 2014). Some of the sand sheets of Qms1 cover and blend into sand dunes of unit Qas (late Glenwood phase dunes, cf. Brown and others, 1996). Numbers denote order of successive sediment stacks that can be differentiated in this unit. 1: Calumet dunes; 2: Toleston dunes; 1b: Calumet shoreline nearshore facies; 2b: Littoral facies, last 150 years of sedimentation around Michigan City."
+  },
+  {
+    "symbol": "Qal",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Ice-marginal lacustrine, nearshore, and fan-delta deposits",
+    "writeup": "Fine to medium sand, silt, and clay. Minor sand and gravel in fan delta facies. Proglacial lacustrine sediment that accumulated roughly between the Valparaiso Moraine and the Lake Border Moraine. Includes nearshore, colluvial, and fan-delta facies toward the north, between strictly lacustrine facies and the Valparaiso Moraine to the south. In unit Qal3, the complete sequence starts with a silt layer that gradually coarsens into sand, being capped by clay. In units Qal1, 2, mostly fine sand and sand with subordinated silt and clay. Variable thickness depends on accommodation space in former topography. In regions near the Michigan-Indiana border, thickness of units Qal1 and 2 exceeds 100 ft (cf. the Michigan area descriptions of Stone and others, 2017, with thicknesses of up to 180 ft), while areas covered by this unit near Michigan City are composed only of a thin (5 ft or less) fine sand cover on top of diamicton of the Lake Border moraine complex (Qwb). Numbers denote order of deposition in successive glacial lakes: 1: glacial Lake Madron (Stone and others, 2003, 2017); 2: glacial Lake Dowagiac (Stone and others, 2003, 2017); 3: glacial Lake Border (Leverett and Taylor, 1915). Where fan delta facies have been identified, they are marked as: fd."
+  },
+  {
+    "symbol": "Qal3",
+    "rgb": [
+      235,
+      235,
+      235
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Glacial Lake Border) Ice-marginal lacustrine, nearshore, and fan-delta deposits",
+    "writeup": "Fine to medium sand, silt, and clay. Minor sand and gravel in fan delta facies. Proglacial lacustrine sediment that accumulated roughly between the Valparaiso Moraine and the Lake Border Moraine. Includes nearshore, colluvial, and fan-delta facies toward the north, between strictly lacustrine facies and the Valparaiso Moraine to the south. In unit Qal3, the complete sequence starts with a silt layer that gradually coarsens into sand, being capped by clay. In units Qal1, 2, mostly fine sand and sand with subordinated silt and clay. Variable thickness depends on accommodation space in former topography. In regions near the Michigan-Indiana border, thickness of units Qal1 and 2 exceeds 100 ft (cf. the Michigan area descriptions of Stone and others, 2017, with thicknesses of up to 180 ft), while areas covered by this unit near Michigan City are composed only of a thin (5 ft or less) fine sand cover on top of diamicton of the Lake Border moraine complex (Qwb). Numbers denote order of deposition in successive glacial lakes: 1: glacial Lake Madron (Stone and others, 2003, 2017); 2: glacial Lake Dowagiac (Stone and others, 2003, 2017); 3: glacial Lake Border (Leverett and Taylor, 1915). Where fan delta facies have been identified, they are marked as: fd."
+  },
+  {
+    "symbol": "Qal2",
+    "rgb": [
+      187,
+      187,
+      187
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Glacial Lake Dowagiac) Ice-marginal lacustrine, nearshore, and fan-delta deposits",
+    "writeup": "Fine to medium sand, silt, and clay. Minor sand and gravel in fan delta facies. Proglacial lacustrine sediment that accumulated roughly between the Valparaiso Moraine and the Lake Border Moraine. Includes nearshore, colluvial, and fan-delta facies toward the north, between strictly lacustrine facies and the Valparaiso Moraine to the south. In unit Qal3, the complete sequence starts with a silt layer that gradually coarsens into sand, being capped by clay. In units Qal1, 2, mostly fine sand and sand with subordinated silt and clay. Variable thickness depends on accommodation space in former topography. In regions near the Michigan-Indiana border, thickness of units Qal1 and 2 exceeds 100 ft (cf. the Michigan area descriptions of Stone and others, 2017, with thicknesses of up to 180 ft), while areas covered by this unit near Michigan City are composed only of a thin (5 ft or less) fine sand cover on top of diamicton of the Lake Border moraine complex (Qwb). Numbers denote order of deposition in successive glacial lakes: 1: glacial Lake Madron (Stone and others, 2003, 2017); 2: glacial Lake Dowagiac (Stone and others, 2003, 2017); 3: glacial Lake Border (Leverett and Taylor, 1915). Where fan delta facies have been identified, they are marked as: fd."
+  },
+  {
+    "symbol": "Qal1",
+    "rgb": [
+      170,
+      170,
+      170
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Glacial Lake Madron) Ice-marginal lacustrine, nearshore, and fan-delta deposits",
+    "writeup": "Fine to medium sand, silt, and clay. Minor sand and gravel in fan delta facies. Proglacial lacustrine sediment that accumulated roughly between the Valparaiso Moraine and the Lake Border Moraine. Includes nearshore, colluvial, and fan-delta facies toward the north, between strictly lacustrine facies and the Valparaiso Moraine to the south. In unit Qal3, the complete sequence starts with a silt layer that gradually coarsens into sand, being capped by clay. In units Qal1, 2, mostly fine sand and sand with subordinated silt and clay. Variable thickness depends on accommodation space in former topography. In regions near the Michigan-Indiana border, thickness of units Qal1 and 2 exceeds 100 ft (cf. the Michigan area descriptions of Stone and others, 2017, with thicknesses of up to 180 ft), while areas covered by this unit near Michigan City are composed only of a thin (5 ft or less) fine sand cover on top of diamicton of the Lake Border moraine complex (Qwb). Numbers denote order of deposition in successive glacial lakes: 1: glacial Lake Madron (Stone and others, 2003, 2017); 2: glacial Lake Dowagiac (Stone and others, 2003, 2017); 3: glacial Lake Border (Leverett and Taylor, 1915). Where fan delta facies have been identified, they are marked as: fd."
+  },
+  {
+    "symbol": "Qal3fd",
+    "rgb": [
+      245,
+      245,
+      245
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Fan Delta Facies) Ice-marginal lacustrine, nearshore, and fan-delta deposits",
+    "writeup": "Fine to medium sand, silt, and clay. Minor sand and gravel in fan delta facies. Proglacial lacustrine sediment that accumulated roughly between the Valparaiso Moraine and the Lake Border Moraine. Includes nearshore, colluvial, and fan-delta facies toward the north, between strictly lacustrine facies and the Valparaiso Moraine to the south. In unit Qal3, the complete sequence starts with a silt layer that gradually coarsens into sand, being capped by clay. In units Qal1, 2, mostly fine sand and sand with subordinated silt and clay. Variable thickness depends on accommodation space in former topography. In regions near the Michigan-Indiana border, thickness of units Qal1 and 2 exceeds 100 ft (cf. the Michigan area descriptions of Stone and others, 2017, with thicknesses of up to 180 ft), while areas covered by this unit near Michigan City are composed only of a thin (5 ft or less) fine sand cover on top of diamicton of the Lake Border moraine complex (Qwb). Numbers denote order of deposition in successive glacial lakes: 1: glacial Lake Madron (Stone and others, 2003, 2017); 2: glacial Lake Dowagiac (Stone and others, 2003, 2017); 3: glacial Lake Border (Leverett and Taylor, 1915). Where fan delta facies have been identified, they are marked as: fd."
+  },
+  {
+    "symbol": "Qao",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley-train outwash deposits",
+    "writeup": "Well- to moderately sorted medium- to coarse-grained sand and gravel filling the Kankakee River valley. Includes thin sandy diamicton, silt, sand, and gyttja in collapse depressions on the northwest side of the Kankakee valley. Glacial outwash 20 to >120 ft thick, locally interbedded with alluvial-fan and colluvial sediment. Qao2–3 are probable Kankakee Torrent remnants; Qao4 is waning southwestward meltwater that later turned north near South Bend. Ordering (2-3-4) matches the South Bend area sequence."
+  },
+  {
+    "symbol": "Qao4",
+    "rgb": [
+      213,
+      232,
+      184
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley-train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Beds fill the Kankakee River valley. Includes thin sandy diamicton, silt, sand, and gyttja in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso fan complex, along the northwest side of the Kankakee valley. The sediments comprise glacial outwash, 20 to greater than 120 ft thick, locally interbedded with alluvial fan and colluvial sediments, mostly deposited in distal areas of the meltwater channels associated\nwith the Valparaiso and Clay-Edwardsburg fan members of the Wedron Group, and therefore in a stratigraphically similar position. Units Qao2-3 are a probable remnant of Kankakee Torrent age sediments as described by Curry and others (2014, 2020). Unit Qao4 represents waning meltwater flowing to the southwest before meltwater flow turned northward near South Bend. Scouring of the Qao4 surface is linked to LML meltwater as the ice left the Valparaiso Moraine toward the north. Bottom of channels carved in the latest event of Valparaiso fans and subsequent alluvial fans (Qac unit) grade toward the plain formed by unit Qao4. Ordering of units (2-3-4) correspond with those defined in the South Bend area by Antinao and Rupp (2021)."
+  },
+  {
+    "symbol": "Qao3",
+    "rgb": [
+      223,
+      234,
+      171
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley-train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Beds fill the Kankakee River valley. Includes thin sandy diamicton, silt, sand, and gyttja in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso fan complex, along the northwest side of the Kankakee valley. The sediments comprise glacial outwash, 20 to greater than 120 ft thick, locally interbedded with alluvial fan and colluvial sediments, mostly deposited in distal areas of the meltwater channels associated\nwith the Valparaiso and Clay-Edwardsburg fan members of the Wedron Group, and therefore in a stratigraphically similar position. Units Qao2-3 are a probable remnant of Kankakee Torrent age sediments as described by Curry and others (2014, 2020). Unit Qao4 represents waning meltwater flowing to the southwest before meltwater flow turned northward near South Bend. Scouring of the Qao4 surface is linked to LML meltwater as the ice left the Valparaiso Moraine toward the north. Bottom of channels carved in the latest event of Valparaiso fans and subsequent alluvial fans (Qac unit) grade toward the plain formed by unit Qao4. Ordering of units (2-3-4) correspond with those defined in the South Bend area by Antinao and Rupp (2021)."
+  },
+  {
+    "symbol": "Qao2",
+    "rgb": [
+      206,
+      228,
+      166
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley-train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Beds fill the Kankakee River valley. Includes thin sandy diamicton, silt, sand, and gyttja in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso fan complex, along the northwest side of the Kankakee valley. The sediments comprise glacial outwash, 20 to greater than 120 ft thick, locally interbedded with alluvial fan and colluvial sediments, mostly deposited in distal areas of the meltwater channels associated\nwith the Valparaiso and Clay-Edwardsburg fan members of the Wedron Group, and therefore in a stratigraphically similar position. Units Qao2-3 are a probable remnant of Kankakee Torrent age sediments as described by Curry and others (2014, 2020). Unit Qao4 represents waning meltwater flowing to the southwest before meltwater flow turned northward near South Bend. Scouring of the Qao4 surface is linked to LML meltwater as the ice left the Valparaiso Moraine toward the north. Bottom of channels carved in the latest event of Valparaiso fans and subsequent alluvial fans (Qac unit) grade toward the plain formed by unit Qao4. Ordering of units (2-3-4) correspond with those defined in the South Bend area by Antinao and Rupp (2021)."
+  },
+  {
+    "symbol": "Qac",
+    "rgb": [
+      240,
+      241,
+      177
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans within drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation south of Westville and La Porte, along the Little Kankakee valley and other similar regions of the landscape. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft."
+  },
+  {
+    "symbol": "Qas",
+    "rgb": [
+      176,
+      206,
+      120
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Littoral sand sheets and dunes (ancestral Lake Michigan)",
+    "writeup": "Fine-grained sand and sandy gravel that accumulated in dune, nearshore and littoral settings along a wave-washed scarp during the earliest ice-free Lake Michigan (late Glenwood phase of Brown and others, 1996). An irregular dune topography tops the landscape. Thickness of 10-20 ft. Where littoral and nearshore facies are not covered by the more expansive aeolian facies, they have been identified: l: littoral, n: nearshore."
+  },
+  {
+    "symbol": "Qasl",
+    "rgb": [
+      189,
+      228,
+      213
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Littoral) Littoral sand sheets and dunes (ancestral Lake Michigan)",
+    "writeup": "Fine-grained sand and sandy gravel that accumulated in dune, nearshore and littoral settings along a wave-washed scarp during the earliest ice-free Lake Michigan (late Glenwood phase of Brown and others, 1996). An irregular dune topography tops the landscape. Thickness of 10-20 ft. Where littoral and nearshore facies are not covered by the more expansive aeolian facies, they have been identified: l: littoral, n: nearshore."
+  },
+  {
+    "symbol": "Qasn",
+    "rgb": [
+      189,
+      208,
+      200
+    ],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "(Nearshore) Littoral sand sheets and dunes (ancestral Lake Michigan)",
+    "writeup": "Fine-grained sand and sandy gravel that accumulated in dune, nearshore and littoral settings along a wave-washed scarp during the earliest ice-free Lake Michigan (late Glenwood phase of Brown and others, 1996). An irregular dune topography tops the landscape. Thickness of 10-20 ft. Where littoral and nearshore facies are not covered by the more expansive aeolian facies, they have been identified: l: littoral, n: nearshore."
+  },
+  {
+    "symbol": "Qwb",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "Lake Border Moraine diamicton and glaciolacustrine complex beds",
+    "writeup": "Stratified and massive clay loam, silt-clay loam, and silty clay diamicton, dark-gray to brown in color, with some stratified clay, silt, and sand and gravel deposits. Interpreted as mostly ice-marginal debris flows, including some glaciolacustrine pockets, along with subglacial till deposits associated with an advance of the LML, overlying the north slope of the Valparaiso Moraine. Glacilacustrine facies in the proglacial environment that grade into this unit, toward the top of the stratigraphic package, are included in unit Qal. Diamicton units are 30-50 ft thick. 1: Tinley ridge (Bretz, 1951); 2: Lake Border Moraine (Leverett and Taylor, 1915)."
+  },
+  {
+    "symbol": "Qwb2",
+    "rgb": [
+      255,
+      210,
+      168
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "(Lake border Moraine) Lake Border Moraine diamicton and glaciolacustrine complex beds",
+    "writeup": "Stratified and massive clay loam, silt-clay loam, and silty clay diamicton, dark-gray to brown in color, with some stratified clay, silt, and sand and gravel deposits. Interpreted as mostly ice-marginal debris flows, including some glaciolacustrine pockets, along with subglacial till deposits associated with an advance of the LML, overlying the north slope of the Valparaiso Moraine. Glacilacustrine facies in the proglacial environment that grade into this unit, toward the top of the stratigraphic package, are included in unit Qal. Diamicton units are 30-50 ft thick. 1: Tinley ridge (Bretz, 1951); 2: Lake Border Moraine (Leverett and Taylor, 1915)."
+  },
+  {
+    "symbol": "Qwb1",
+    "rgb": [
+      255,
+      225,
+      168
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "(Tinley Ridge) Lake Border Moraine diamicton and glaciolacustrine complex beds",
+    "writeup": "Stratified and massive clay loam, silt-clay loam, and silty clay diamicton, dark-gray to brown in color, with some stratified clay, silt, and sand and gravel deposits. Interpreted as mostly ice-marginal debris flows, including some glaciolacustrine pockets, along with subglacial till deposits associated with an advance of the LML, overlying the north slope of the Valparaiso Moraine. Glacilacustrine facies in the proglacial environment that grade into this unit, toward the top of the stratigraphic package, are included in unit Qal. Diamicton units are 30-50 ft thick. 1: Tinley ridge (Bretz, 1951); 2: Lake Border Moraine (Leverett and Taylor, 1915)."
+  },
+  {
+    "symbol": "Qwv",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing silt-clay loam diamicton, gray to grayish brown in color, and related sand and gravel outwash fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton, with a total thickness of up to 200 ft. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao3 and Qao4 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Numbers denote progressively younger units, with 1 being oldest. Progressively finer sand and gravel in younger units. Diamicton cap prominent in unit 1, and north portion of unit 2, closest to moraine ridge, and thins toward the south. Unit 3 lacks diamicton cap."
+  },
+  {
+    "symbol": "Qwv3",
+    "rgb": [
+      215,
+      232,
+      247
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing silt-clay loam diamicton, gray to grayish brown in color, and related sand and gravel outwash fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton, with a total thickness of up to 200 ft. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao3 and Qao4 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Numbers denote progressively younger units, with 1 being oldest. Progressively finer sand and gravel in younger units. Diamicton cap prominent in unit 1, and north portion of unit 2, closest to moraine ridge, and thins toward the south. Unit 3 lacks diamicton cap."
+  },
+  {
+    "symbol": "Qwv2",
+    "rgb": [
+      189,
+      211,
+      237
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing silt-clay loam diamicton, gray to grayish brown in color, and related sand and gravel outwash fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton, with a total thickness of up to 200 ft. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao3 and Qao4 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Numbers denote progressively younger units, with 1 being oldest. Progressively finer sand and gravel in younger units. Diamicton cap prominent in unit 1, and north portion of unit 2, closest to moraine ridge, and thins toward the south. Unit 3 lacks diamicton cap."
+  },
+  {
+    "symbol": "Qwv1",
+    "rgb": [
+      171,
+      201,
+      232
+    ],
+    "formation": "Wadsworth Formation, Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing silt-clay loam diamicton, gray to grayish brown in color, and related sand and gravel outwash fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton, with a total thickness of up to 200 ft. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao3 and Qao4 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Numbers denote progressively younger units, with 1 being oldest. Progressively finer sand and gravel in younger units. Diamicton cap prominent in unit 1, and north portion of unit 2, closest to moraine ridge, and thins toward the south. Unit 3 lacks diamicton cap."
+  },
+  {
+    "symbol": "Qwppl",
+    "rgb": [
+      238,
+      188,
+      215
+    ],
+    "formation": "Lemont Formation, Wedron Group (Late Pleistocene)",
+    "description": "Portage Prairie diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing gray to grayish brown silt-clay loam diamicton and sand and gravel fans at an intermediate position between the Valparaiso margin and the Inner Kalamazoo margin to the east, near South Bend (Russell and Leverett, 1908, Stone and others, 2017;\nCurry and others, 2020). In the map area, isolated remnants of the unit appear surrounded by younger fan lobes of the Valparaiso Moraine diamicton and outwash fan complex member of the Wadsworth Formation. The latest flows during the Kankakee Torrent event (Curry and others, 2014, 2020), ca. 19 ka in age, eroded the eastern margin of the unit south of New Carlisle and deposited units Qao2 and now-eroded Qao3. Youngest sediments of the Atherton Formation are incised into and abut this unit toward the Kankakee valley. Estimated thickness between 40 and 75 feet. Diamicton facies are tentatively equivalent with the Haeger Member of the Lemont Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996) and the Ganges Till unit in Michigan (Monaghan, 1988)."
+  }
+]
