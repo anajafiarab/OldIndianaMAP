@@ -1924,7 +1924,93 @@ async function loadSanborn() {
     finishLoad();
   }
 }
+//Overlay Sheets
+const overlaySheets = {
+  elkhartQ: {
+    title: 'Elkhart Quaternary',
+    unitsUrl: 'elkhart_units.json',
+    note: 'Match the color on the sheet to a symbol below.',
+    source: {
+      label: 'Antinao, Rupp, and Valachovics (2019)',
+      url: 'https://doi.org/10.14434/ijes.v1i0.27232'
+    }
+  }
+};
+const overlayUnits = {};
 
+async function ensureOverlayUnits(id) {
+  const sheet = overlaySheets[id];
+  if (!sheet || overlayUnits[id]) return;
+  try {
+    overlayUnits[id] = await (await fetch(sheet.unitsUrl)).json();
+  } catch (e) {
+    console.warn('Overlay units failed', id, e);
+    overlayUnits[id] = [];
+  }
+}
+
+function renderOverlayUnits(id) {
+  const host = document.getElementById('overlay-units');
+  if (!host) return;
+  const units = overlayUnits[id];
+  if (!units) {
+    host.innerHTML = '<em>Loading unit descriptions…</em>';
+    ensureOverlayUnits(id).then(() => renderOverlayUnits(id));
+    return;
+  }
+  if (!units.length) {
+    host.innerHTML = '<em>No unit descriptions loaded.</em>';
+    return;
+  }
+
+  const sheet = overlaySheets[id];
+  host.innerHTML = '';
+  if (sheet.note) {
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:12px; color:#666; margin-bottom:8px;';
+    note.textContent = sheet.note;
+    host.appendChild(note);
+  }
+
+  let open = null;
+  units.forEach((u, i) => {
+    const r = u.rgb[0], g = u.rgb[1], b = u.rgb[2];
+    const light = (r + g + b) > 700;
+
+    const row = document.createElement('div');
+    row.style.cssText = 'border:1px solid #ccc; border-radius:3px; margin:4px 0; overflow:hidden;';
+
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex; align-items:center; gap:8px; padding:6px 8px; cursor:pointer;';
+    head.innerHTML =
+      `<span style="flex:0 0 18px; height:18px; border:1px solid ${light ? '#999' : '#333'}; background:rgb(${r},${g},${b});"></span>` +
+      `<span style="font-weight:bold; min-width:64px;">${u.symbol}</span>` +
+      `<span style="color:#444; font-size:12px;">${u.description || ''}</span>`;
+
+    const body = document.createElement('div');
+    body.className = 'ov-body';
+    body.style.cssText = 'display:none; padding:6px 8px 8px 34px; font-size:12px; line-height:1.45; border-top:1px solid #eee;';
+    body.innerHTML =
+      `<div style="margin:4px 0;"><span style="color:#555;">Formation:</span> ${u.formation || '—'}</div>` +
+      `<div style="margin:4px 0;"><span style="color:#555;">Description:</span> ${u.description || '—'}</div>` +
+      `<div style="margin-top:8px;">${u.writeup || ''}</div>`;
+
+    head.onclick = () => {
+      const willOpen = open !== i;
+      host.querySelectorAll('.ov-body').forEach(el => { el.style.display = 'none'; });
+      if (willOpen) {
+        body.style.display = 'block';
+        open = i;
+      } else {
+        open = null;
+      }
+    };
+
+    row.appendChild(head);
+    row.appendChild(body);
+    host.appendChild(row);
+  });
+}
 //ELKhart Quaternary Loader
 function defineIndianaProjections() {
   if (typeof proj4 === 'undefined' || defineIndianaProjections.done) return;
@@ -1942,6 +2028,7 @@ async function loadElkhartQ() {
   }
 
   startLoad('Elkhart Quaternary');
+  ensureOverlayUnits('elkhartQ');
 
   try {
     const response = await fetch('elkhart_quaternary.tif');
@@ -3942,6 +4029,20 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
     });
   }
 //End of plain if
+//Overlay Clicker
+  Object.keys(overlaySheets).forEach(id => {
+    const def = layerDefs[id];
+    if (!def || !def.layer || !map.hasLayer(def.layer)) return;
+    if (!def.layer.getBounds || !def.layer.getBounds().contains(e.latlng)) return;
+    const sheet = overlaySheets[id];
+    hits.push({
+      layerName: sheet.title,
+      overlayId: id,
+      layer: def.layer,
+      attrs: {},
+      source: sheet.source || def.source || null
+    });
+  });//End of overlay clicker
 
   document.getElementById('legend-btn').click();
   const sb = document.getElementById('sidebar');
@@ -3970,7 +4071,9 @@ if (!hits.length) {
     const h = hits[idx];
 
     clearHighlight();
-    if (h.layer.getLatLng) {
+    if (h.overlayId) {
+      // The sheet is the feature. Nothing to pin.
+    } else if (h.layer && h.layer.getLatLng) {
       const pinIcon = L.divIcon({
         className: 'old-marker',
         html: `
@@ -4007,6 +4110,9 @@ if (!hits.length) {
     html += `<button id="clear-hit" style="margin-left:8px;">Clear</button>`;
     html += `</div>`;
     html += `<strong>${h.layerName}</strong>`;
+    if (h.overlayId) {
+      html += `<div id="overlay-units" style="margin-top:8px;"></div>`;
+    } else {
     html += `<div style="margin-top:6px; font-size:13px;">`;
     if (h.detailHtml) {
       html += h.detailHtml;
@@ -4017,7 +4123,7 @@ if (!hits.length) {
       }
     }
     html += `</div>`;
-
+  }
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
@@ -4071,7 +4177,7 @@ if (h.requestForm) {
     }
 
     sb.innerHTML = html;
-
+    if (h.overlayId) renderOverlayUnits(h.overlayId);
     document.getElementById('prev-hit').onclick = () => show(idx - 1);
     document.getElementById('next-hit').onclick = () => show(idx + 1);
     document.getElementById('clear-hit').onclick = () => {
