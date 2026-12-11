@@ -1983,8 +1983,7 @@ function renderOverlayUnits(id) {
     const head = document.createElement('div');
     head.style.cssText = 'display:flex; align-items:center; gap:8px; padding:6px 8px; cursor:pointer;';
     head.innerHTML =
-      `<span style="flex:0 0 18px; height:18px; border:1px solid ${light ? '#999' : '#333'}; background:rgb(${r},${g},${b});"></span>` +
-      `<span style="font-weight:bold; min-width:64px;">${u.symbol}</span>` +
+      `<span style="flex:0 0 78px; height:22px; display:flex; align-items:center; justify-content:center; border:1px solid ${light ? '#999' : '#333'}; background:rgb(${r},${g},${b}); color:${light ? '#222' : '#fff'}; font-weight:bold; font-size:11px;">${u.symbol}</span>` +
       `<span style="color:#444; font-size:12px;">${u.description || ''}</span>`;
 
     const body = document.createElement('div');
