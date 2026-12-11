@@ -2040,7 +2040,7 @@ async function loadGeoTiffOverlay(id, url) {
   if (overlaySheets[id]) ensureOverlayUnits(id);
 
   try {
-    const response = await fetch(url);
+const response = await fetch(url + '?v=3');
     if (!response.ok) throw new Error('file not found');
     const georaster = await parseGeoraster(await response.arrayBuffer());
 
