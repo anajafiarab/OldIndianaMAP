@@ -1938,6 +1938,13 @@ async function loadElkhartQ() {
     alert('Overlay libraries did not load. Check the network tab for georaster.');
     return;
   }
+
+  startLoad('Elkhart Quaternary');
+  defineIndianaProjections();
+
+  try {
+    const response = await fetch('elkhart_quaternary.tif');
+    if (!response.ok) throw new Error('file not found');
     const buffer = await response.arrayBuffer();
     const georaster = await parseGeoraster(buffer);
 
@@ -1954,21 +1961,6 @@ async function loadElkhartQ() {
       pixelHeight: georaster.pixelHeight
     };
     console.log('Elkhart overlay metadata', info);
-
-    layerDefs.elkhartQ.layer = new GeoRasterLayer({
-      georaster: georaster,
-      opacity: layerDefs.elkhartQ.opacity || 0.75,
-      resolution: 256
-    });
-    
-  startLoad('Elkhart Quaternary');
-  defineIndianaProjections();
-
-  try {
-    const response = await fetch('elkhart_quaternary.tif');
-    if (!response.ok) throw new Error('file not found');
-    const buffer = await response.arrayBuffer();
-    const georaster = await parseGeoraster(buffer);
 
     layerDefs.elkhartQ.layer = new GeoRasterLayer({
       georaster: georaster,
