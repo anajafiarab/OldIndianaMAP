@@ -1450,6 +1450,18 @@ elkhartQ: {
     url: ''
   }
 },
+logansportBedrock: {
+  name: 'Logansport Bedrock (Overlay)',
+  lazy: true,
+  load: loadLogansportBedrock,
+  group: 'Overlays',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'McLaughlin, Bancroft, and Johnson (2019)',
+    url: 'https://doi.org/10.14434/ijes.v1i0.27314'
+  }
+},
 
 };
 
@@ -1935,6 +1947,15 @@ const overlaySheets = {
       label: 'Antinao, Rupp, and Valachovics (2019)',
       url: 'https://doi.org/10.14434/ijes.v1i0.27232'
     }
+  },
+    logansportBedrock: {
+    title: 'Logansport Bedrock',
+    note: 'Unit descriptions will be added.',
+    disclaimer: 'Modified for web use from McLaughlin, Bancroft, and Johnson (2019). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'McLaughlin, Bancroft, and Johnson (2019)',
+      url: 'https://doi.org/10.14434/ijes.v1i0.27314'
+    }
   }
 };
 const overlayUnits = {};
@@ -2084,6 +2105,9 @@ const response = await fetch(url + '?v=3');
 
 async function loadElkhartQ() {
   return loadGeoTiffOverlay('elkhartQ', 'elkhart_quaternary.tif');
+}
+async function loadLogansportBedrock() {
+  return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock.tif');
 }
 
 //Glacial Loader
@@ -3304,6 +3328,7 @@ async function addLayer(id) {
   if (id === 'sanborn') await loadSanborn();
   if (id === 'cores') await refreshCores();
   if (id === 'elkhartQ') await loadElkhartQ();
+  if (id === 'logansportBedrock') await loadLogansportBedrock();
 
 
   const def = layerDefs[id];
@@ -4337,7 +4362,8 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
-<div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
+        <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
+        <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
