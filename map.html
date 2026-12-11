@@ -1444,7 +1444,7 @@ elkhartQ: {
   load: loadElkhartQ,
   group: 'Overlays',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'Local overlay: elkhart_quaternary.tif',
     url: ''
@@ -1938,7 +1938,29 @@ async function loadElkhartQ() {
     alert('Overlay libraries did not load. Check the network tab for georaster.');
     return;
   }
+    const buffer = await response.arrayBuffer();
+    const georaster = await parseGeoraster(buffer);
 
+    // Diagnostic — what the file claims about itself
+    const info = {
+      projection: georaster.projection,
+      width: georaster.width,
+      height: georaster.height,
+      xmin: georaster.xmin,
+      xmax: georaster.xmax,
+      ymin: georaster.ymin,
+      ymax: georaster.ymax,
+      pixelWidth: georaster.pixelWidth,
+      pixelHeight: georaster.pixelHeight
+    };
+    console.log('Elkhart overlay metadata', info);
+
+    layerDefs.elkhartQ.layer = new GeoRasterLayer({
+      georaster: georaster,
+      opacity: layerDefs.elkhartQ.opacity || 0.75,
+      resolution: 256
+    });
+    
   startLoad('Elkhart Quaternary');
   defineIndianaProjections();
 
