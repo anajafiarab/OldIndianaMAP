@@ -4093,7 +4093,7 @@ if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
 
   fetchSoilDetails(h.attrs.mukey).then(details => {
     if (!details) {
-      placeholder.innerHTML = '<em>No detailed data available.</em>';
+      placeholder.innerHTML = '<em>No detailed data returned for this map unit.</em>';
       return;
     }
     let extra = '<div style="margin-top:8px; border-top:1px solid #ccc; padding-top:8px;">';
@@ -4104,7 +4104,7 @@ if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
     extra += '</div>';
     placeholder.innerHTML = extra;
   }).catch(() => {
-    placeholder.innerHTML = '<em>Soil details unavailable.</em>';
+    placeholder.innerHTML = '<em>USDA Soil Data Access is not responding.</em>';
   });
 }
 
