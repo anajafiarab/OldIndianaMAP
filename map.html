@@ -1474,6 +1474,18 @@ southbendQ: {
     url: 'https://doi.org/10.14434/ijes.v3i1.33241'
   }
 },
+southbendEast: {
+  name: 'South Bend East Quaternary (Overlay)',
+  lazy: true,
+  load: loadSouthbendEast,
+  group: 'Overlays',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'Antinao and Rupp (2021)',
+    url: 'https://doi.org/10.14434/ijes.v3i1.31698'
+  }
+},
 
 };
 
@@ -1979,6 +1991,16 @@ const overlaySheets = {
       label: 'Antinao and Rupp (2021)',
       url: 'https://doi.org/10.14434/ijes.v3i1.33241'
     }
+  },
+    southbendEast: {
+    title: 'South Bend East Quaternary',
+    unitsUrl: 'southbend_east_units.json',
+    note: 'Map units coming soon. See reference link below.',
+    disclaimer: 'Modified for web use from Antinao and Rupp (2021). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Antinao and Rupp (2021)',
+      url: 'https://doi.org/10.14434/ijes.v3i1.31698'
+    }
   }
 };
 const overlayUnits = {};
@@ -2134,6 +2156,9 @@ async function loadLogansportBedrock() {
 }
 async function loadSouthbendQ() {
   return loadGeoTiffOverlay('southbendQ', 'southbend_quaternary_web.tif');
+}
+async function loadSouthbendEast() {
+  return loadGeoTiffOverlay('southbendEast', 'southbend_east_web.tif');
 }
 
 //Glacial Loader
@@ -3356,6 +3381,7 @@ async function addLayer(id) {
   if (id === 'elkhartQ') await loadElkhartQ();
   if (id === 'logansportBedrock') await loadLogansportBedrock();
   if (id === 'southbendQ') await loadSouthbendQ();
+  if (id === 'southbendEast') await loadSouthbendEast();
 
 
   const def = layerDefs[id];
@@ -4391,6 +4417,7 @@ if (map.hasLayer(lidarHS)) {
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
         <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
         <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
+        <div class="basemap-item" data-add="southbendEast">South Bend Quaternary East (2021)</div>
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
