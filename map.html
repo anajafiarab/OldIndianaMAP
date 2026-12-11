@@ -2154,8 +2154,19 @@ const response = await fetch(url + '?v=3');
     }
     ctx.putImageData(img, 0, 0);
 
-    const bounds = [[georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]];
-    console.log(id, 'placed at', bounds);
+    // Corners come in the file's own system. Convert to degrees if needed.
+    let xmin = georaster.xmin, xmax = georaster.xmax;
+    let ymin = georaster.ymin, ymax = georaster.ymax;
+    const proj = Number(georaster.projection);
+    if (proj && proj !== 4326 && typeof proj4 === 'function') {
+      defineIndianaProjections();
+      const sw = proj4('EPSG:' + proj, 'EPSG:4326', [xmin, ymin]);
+      const ne = proj4('EPSG:' + proj, 'EPSG:4326', [xmax, ymax]);
+      xmin = sw[0]; ymin = sw[1];
+      xmax = ne[0]; ymax = ne[1];
+    }
+    const bounds = [[ymin, xmin], [ymax, xmax]];
+    console.log(id, 'placed at', bounds, 'from', georaster.projection);
 
     def.layer = L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
       opacity: def.opacity || 0.75,
