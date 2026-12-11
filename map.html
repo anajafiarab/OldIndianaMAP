@@ -1948,19 +1948,18 @@ async function loadElkhartQ() {
     const buffer = await response.arrayBuffer();
     const georaster = await parseGeoraster(buffer);
 
-    // Diagnostic — what the file claims about itself
-    const info = {
-      projection: georaster.projection,
-      width: georaster.width,
-      height: georaster.height,
-      xmin: georaster.xmin,
-      xmax: georaster.xmax,
-      ymin: georaster.ymin,
-      ymax: georaster.ymax,
-      pixelWidth: georaster.pixelWidth,
-      pixelHeight: georaster.pixelHeight
-    };
-    console.log('Elkhart overlay metadata', info);
+    // Keep the stated center and width; set the height to match the image
+    const midLat = (georaster.ymin + georaster.ymax) / 2;
+    const dLon = georaster.xmax - georaster.xmin;
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.cos(midLat * Math.PI / 180);
+    const groundWidth = dLon * mPerDegLon;
+    const aspect = georaster.width / georaster.height;          // 4960 / 1722
+    const dLat = (groundWidth / aspect) / mPerDegLat;
+
+    georaster.ymin = midLat - dLat / 2;
+    georaster.ymax = midLat + dLat / 2;
+    georaster.pixelHeight = dLat / georaster.height;
 
     layerDefs.elkhartQ.layer = new GeoRasterLayer({
       georaster: georaster,
