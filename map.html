@@ -1456,7 +1456,7 @@ logansportBedrock: {
   load: loadLogansportBedrock,
   group: 'Overlays',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'McLaughlin, Bancroft, and Johnson (2019)',
     url: 'https://doi.org/10.14434/ijes.v1i0.27314'
@@ -1950,6 +1950,7 @@ const overlaySheets = {
   },
     logansportBedrock: {
     title: 'Logansport Bedrock',
+    unitsUrl: 'logansport_units.json',
     note: 'Unit descriptions will be added.',
     disclaimer: 'Modified for web use from McLaughlin, Bancroft, and Johnson (2019). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
     source: {
@@ -2107,7 +2108,7 @@ async function loadElkhartQ() {
   return loadGeoTiffOverlay('elkhartQ', 'elkhart_quaternary.tif');
 }
 async function loadLogansportBedrock() {
-  return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock.tif');
+  return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock_web.tif');
 }
 
 //Glacial Loader
