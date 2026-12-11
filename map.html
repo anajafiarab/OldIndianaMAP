@@ -1924,6 +1924,8 @@ async function loadSanborn() {
     finishLoad();
   }
 }
+
+//ELKhart Quaternary Loader
 function defineIndianaProjections() {
   if (typeof proj4 === 'undefined' || defineIndianaProjections.done) return;
   proj4.defs('EPSG:26916', '+proj=utm +zone=16 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
@@ -1940,26 +1942,12 @@ async function loadElkhartQ() {
   }
 
   startLoad('Elkhart Quaternary');
-  defineIndianaProjections();
 
   try {
     const response = await fetch('elkhart_quaternary.tif');
     if (!response.ok) throw new Error('file not found');
     const buffer = await response.arrayBuffer();
     const georaster = await parseGeoraster(buffer);
-
-    // Keep the stated center and width; set the height to match the image
-    const midLat = (georaster.ymin + georaster.ymax) / 2;
-    const dLon = georaster.xmax - georaster.xmin;
-    const mPerDegLat = 111320;
-    const mPerDegLon = 111320 * Math.cos(midLat * Math.PI / 180);
-    const groundWidth = dLon * mPerDegLon;
-    const aspect = georaster.width / georaster.height;          // 4960 / 1722
-    const dLat = (groundWidth / aspect) / mPerDegLat;
-
-    georaster.ymin = midLat - dLat / 2;
-    georaster.ymax = midLat + dLat / 2;
-    georaster.pixelHeight = dLat / georaster.height;
 
     layerDefs.elkhartQ.layer = new GeoRasterLayer({
       georaster: georaster,
