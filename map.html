@@ -1468,7 +1468,7 @@ southbendQ: {
   load: loadSouthbendQ,
   group: 'Overlays',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'Antinao and Rupp (2021)',
     url: 'https://doi.org/10.14434/ijes.v3i1.33241'
@@ -1480,7 +1480,7 @@ southbendEast: {
   load: loadSouthbendEast,
   group: 'Overlays',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'Antinao and Rupp (2021)',
     url: 'https://doi.org/10.14434/ijes.v3i1.31698'
@@ -2019,18 +2019,9 @@ async function ensureOverlayUnits(id) {
 function renderOverlayUnits(id) {
   const host = document.getElementById('overlay-units');
   if (!host) return;
-  const units = overlayUnits[id];
-  if (!units) {
-    host.innerHTML = '<em>Loading unit descriptions…</em>';
-    ensureOverlayUnits(id).then(() => renderOverlayUnits(id));
-    return;
-  }
-  if (!units.length) {
-    host.innerHTML = '<em>No unit descriptions loaded.</em>';
-    return;
-  }
-
   const sheet = overlaySheets[id];
+  const units = overlayUnits[id];
+
   host.innerHTML = '';
   if (sheet.note) {
     const note = document.createElement('div');
@@ -2038,17 +2029,26 @@ function renderOverlayUnits(id) {
     note.textContent = sheet.note;
     host.appendChild(note);
   }
-    if (sheet.disclaimer) {
+  if (sheet.disclaimer) {
     const disc = document.createElement('div');
     disc.style.cssText = 'font-size:11px; color:#666; line-height:1.4; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #ddd;';
     disc.textContent = sheet.disclaimer;
     host.appendChild(disc);
   }
 
+  if (!sheet.unitsUrl) return;
+  if (!units) {
+    const wait = document.createElement('div');
+    wait.innerHTML = '<em>Loading unit descriptions…</em>';
+    host.appendChild(wait);
+    ensureOverlayUnits(id).then(() => renderOverlayUnits(id));
+    return;
+  }
+  if (!units.length) return;
+
   let open = null;
   units.forEach((u, i) => {
     const r = u.rgb[0], g = u.rgb[1], b = u.rgb[2];
-    const light = (r + g + b) > 700;
 
     const row = document.createElement('div');
     row.style.cssText = 'border:1px solid #ccc; border-radius:3px; margin:4px 0; overflow:hidden;';
