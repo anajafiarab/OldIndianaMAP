@@ -2017,7 +2017,7 @@ function renderOverlayUnits(id) {
     host.appendChild(row);
   });
 }
-//ELKhart Quaternary Loader
+//Indiana Projections
 function defineIndianaProjections() {
   if (typeof proj4 === 'undefined' || defineIndianaProjections.done) return;
   proj4.defs('EPSG:26916', '+proj=utm +zone=16 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
@@ -2026,34 +2026,23 @@ function defineIndianaProjections() {
   defineIndianaProjections.done = true;
 }
 
-async function loadElkhartQ() {
-  if (layerDefs.elkhartQ.layer) return;
+// Shared loader for a georeferenced GeoTIFF overlay.
+// The file carries its own corners. This does not move them.
+async function loadGeoTiffOverlay(id, url) {
+  const def = layerDefs[id];
+  if (!def || def.layer) return;
   if (typeof parseGeoraster !== 'function') {
     alert('Overlay libraries did not load. Check the network tab for georaster.');
     return;
   }
 
-  startLoad('Elkhart Quaternary');
-  ensureOverlayUnits('elkhartQ');
+  startLoad(def.name);
+  if (overlaySheets[id]) ensureOverlayUnits(id);
 
   try {
-    const response = await fetch('elkhart_quaternary.tif');
+    const response = await fetch(url);
     if (!response.ok) throw new Error('file not found');
-    const buffer = await response.arrayBuffer();
-    const georaster = await parseGeoraster(buffer);
-
-    // Full quad is 41.5 to 42. The image is the Indiana portion only.
-    // Bottom stays at 41.5. Top is the state line, not 42.
-    const south = 41.5;
-    const west = -86;
-    const dLon = 1;
-    const mPerDegLat = 111320;
-    const mPerDegLon = 111320 * Math.cos(south * Math.PI / 180);
-    const aspect = georaster.width / georaster.height;
-    const dLat = (dLon * mPerDegLon / aspect) / mPerDegLat;
-
-    const bounds = [[south, west], [south + dLat, west + dLon]];
-    console.log('Elkhart placed at', bounds);
+    const georaster = await parseGeoraster(await response.arrayBuffer());
 
     const w = georaster.width;
     const h = georaster.height;
@@ -2068,30 +2057,33 @@ async function loadElkhartQ() {
     for (let r = 0; r < h; r++) {
       for (let c = 0; c < w; c++) {
         const i = (r * w + c) * 4;
-        if (rgb) {
-          img.data[i]     = bands[0][r][c];
-          img.data[i + 1] = bands[1][r][c];
-          img.data[i + 2] = bands[2][r][c];
-        } else {
-          img.data[i] = img.data[i + 1] = img.data[i + 2] = bands[0][r][c];
-        }
+        const v0 = bands[0][r][c];
+        img.data[i]     = v0;
+        img.data[i + 1] = rgb ? bands[1][r][c] : v0;
+        img.data[i + 2] = rgb ? bands[2][r][c] : v0;
         img.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
 
-    layerDefs.elkhartQ.layer = L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
-      opacity: layerDefs.elkhartQ.opacity || 0.75,
+    const bounds = [[georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]];
+    console.log(id, 'placed at', bounds);
+
+    def.layer = L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
+      opacity: def.opacity || 0.75,
       interactive: false
     });
-
     map.fitBounds(bounds);
   } catch (e) {
     console.error(e);
-    alert('Could not load elkhart_quaternary.tif.');
+    alert('Could not load ' + url);
   } finally {
     finishLoad();
   }
+}
+
+async function loadElkhartQ() {
+  return loadGeoTiffOverlay('elkhartQ', 'elkhart_quaternary.tif');
 }
 
 //Glacial Loader
