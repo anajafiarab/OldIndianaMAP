@@ -1486,6 +1486,18 @@ southbendEast: {
     url: 'https://doi.org/10.14434/ijes.v3i1.31698'
   }
 },
+nwIndianaQ: {
+  name: 'Northwest Indiana Quaternary (Overlay)',
+  lazy: true,
+  load: loadNwIndianaQ,
+  group: 'Overlays',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Loope and Antinao (2025)',
+    url: 'https://doi.org/10.14434/ijes.v7i1.36655'
+  }
+},
 
 };
 
@@ -2001,6 +2013,16 @@ const overlaySheets = {
       label: 'Antinao and Rupp (2021)',
       url: 'https://doi.org/10.14434/ijes.v3i1.31698'
     }
+  },
+  nwIndianaQ: {
+    title: 'Northwest Indiana Quaternary',
+    unitsUrl: 'nw_indiana_units.json',
+    note: 'Map units coming soon. See reference link below.',
+    disclaimer: 'Modified for web use from Loope and Antinao (2025). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Loope and Antinao (2025)',
+      url: 'https://doi.org/10.14434/ijes.v7i1.36655'
+    }
   }
 };
 const overlayUnits = {};
@@ -2160,7 +2182,9 @@ async function loadSouthbendQ() {
 async function loadSouthbendEast() {
   return loadGeoTiffOverlay('southbendEast', 'southbend_east_web.tif');
 }
-
+async function loadNwIndianaQ() {
+  return loadGeoTiffOverlay('nwIndianaQ', 'nw_indiana_map_web.tif');
+}
 //Glacial Loader
 async function loadGlacial() {
   if (layerDefs.glacial.layer) return;
@@ -3382,6 +3406,7 @@ async function addLayer(id) {
   if (id === 'logansportBedrock') await loadLogansportBedrock();
   if (id === 'southbendQ') await loadSouthbendQ();
   if (id === 'southbendEast') await loadSouthbendEast();
+  if (id === 'nwIndianaQ') await loadNwIndianaQ();
 
 
   const def = layerDefs[id];
@@ -4417,6 +4442,7 @@ if (map.hasLayer(lidarHS)) {
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
         <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
         <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
+        <div class="basemap-item" data-add="nwIndianaQ">Northwest Indiana Quaternary (2025)</div>
         <div class="basemap-item" data-add="southbendEast">South Bend Quaternary East (2021)</div>
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
