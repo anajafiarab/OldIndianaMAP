@@ -1,1 +1,123 @@
-[]
+[
+  {
+    "symbol": "Qtu",
+    "rgb": [
+      238,
+      237,
+      170
+    ],
+    "formation": "Quaternary and Tertiary",
+    "description": "Undifferentiated unconsolidated deposits",
+    "writeup": "Unconsolidated sediments, including soils, from the ground surface down to the bedrock surface. (Included only in cross section.)"
+  },
+  {
+    "symbol": "Mnp",
+    "rgb": [
+      209,
+      236,
+      244
+    ],
+    "formation": "Mississippian",
+    "description": "New Providence Shale",
+    "writeup": "Calcareous green and maroon shale and yellowish-gray silty limestone and dolostone. Up to 90 ft thick. Tournaisian in age."
+  },
+  {
+    "symbol": "Mr",
+    "rgb": [
+      155,
+      200,
+      225
+    ],
+    "formation": "Mississippian",
+    "description": "Rockford Limestone",
+    "writeup": "Yellowish- to greenish-gray, fine- to medium-grained dolostone with minor argillaceous partings and thin beds. Up to 7 ft thick. Tournaisian in age."
+  },
+  {
+    "symbol": "MDna",
+    "rgb": [
+      167,
+      173,
+      185
+    ],
+    "formation": "Devonian-Mississippian",
+    "description": "New Albany Shale",
+    "writeup": "Light-gray to black shale with minor siltstone and dolostone stringers. Ranges from 0 to 130 ft. Frasnian to Tournaisian in age."
+  },
+  {
+    "symbol": "Dm",
+    "rgb": [
+      147,
+      154,
+      193
+    ],
+    "formation": "Devonian",
+    "description": "Muscatatuck Group",
+    "writeup": "Brownish-gray to light-gray skeletal limestone and dolostone with mudstone to packstone textures. Ranges from 0 to 30 ft. Eifelian to Givetian in age."
+  },
+  {
+    "symbol": "Suw",
+    "rgb": [
+      227,
+      217,
+      228
+    ],
+    "formation": "Silurian",
+    "description": "Upper Wabash Formation",
+    "writeup": "Light- to dark-gray, fine- to coarse-grained limestone and dolostone (mudstone to grainstone textures), often cherty, typically 70 to 120 ft thick; includes Liston Creek Limestone Member, Kokomo Limestone Member, and Kenneth Limestone Member (not differentiated here). Fossil reefs locally can be up to 200 ft thick, primarily originating near the base of the unit. Ludfordian to Pridoli in age."
+  },
+  {
+    "symbol": "Slw",
+    "rgb": [
+      203,
+      186,
+      209
+    ],
+    "formation": "Silurian",
+    "description": "Lower Wabash Formation",
+    "writeup": "Bluish medium-gray to light-gray argillaceous dolostone, with lesser amounts of nodular dolostone near the middle of the unit; typically lacks chert, commonly 100 to 150 ft thick, but locally thins to 0 ft. Contains crinoids, particularly near top of unit. Includes the Mississinewa Shale Member. Gorstian in age."
+  },
+  {
+    "symbol": "Spm",
+    "rgb": [
+      192,
+      168,
+      197
+    ],
+    "formation": "Silurian",
+    "description": "Pleasant Mills Formation",
+    "writeup": "Fine-grained limestone and dolostone (mudstone to wackestone textures); nodular textures common, fossils rare through most of the interval, typically 60 to 80 ft thick; includes Limberlost Dolomite Member and Louisville Member. In the western half of the study area, reefs up to 400 ft thick originate from near the base of the unit and may be highly fossiliferous, coarse-grained, and porous. Homerian in age."
+  },
+  {
+    "symbol": "Ss",
+    "rgb": [
+      166,
+      150,
+      167
+    ],
+    "formation": "Silurian",
+    "description": "Salamonie Dolomite",
+    "writeup": "Yellowish to whitish medium- to light-gray, occasionally white, fine- to coarse-grained limestone and dolostone (mudstone to grainstone textures); the upper half displays very little argillaceous content, 60 to 70 ft thick. Near the base, this map unit includes strata laterally equivalent to the Stroh Member of the Cataract Formation and other strata assigned to the upper Cataract Formation elsewhere. Lower Homerian to upper Aeronian in age. (Included only in cross section.)"
+  },
+  {
+    "symbol": "Ssc",
+    "rgb": [
+      144,
+      124,
+      146
+    ],
+    "formation": "Silurian",
+    "description": "Sexton Creek Limestone",
+    "writeup": "Brownish medium- to light-gray, cherty, nodular, fine- to medium-grained limestone and dolostone (mudstone to wackestone textures) with argillaceous partings and laminations; fossils often include small brachiopods, crinoids, and corals. Basal part of unit is often argillaceous with decreasing chert downward (similar to Wilhelmi Formation in northeastern Illinois). Typically 30 to 40 ft thick, but may locally thicken to 80 ft. Lower Aeronian to late Hirnantian in age. (Included only in cross section.)"
+  },
+  {
+    "symbol": "Om",
+    "rgb": [
+      244,
+      200,
+      204
+    ],
+    "formation": "Ordovician",
+    "description": "Maquoketa Group",
+    "writeup": "Shale and skeletal limestones and dolostones (wackestone to grainstone textures). Shale ranges from pale greenish-gray to dark-gray in color. Ranges from 390 to 520 ft thick. Lower Hirnantian to middle Katian in age. (Included only in cross section.)"
+  }
+]
