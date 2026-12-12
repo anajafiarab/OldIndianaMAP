@@ -1504,10 +1504,23 @@ kankakeeQ: {
   load: loadKankakeeQ,
   group: 'Overlays',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'Loope and Antinao (2025)',
     url: 'https://doi.org/10.14434/ijes.v7i1.41098'
+  }
+},
+
+bloomingtonQ: {
+  name: 'Bloomington Quaternary (Overlay)',
+  lazy: true,
+  load: loadBloomingtonQ,
+  group: 'Overlays',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Loope, Antinao, and Jacobs (2024)',
+    url: 'https://doi.org/10.14434/ijes.v6i1.38013'
   }
 },
 
@@ -2044,6 +2057,16 @@ const overlaySheets = {
     source: {
       label: 'Loope and Antinao (2025)',
       url: 'https://doi.org/10.14434/ijes.v7i1.41098'
+    }
+  },
+    bloomingtonQ: {
+    title: 'Bloomington Quaternary',
+    unitsUrl: 'bloomington_units.json',
+    note: 'Map units coming soon. See reference link below.',
+    disclaimer: 'Modified for web use from Loope, Antinao, and Jacobs (2024). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Loope, Antinao, and Jacobs (2024)',
+      url: 'https://doi.org/10.14434/ijes.v6i1.38013'
     }
   }
 };
@@ -3444,6 +3467,7 @@ async function addLayer(id) {
   if (id === 'southbendEast') await loadSouthbendEast();
   if (id === 'nwIndianaQ') await loadNwIndianaQ();
   if (id === 'kankakeeQ') await loadKankakeeQ();
+  if (id === 'bloomingtonQ') await loadBloomingtonQ();
 
 
   const def = layerDefs[id];
@@ -4477,6 +4501,7 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="washjasper">Quaternary Geology – Washington-Jasper</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays</div>
+        <div class="basemap-item" data-add="bloomingtonQ">Bloomington Quaternary (2024)</div>
         <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
         <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
         <div class="basemap-item" data-add="kankakeeQ">Kankakee South Quaternary (2025)</div>
