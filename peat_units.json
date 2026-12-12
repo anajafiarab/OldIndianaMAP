@@ -1,0 +1,23 @@
+[
+  {
+    "symbol": "●",
+    "rgb": [255, 255, 255],
+    "formation": "",
+    "description": "Peat pit, active in 1976",
+    "writeup": "Peat pit that was active in 1976."
+  },
+  {
+    "symbol": "○",
+    "rgb": [255, 255, 255],
+    "formation": "",
+    "description": "Peat pit, inactive or possibly abandoned",
+    "writeup": "Peat pit that was inactive or possibly abandoned."
+  },
+  {
+    "symbol": "×",
+    "rgb": [255, 255, 255],
+    "formation": "",
+    "description": "Other known or potential deposits of workable peat",
+    "writeup": "Other known or potential deposits of workable peat."
+  }
+]

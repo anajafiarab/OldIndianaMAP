@@ -1585,6 +1585,18 @@ muncie250k: {
     url: 'https://hdl.handle.net/2022/28684'
   }
 },
+peat: {
+  name: 'Peat Resources (1978)',
+  lazy: true,
+  load: loadPeat,
+  group: 'Historical Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Moore and Schneider (1978)',
+    url: 'https://hdl.handle.net/2022/27502'
+  }
+},
 
 };
 
@@ -2180,6 +2192,16 @@ const overlaySheets = {
       label: 'Burger, Forsyth, Nicoll, and Wayne (1971)',
       url: 'https://hdl.handle.net/2022/28684'
     }
+  },
+    peat: {
+    title: 'Peat Resources (1978)',
+    unitsUrl: 'peat_units.json',
+    note: 'Match the symbol on the sheet to a row below.',
+    disclaimer: 'Modified for web use from Moore and Schneider (1978). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation.',
+    source: {
+      label: 'Moore and Schneider (1978)',
+      url: 'https://hdl.handle.net/2022/27502'
+    }
   }
 };
 const overlayUnits = {};
@@ -2426,6 +2448,9 @@ async function loadDanville250k() {
     '250K_muncie_1971_1_web.tif',
     '250K_muncie_1971_2_web.tif'
   ]);
+}
+async function loadPeat() {
+  return loadGeoTiffOverlay('peat', 'B42 Peat Map.tif');
 }
 
 //Glacial Loader
@@ -3659,6 +3684,7 @@ async function addLayer(id) {
   if (id === 'cincinnati250k') await loadCincinnati250k();
   if (id === 'danville250k') await loadDanville250k();
   if (id === 'muncie250k') await loadMuncie250k();
+  if (id === 'peat') await loadPeat();
 
 
   const def = layerDefs[id];
@@ -4721,6 +4747,7 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="muncie250k">Muncie Unconsolidated (1971)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
+        <div class="basemap-item" data-add="peat">Peat Resources (1978)</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
