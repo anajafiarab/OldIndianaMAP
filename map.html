@@ -2420,13 +2420,14 @@ async function loadDanville250k() {
     '250K_danville_1966_1_web.tif',
     '250K_danville_1966_2_web.tif'
   ]);
+}
   async function loadMuncie250k() {
   return loadGeoTiffOverlay('muncie250k', [
     '250K_muncie_1971_1_web.tif',
     '250K_muncie_1971_2_web.tif'
   ]);
 }
-}
+
 //Glacial Loader
 async function loadGlacial() {
   if (layerDefs.glacial.layer) return;
