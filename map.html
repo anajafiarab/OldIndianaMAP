@@ -3466,7 +3466,9 @@ async function addLayer(id) {
     saveActive();
   }
 
-  // Load layer data only when first requested (on first use)
+// ── LAZY LOAD DISPATCH ──
+  // First click on a menu item builds that layer. Each loader
+  // returns immediately if the layer is already built.
   if (id === 'thickness') await loadThickness();   // Lazy load thickness contours
   if (id === 'plss')      await loadPLSS(); //Lazy load PLSS
   if (id === 'boreholes') await refreshBoreRecords();
