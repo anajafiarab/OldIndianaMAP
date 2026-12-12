@@ -2331,7 +2331,10 @@ async function loadIndy250k() {
   ]);
 }
 async function loadCincinnati250k() {
-  return loadGeoTiffOverlay('cincinnati250k', '250K_cincinnati_1972_web.tif');
+  return loadGeoTiffOverlay('cincinnati250k', [
+    '250K_cincinnati_1972_1_web.tif',
+    '250K_cincinnati_1972_2_web.tif'
+  ]);
 }
 //Glacial Loader
 async function loadGlacial() {
