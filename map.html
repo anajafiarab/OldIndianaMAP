@@ -2244,6 +2244,9 @@ async function loadNwIndianaQ() {
 async function loadKankakeeQ() {
   return loadGeoTiffOverlay('kankakeeQ', 'kankakee_map_web.tif');
 }
+async function loadBloomingtonQ() {
+  return loadGeoTiffOverlay('bloomingtonQ', 'bloomington_quaternary_web.tif');
+}
 //Glacial Loader
 async function loadGlacial() {
   if (layerDefs.glacial.layer) return;
