@@ -4318,10 +4318,23 @@ if (layerDefs.indianapolisBedrock.layer && map.hasLayer(layerDefs.indianapolisBe
   }
 //End of plain if
 //Overlay Clicker
+  // GeoTIFF overlays — the sheet itself is the feature. One hit if the click is on it.
   Object.keys(overlaySheets).forEach(id => {
     const def = layerDefs[id];
     if (!def || !def.layer || !map.hasLayer(def.layer)) return;
-    if (!def.layer.getBounds || !def.layer.getBounds().contains(e.latlng)) return;
+
+    // A single sheet has bounds. A spliced sheet is a group, which does not.
+    let bounds = null;
+    if (typeof def.layer.getBounds === 'function') {
+      bounds = def.layer.getBounds();
+    } else if (typeof def.layer.eachLayer === 'function') {
+      def.layer.eachLayer(l => {
+        if (typeof l.getBounds !== 'function') return;
+        bounds = bounds ? bounds.extend(l.getBounds()) : l.getBounds();
+      });
+    }
+    if (!bounds || !bounds.contains(e.latlng)) return;
+
     const sheet = overlaySheets[id];
     hits.push({
       layerName: sheet.title,
