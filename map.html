@@ -2446,7 +2446,10 @@ async function loadGeoTiffOverlay(id, urlOrUrls) {
 }
 
 async function loadElkhartQ() {
-  return loadGeoTiffOverlay('elkhartQ', 'elkhart_quaternary.tif');
+  return loadGeoTiffOverlay('elkhartQ', [
+    'elkhart_1.tif',
+    'elkhart_2.tif'
+  ]);
 }
 async function loadLogansportBedrock() {
   return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock_web.tif');
