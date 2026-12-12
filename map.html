@@ -1561,6 +1561,18 @@ cincinnati250k: {
     url: 'https://hdl.handle.net/2022/28690'
   }
 },
+danville250k: {
+  name: 'Danville 250K (1966)',
+  lazy: true,
+  load: loadDanville250k,
+  group: '250K Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Wayne, Johnson, and Keller (1966)',
+    url: 'https://hdl.handle.net/2022/28675'
+  }
+},
 
 };
 
@@ -2136,6 +2148,16 @@ const overlaySheets = {
       label: 'Gray, Forsyth, Schneider, and Gooding (1972)',
       url: 'https://hdl.handle.net/2022/28690'
     }
+  },
+    danville250k: {
+    title: 'Danville 250K (1966)',
+    unitsUrl: 'danville_250k_units.json',
+    note: 'Map units coming soon. See source link below.',
+    disclaimer: 'Modified for web use from Wayne, Johnson, and Keller (1966). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Wayne, Johnson, and Keller (1966)',
+      url: 'https://hdl.handle.net/2022/28675'
+    }
   }
 };
 const overlayUnits = {};
@@ -2334,6 +2356,12 @@ async function loadCincinnati250k() {
   return loadGeoTiffOverlay('cincinnati250k', [
     '250K_cincinnati_1972_1_web.tif',
     '250K_cincinnati_1972_2_web.tif'
+  ]);
+}
+async function loadDanville250k() {
+  return loadGeoTiffOverlay('danville250k', [
+    '250K_danville_1966_1.tif',
+    '250K_danville_1966_2.tif'
   ]);
 }
 //Glacial Loader
@@ -3565,6 +3593,7 @@ async function addLayer(id) {
   if (id === 'mooresvilleEast') await loadMooresvilleEast();
   if (id === 'indy250k') await loadIndy250k();
   if (id === 'cincinnati250k') await loadCincinnati250k();
+  if (id === 'danville250k') await loadDanville250k();
 
 
   const def = layerDefs[id];
@@ -4608,8 +4637,9 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays (250K Maps)</div>
-        <div class="basemap-item" data-add="cincinnati250k">Cincinnati 250K (1972)</div>
-        <div class="basemap-item" data-add="indy250k">Indianapolis 250K (1979)</div>
+        <div class="basemap-item" data-add="danville250k">Danville Unconsolidated (1966)</div>
+        <div class="basemap-item" data-add="cincinnati250k">Cincinnati Unconsolidated (1972)</div>
+        <div class="basemap-item" data-add="indy250k">Indianapolis Unconsolidated (1979)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
