@@ -1597,6 +1597,18 @@ peat: {
     url: 'https://hdl.handle.net/2022/27502'
   }
 },
+chicago250k: {
+  name: 'Chicago 250K (1970)',
+  lazy: true,
+  load: loadChicago250k,
+  group: '250K Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Schneider and Keller (1970)',
+    url: 'https://scholarworks.iu.edu/dspace/items/d61b15c1-8007-4fde-989b-998209b4a225'
+  }
+},
 
 };
 
@@ -2202,6 +2214,16 @@ const overlaySheets = {
       label: 'Moore and Schneider (1978)',
       url: 'https://hdl.handle.net/2022/27502'
     }
+  },
+    chicago250k: {
+    title: 'Chicago 250K (1970)',
+    unitsUrl: 'chicago_250k_units.json',
+    note: 'Map units coming soon. See source link below for the original sheet.',
+    disclaimer: 'Modified for web use from Schneider and Keller (1970). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Schneider and Keller (1970)',
+      url: 'https://scholarworks.iu.edu/dspace/items/d61b15c1-8007-4fde-989b-998209b4a225'
+    }
   }
 };
 const overlayUnits = {};
@@ -2451,6 +2473,12 @@ async function loadDanville250k() {
 }
 async function loadPeat() {
   return loadGeoTiffOverlay('peat', 'B42 Peat Map.tif');
+}
+async function loadChicago250k() {
+  return loadGeoTiffOverlay('chicago250k', [
+    '250K_chicago_1970_1_web.tif',
+    '250K_chicago_1970_2_web.tif'
+  ]);
 }
 
 //Glacial Loader
@@ -3685,6 +3713,7 @@ async function addLayer(id) {
   if (id === 'danville250k') await loadDanville250k();
   if (id === 'muncie250k') await loadMuncie250k();
   if (id === 'peat') await loadPeat();
+  if (id === 'chicago250k') await loadChicago250k();
 
 
   const def = layerDefs[id];
@@ -4741,6 +4770,7 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays (250K Maps)</div>
+        <div class="basemap-item" data-add="chicago250k">Chicago Unconsolidated (1970)</div>
         <div class="basemap-item" data-add="danville250k">Danville Unconsolidated (1966)</div>
         <div class="basemap-item" data-add="cincinnati250k">Cincinnati Unconsolidated (1972)</div>
         <div class="basemap-item" data-add="indy250k">Indianapolis Unconsolidated (1979)</div>
