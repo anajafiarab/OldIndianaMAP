@@ -680,6 +680,8 @@ html, body {
 <script src="https://unpkg.com/georaster-layer-for-leaflet/dist/georaster-layer-for-leaflet.min.js"></script>
 
 <script>
+  const BUILDING = true;   // false when the site is steady
+
   // Point-in-polygon test for Leaflet layers
 // Point-in-polygon test for Leaflet layers
 function pointInPoly(point, layer) {
@@ -2195,7 +2197,7 @@ async function loadGeoTiffOverlay(id, url) {
   if (overlaySheets[id]) ensureOverlayUnits(id);
 
   try {
-const response = await fetch(url + '?v=3');
+    const response = await fetch(url + (BUILDING ? ('?t=' + Date.now()) : '')); //BUILDING MODE
     if (!response.ok) throw new Error('file not found');
     const georaster = await parseGeoraster(await response.arrayBuffer());
 
