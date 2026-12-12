@@ -1555,7 +1555,7 @@ cincinnati250k: {
   load: loadCincinnati250k,
   group: '250K Maps',
   layer: null,
-  opacity: 0.75,
+  opacity: 1,
   source: {
     label: 'Gray, Forsyth, Schneider, and Gooding (1972)',
     url: 'https://hdl.handle.net/2022/28690'
@@ -2228,8 +2228,9 @@ function defineIndianaProjections() {
 }
 
 // Shared loader for a georeferenced GeoTIFF overlay.
-// The file carries its own corners. This does not move them.
-async function loadGeoTiffOverlay(id, url) {
+// Pass one file, or an array of files that together make one sheet.
+// Each file carries its own corners. This does not move them.
+async function loadGeoTiffOverlay(id, urlOrUrls) {
   const def = layerDefs[id];
   if (!def || def.layer) return;
   if (typeof parseGeoraster !== 'function') {
@@ -2237,58 +2238,63 @@ async function loadGeoTiffOverlay(id, url) {
     return;
   }
 
+  const urls = Array.isArray(urlOrUrls) ? urlOrUrls : [urlOrUrls];
   startLoad(def.name);
   if (overlaySheets[id]) ensureOverlayUnits(id);
 
   try {
-    const response = await fetch(url + (BUILDING ? ('?t=' + Date.now()) : '')); //BUILDING MODE
-    if (!response.ok) throw new Error('file not found');
-    const georaster = await parseGeoraster(await response.arrayBuffer());
+    const pieces = [];
+    for (const url of urls) {
+      const response = await fetch(typeof BUILDING !== 'undefined' && BUILDING ? (url + '?t=' + Date.now()) : url);
+      if (!response.ok) throw new Error('file not found: ' + url);
+      const georaster = await parseGeoraster(await response.arrayBuffer());
 
-    const w = georaster.width;
-    const h = georaster.height;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    const img = ctx.createImageData(w, h);
-    const bands = georaster.values;
-    const rgb = bands.length >= 3;
+      const w = georaster.width;
+      const h = georaster.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const bands = georaster.values;
+      const rgb = bands.length >= 3;
 
-    for (let r = 0; r < h; r++) {
-      for (let c = 0; c < w; c++) {
-        const i = (r * w + c) * 4;
-        const v0 = bands[0][r][c];
-        img.data[i]     = v0;
-        img.data[i + 1] = rgb ? bands[1][r][c] : v0;
-        img.data[i + 2] = rgb ? bands[2][r][c] : v0;
-        img.data[i + 3] = 255;
+      for (let r = 0; r < h; r++) {
+        for (let c = 0; c < w; c++) {
+          const i = (r * w + c) * 4;
+          const v0 = bands[0][r][c];
+          img.data[i]     = v0;
+          img.data[i + 1] = rgb ? bands[1][r][c] : v0;
+          img.data[i + 2] = rgb ? bands[2][r][c] : v0;
+          img.data[i + 3] = 255;
+        }
       }
-    }
-    ctx.putImageData(img, 0, 0);
+      ctx.putImageData(img, 0, 0);
 
-    // Corners come in the file's own system. Convert to degrees if needed.
-    let xmin = georaster.xmin, xmax = georaster.xmax;
-    let ymin = georaster.ymin, ymax = georaster.ymax;
-    const proj = Number(georaster.projection);
-    if (proj && proj !== 4326 && typeof proj4 === 'function') {
-      defineIndianaProjections();
-      const sw = proj4('EPSG:' + proj, 'EPSG:4326', [xmin, ymin]);
-      const ne = proj4('EPSG:' + proj, 'EPSG:4326', [xmax, ymax]);
-      xmin = sw[0]; ymin = sw[1];
-      xmax = ne[0]; ymax = ne[1];
-    }
-    const bounds = [[ymin, xmin], [ymax, xmax]];
-    console.log(id, 'placed at', bounds, 'from', georaster.projection);
+      let xmin = georaster.xmin, xmax = georaster.xmax;
+      let ymin = georaster.ymin, ymax = georaster.ymax;
+      const proj = Number(georaster.projection);
+      if (proj && proj !== 4326 && typeof proj4 === 'function') {
+        defineIndianaProjections();
+        const sw = proj4('EPSG:' + proj, 'EPSG:4326', [xmin, ymin]);
+        const ne = proj4('EPSG:' + proj, 'EPSG:4326', [xmax, ymax]);
+        xmin = sw[0]; ymin = sw[1];
+        xmax = ne[0]; ymax = ne[1];
+      }
+      const bounds = [[ymin, xmin], [ymax, xmax]];
+      console.log(id, url, 'placed at', bounds, 'from', georaster.projection);
 
-    def.layer = L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
-      opacity: def.opacity || 0.75,
-      interactive: false
-    });
-    map.fitBounds(bounds);
+      pieces.push(L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
+        opacity: def.opacity || 0.75,
+        interactive: false
+      }));
+    }
+
+    def.layer = pieces.length === 1 ? pieces[0] : L.layerGroup(pieces);
+    map.fitBounds(L.featureGroup(pieces).getBounds());
   } catch (e) {
     console.error(e);
-    alert('Could not load ' + url);
+    alert('Could not load ' + (Array.isArray(urlOrUrls) ? urlOrUrls.join(', ') : urlOrUrls));
   } finally {
     finishLoad();
   }
@@ -2319,7 +2325,10 @@ async function loadMooresvilleEast() {
   return loadGeoTiffOverlay('mooresvilleEast', 'mooresville_east_web.tif');
 }
 async function loadIndy250k() {
-  return loadGeoTiffOverlay('indy250k', 'indy_250k_1979_web.tif');
+  return loadGeoTiffOverlay('indy250k', [
+    'indy_250k_1979_1_web.tif',
+    'indy_250k_1979_2_web.tif'
+  ]);
 }
 async function loadCincinnati250k() {
   return loadGeoTiffOverlay('cincinnati250k', '250K_cincinnati_1972_web.tif');
