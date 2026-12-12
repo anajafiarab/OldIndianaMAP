@@ -1537,6 +1537,18 @@ mooresvilleEast: {
     url: 'https://doi.org/10.14434/ijes.v2i1.29612'
   }
 },
+indy250k: {
+  name: 'Indianapolis 250K (1979)',
+  lazy: true,
+  load: loadIndy250k,
+  group: '250K Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Bleuer, Hill, Gray, and Lineback (1979)',
+    url: 'https://hdl.handle.net/2022/28672'
+  }
+},
 
 };
 
@@ -2092,6 +2104,16 @@ const overlaySheets = {
       label: 'Loope and Rupp (2020)',
       url: 'https://doi.org/10.14434/ijes.v2i1.29612'
     }
+  },
+    indy250k: {
+    title: 'Indianapolis 250K (1979)',
+    unitsUrl: 'indy_250k_units.json',
+    note: 'Map units coming soon. See source link below.',
+    disclaimer: 'Modified for web use from Bleuer, Hill, Gray, and Lineback (1979). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Bleuer, Hill, Gray, and Lineback (1979)',
+      url: 'https://hdl.handle.net/2022/28672'
+    }
   }
 };
 const overlayUnits = {};
@@ -2273,6 +2295,9 @@ async function loadBloomingtonQ() {
 }
 async function loadMooresvilleEast() {
   return loadGeoTiffOverlay('mooresvilleEast', 'mooresville_east_web.tif');
+}
+async function loadIndy250k() {
+  return loadGeoTiffOverlay('indy250k', 'indy_250k_1979_web.tif');
 }
 //Glacial Loader
 async function loadGlacial() {
@@ -3501,6 +3526,7 @@ async function addLayer(id) {
   if (id === 'kankakeeQ') await loadKankakeeQ();
   if (id === 'bloomingtonQ') await loadBloomingtonQ();
   if (id === 'mooresvilleEast') await loadMooresvilleEast();
+  if (id === 'indy250k') await loadIndy250k();
 
 
   const def = layerDefs[id];
@@ -4542,6 +4568,9 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="nwIndianaQ">Northwest Indiana Quaternary (2025)</div>
         <div class="basemap-item" data-add="southbendEast">South Bend Quaternary East (2021)</div>
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
+
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays (250K Maps)</div>
+        <div class="basemap-item" data-add="indy250k">Indianapolis 250K (1979)</div>
 
         <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
         <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
