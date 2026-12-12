@@ -2251,6 +2251,7 @@ function defineIndianaProjections() {
 
 // Shared loader for a georeferenced GeoTIFF overlay.
 // Pass one file, or an array of files that together make one sheet.
+// Several files are stitched into one image so Leaflet draws a single overlay.
 // Each file carries its own corners. This does not move them.
 async function loadGeoTiffOverlay(id, urlOrUrls) {
   const def = layerDefs[id];
@@ -2265,7 +2266,7 @@ async function loadGeoTiffOverlay(id, urlOrUrls) {
   if (overlaySheets[id]) ensureOverlayUnits(id);
 
   try {
-    const pieces = [];
+    const tiles = [];
     for (const url of urls) {
       const response = await fetch(typeof BUILDING !== 'undefined' && BUILDING ? (url + '?t=' + Date.now()) : url);
       if (!response.ok) throw new Error('file not found: ' + url);
@@ -2303,17 +2304,51 @@ async function loadGeoTiffOverlay(id, urlOrUrls) {
         xmin = sw[0]; ymin = sw[1];
         xmax = ne[0]; ymax = ne[1];
       }
-      const bounds = [[ymin, xmin], [ymax, xmax]];
-      console.log(id, url, 'placed at', bounds, 'from', georaster.projection);
-
-      pieces.push(L.imageOverlay(canvas.toDataURL('image/png'), bounds, {
-        opacity: def.opacity || 0.75,
-        interactive: false
-      }));
+      tiles.push({ canvas, xmin, xmax, ymin, ymax, url });
     }
 
-    def.layer = pieces.length === 1 ? pieces[0] : L.layerGroup(pieces);
-    map.fitBounds(L.featureGroup(pieces).getBounds());
+    let overlay, bounds;
+    if (tiles.length === 1) {
+      const t = tiles[0];
+      bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+      overlay = L.imageOverlay(t.canvas.toDataURL('image/png'), bounds, {
+        opacity: def.opacity || 0.75,
+        interactive: false
+      });
+    } else {
+      // Stitch. One image, so zoom cannot shift one half against the other.
+      const xmin = Math.min(...tiles.map(t => t.xmin));
+      const xmax = Math.max(...tiles.map(t => t.xmax));
+      const ymin = Math.min(...tiles.map(t => t.ymin));
+      const ymax = Math.max(...tiles.map(t => t.ymax));
+      const dLon = xmax - xmin;
+      const dLat = ymax - ymin;
+      const pxPerDeg = Math.max(...tiles.map(t => t.canvas.width / (t.xmax - t.xmin)));
+      const W = Math.round(dLon * pxPerDeg);
+      const H = Math.round(dLat * pxPerDeg);
+
+      const sheet = document.createElement('canvas');
+      sheet.width = W;
+      sheet.height = H;
+      const sctx = sheet.getContext('2d');
+      tiles.forEach(t => {
+        const x = (t.xmin - xmin) / dLon * W;
+        const y = (ymax - t.ymax) / dLat * H;
+        const w = (t.xmax - t.xmin) / dLon * W;
+        const h = (t.ymax - t.ymin) / dLat * H;
+        sctx.drawImage(t.canvas, x, y, w, h);
+      });
+
+      bounds = [[ymin, xmin], [ymax, xmax]];
+      overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
+        opacity: def.opacity || 0.75,
+        interactive: false
+      });
+      console.log(id, 'stitched', tiles.length, 'pieces at', bounds);
+    }
+
+    def.layer = overlay;
+    map.fitBounds(bounds);
   } catch (e) {
     console.error(e);
     alert('Could not load ' + (Array.isArray(urlOrUrls) ? urlOrUrls.join(', ') : urlOrUrls));
