@@ -1,1 +1,100 @@
-[]
+[
+  {
+    "symbol": "Qsa",
+    "rgb": [253, 255, 207],
+    "formation": "Recent",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and paludal deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qmp",
+    "rgb": [217, 220, 241],
+    "formation": "Wisconsinan and Recent",
+    "description": "Muck, peat, and marl",
+    "writeup": "Paludal and lacustrine deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qgm",
+    "rgb": [224, 245, 195],
+    "formation": "Wisconsinan and Recent",
+    "description": "Muck, clay, and silt over gravel",
+    "writeup": "Scattered alluvial, colluvial, and paludal deposits over outwash."
+  },
+  {
+    "symbol": "Qsd",
+    "rgb": [252, 240, 125],
+    "formation": "Wisconsinan",
+    "description": "Sand and some silt",
+    "writeup": "Eolian sand. Dune facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qcl",
+    "rgb": [130, 179, 58],
+    "formation": "Wisconsinan",
+    "description": "Clay, silt, and some sand",
+    "writeup": "Lacustrine deposits. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgv",
+    "rgb": [245, 254, 200],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgv, valley-train deposits; includes some older outwash in Ohio. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgp",
+    "rgb": [242, 234, 197],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgp, outwash-plain deposits. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgk",
+    "rgb": [253, 76, 33],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Ice-contact stratified drift. Kame and esker facies of Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qt",
+    "rgb": [233, 208, 170],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qt, mainly ground-moraine. Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qte",
+    "rgb": [232, 194, 164],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qte, mainly end-moraine. Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qsl",
+    "rgb": [200, 224, 123],
+    "formation": "Illinoian",
+    "description": "Silt, clay, and sand",
+    "writeup": "Lacustrine deposits and washed till. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qti",
+    "rgb": [253, 242, 241],
+    "formation": "Illinoian",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift and, in Ohio, extensive areas of bedrock (see note). Jessup Formation in Indiana. Note: Available data are insufficient to show units Qti and Qtk in detail in Ohio."
+  },
+  {
+    "symbol": "Qsi",
+    "rgb": [254, 255, 61],
+    "formation": "Illinoian and older",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and lacustrine deposits. Prospect Formation in Indiana."
+  },
+  {
+    "symbol": "Qtk",
+    "rgb": [232, 215, 232],
+    "formation": "Kansan",
+    "description": "Bedrock with small areas of till",
+    "writeup": "Bedrock with small areas of till. Note: Available data are insufficient to show units Qti and Qtk in detail in Ohio."
+  }
+]
