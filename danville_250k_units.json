@@ -1,1 +1,86 @@
-[]
+[
+  {
+    "symbol": "Qsa",
+    "rgb": [242, 234, 182],
+    "formation": "Recent",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and paludal deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qmp",
+    "rgb": [161, 169, 199],
+    "formation": "Recent",
+    "description": "Muck, peat, and marl",
+    "writeup": "Paludal and lacustrine deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qsd",
+    "rgb": [239, 218, 139],
+    "formation": "Wisconsin and Recent",
+    "description": "Sand and some silt",
+    "writeup": "Eolian deposits. Dune facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qcl",
+    "rgb": [146, 172, 69],
+    "formation": "Wisconsin and Recent",
+    "description": "Clay, silt, and sand",
+    "writeup": "Qcl, lacustrine deposits. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qle",
+    "rgb": [173, 189, 74],
+    "formation": "Wisconsin and Recent",
+    "description": "Clay, silt, and sand",
+    "writeup": "Qle, lacustrine deposits overlying end moraine topography. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgv",
+    "rgb": [202, 214, 177],
+    "formation": "Wisconsin",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgv, valley-train deposits. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgp",
+    "rgb": [197, 191, 162],
+    "formation": "Wisconsin",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgp, outwash-plain deposits. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgk",
+    "rgb": [218, 109, 52],
+    "formation": "Wisconsin",
+    "description": "Gravel, sand, and some silt",
+    "writeup": "Ice-contact stratified drift. Kame and esker facies of Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qts",
+    "rgb": [214, 195, 169],
+    "formation": "Wisconsin",
+    "description": "Sand or gravel over till",
+    "writeup": "Extensive but very thin (generally less than 3 to 5 feet) deposits of dune sand and (or) outwash-plain gravel and sand over till. Part of Atherton Formation over Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qt",
+    "rgb": [200, 189, 167],
+    "formation": "Wisconsin",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qt, mainly ground-moraine but includes some end-moraine deposits. Major part of Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qte",
+    "rgb": [195, 170, 159],
+    "formation": "Wisconsin",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qte, mainly end-moraine deposits. Major part of Trafalgar Formation in Indiana."
+  },
+  {
+    "symbol": "Qti",
+    "rgb": [237, 177, 196],
+    "formation": "Illinoian and older",
+    "description": "Till",
+    "writeup": "Contains lenses of sand, gravel, and silt. Part of Jessup Formation in Indiana."
+  }
+]
