@@ -1,1 +1,114 @@
-[]
+[
+  {
+    "symbol": "Qm",
+    "rgb": [240, 230, 216],
+    "formation": "Holocene",
+    "description": "Modified land",
+    "writeup": "Land extensively modified by excavation for coal, limestone, or gravel. Small areas not shown."
+  },
+  {
+    "symbol": "Qsa",
+    "rgb": [253, 255, 203],
+    "formation": "Wisconsinan and Holocene",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Deposits of present streams: includes associated slopewash and swamp deposits. Martinsville Formation in Indiana; Cahokia Alluvium in Illinois."
+  },
+  {
+    "symbol": "Qsd",
+    "rgb": [252, 245, 56],
+    "formation": "Wisconsinan and Holocene",
+    "description": "Sand and some silt",
+    "writeup": "Windblown sand, mostly in dune patches along valley walls. Parkland Sand in Illinois."
+  },
+  {
+    "symbol": "Ql",
+    "rgb": [252, 232, 130],
+    "formation": "Wisconsinan",
+    "description": "Silt, fine sand, and clay",
+    "writeup": "Windblown silt in blanket form on low hills. Principally Peoria Loess in Illinois."
+  },
+  {
+    "symbol": "Qcl",
+    "rgb": [185, 240, 2],
+    "formation": "Wisconsinan",
+    "description": "Clay, silt, and sand",
+    "writeup": "Lake deposits, mostly as partial valley fill. Equality Formation in Illinois."
+  },
+  {
+    "symbol": "Qgv",
+    "rgb": [253, 255, 204],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Deposits of meltwater streams. Qgv, valley-train deposits as partial valley fill; Qgp, outwash-plain deposits in blanket form on uplands. Atherton Formation in Indiana; Mackinaw Member and Batavia Member, respectively, of Henry Formation in Illinois."
+  },
+  {
+    "symbol": "Qgp",
+    "rgb": [252, 243, 188],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Deposits of meltwater streams. Qgv, valley-train deposits as partial valley fill; Qgp, outwash-plain deposits in blanket form on uplands. Atherton Formation in Indiana; Mackinaw Member and Batavia Member, respectively, of Henry Formation in Illinois."
+  },
+  {
+    "symbol": "Qgk",
+    "rgb": [252, 1, 0],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and some silt",
+    "writeup": "Hummocky patches of ice-contact stratified drift. Kame and esker facies of Trafalgar Formation in Indiana; Wasco Member of Henry Formation in Illinois."
+  },
+  {
+    "symbol": "Qgt",
+    "rgb": [252, 184, 26],
+    "formation": "Wisconsinan",
+    "description": "Sand, gravel, and till",
+    "writeup": "Undifferentiated ice-contact stratified drift and till with hummocky topography. Part of Trafalgar Formation (deposit of the Erie Lobe) in Indiana."
+  },
+  {
+    "symbol": "Qt",
+    "rgb": [252, 219, 136],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Mostly loam till. Qt, till sheets of low relief; Qte, end moraine with hummocky topography. Trafalgar Formation (deposit of the Erie Lobe) in eastern areas; Fairgrange and Batestown Till Members of Wedron Formation (deposits of the Michigan Lobe) in western areas."
+  },
+  {
+    "symbol": "Qte",
+    "rgb": [252, 191, 114],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Mostly loam till. Qt, till sheets of low relief; Qte, end moraine with hummocky topography. Trafalgar Formation (deposit of the Erie Lobe) in eastern areas; Fairgrange and Batestown Till Members of Wedron Formation (deposits of the Michigan Lobe) in western areas."
+  },
+  {
+    "symbol": "Qsi",
+    "rgb": [254, 255, 1],
+    "formation": "Illinoian and Wisconsinan",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Older stream deposits comprised of mostly local materials; includes associated slopewash. Prospect Formation; recognized mainly in nonglaciated areas in Indiana."
+  },
+  {
+    "symbol": "Qsl",
+    "rgb": [244, 254, 77],
+    "formation": "Illinoian and older",
+    "description": "Silt, clay, and fine sand",
+    "writeup": "Older lake deposits as partial valley fill and as broad basin fill in upland areas."
+  },
+  {
+    "symbol": "Qg",
+    "rgb": [249, 3, 52],
+    "formation": "Illinoian and older",
+    "description": "Gravel and sand",
+    "writeup": "Deposits of older meltwater streams, mostly as isolated intermediate-level remnants. Pearl Formation in Illinois."
+  },
+  {
+    "symbol": "Qti",
+    "rgb": [252, 249, 252],
+    "formation": "Illinoian and older",
+    "description": "Till; till, sand, and gravel",
+    "writeup": "Mostly loam till as extensive blankets (Qti); in local areas a till-outwash complex (Qtg). Jessup Formation in most of Indiana; Glasford Formation in Illinois and parts of western Indiana."
+  },
+  {
+    "symbol": "Qtg",
+    "rgb": [185, 179, 225],
+    "formation": "Illinoian and older",
+    "description": "Till; till, sand, and gravel",
+    "writeup": "Mostly loam till as extensive blankets (Qti); in local areas a till-outwash complex (Qtg). Jessup Formation in most of Indiana; Glasford Formation in Illinois and parts of western Indiana."
+  }
+]
