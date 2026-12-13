@@ -1,1 +1,58 @@
-[]
+[
+  {
+    "symbol": "Qsa",
+    "rgb": [254, 255, 245],
+    "formation": "Recent",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and paludal deposits. Martinsville Formation."
+  },
+  {
+    "symbol": "Qsd",
+    "rgb": [252, 250, 129],
+    "formation": "Wisconsinan",
+    "description": "Sand and some silt",
+    "writeup": "Eolian sand. Dune facies of Atherton Formation."
+  },
+  {
+    "symbol": "Qcl",
+    "rgb": [176, 218, 43],
+    "formation": "Wisconsinan",
+    "description": "Clay, silt, and sand",
+    "writeup": "Lacustrine deposits. Lacustrine facies of Atherton Formation."
+  },
+  {
+    "symbol": "Qgv",
+    "rgb": [254, 255, 243],
+    "formation": "Illinoian and Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Valley-train deposits. Outwash facies of Atherton Formation."
+  },
+  {
+    "symbol": "Qsi",
+    "rgb": [254, 255, 56],
+    "formation": "Illinoian and older",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and lacustrine deposits. Prospect Formation."
+  },
+  {
+    "symbol": "Qsl",
+    "rgb": [241, 251, 126],
+    "formation": "Illinoian and older",
+    "description": "Silt, clay, and sand",
+    "writeup": "Lacustrine deposits and washed till. Lacustrine facies of Atherton Formation."
+  },
+  {
+    "symbol": "Qgk",
+    "rgb": [253, 111, 4],
+    "formation": "Illinoian and older",
+    "description": "Sand, silt, and some gravel",
+    "writeup": "Ice-contact stratified drift. Kame and esker facies of Jessup Formation."
+  },
+  {
+    "symbol": "Qti",
+    "rgb": [254, 255, 255],
+    "formation": "Illinoian and older",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift and areas of older till. Jessup Formation."
+  }
+]
