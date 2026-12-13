@@ -1,1 +1,93 @@
-[]
+[
+  {
+    "symbol": "Qsa",
+    "rgb": [254, 252, 213],
+    "formation": "Recent",
+    "description": "Silt, sand, and gravel",
+    "writeup": "Mostly alluvium, but includes some colluvial and paludal deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qmp",
+    "rgb": [232, 245, 248],
+    "formation": "Wisconsinan and Recent",
+    "description": "Muck, peat, and marl",
+    "writeup": "Paludal and lacustrine deposits. Martinsville Formation in Indiana."
+  },
+  {
+    "symbol": "Qgm",
+    "rgb": [249, 253, 213],
+    "formation": "Wisconsinan and Recent",
+    "description": "Muck, clay, silt, and gravel",
+    "writeup": "Alluvial, colluvial, and paludal deposits, mostly in troughs on till surface. Highly variable deposits."
+  },
+  {
+    "symbol": "Qcl",
+    "rgb": [203, 241, 3],
+    "formation": "Wisconsinan and Recent",
+    "description": "Clay, silt, and sand",
+    "writeup": "Qcl, clay-rich lacustrine deposit; Qsl, sand-rich lacustrine deposits. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qsl",
+    "rgb": [188, 245, 56],
+    "formation": "Wisconsinan and Recent",
+    "description": "Clay, silt, and sand",
+    "writeup": "Qcl, clay-rich lacustrine deposit; Qsl, sand-rich lacustrine deposits. Lacustrine facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qsd",
+    "rgb": [253, 252, 76],
+    "formation": "Wisconsinan and Recent",
+    "description": "Sand",
+    "writeup": "Qsd, eolian deposits. Dune facies of Atherton Formation in Indiana; Qsb, lacustrine beach ridge deposit."
+  },
+  {
+    "symbol": "Qsb",
+    "rgb": [236, 155, 5],
+    "formation": "Wisconsinan and Recent",
+    "description": "Sand",
+    "writeup": "Qsd, eolian deposits. Dune facies of Atherton Formation in Indiana; Qsb, lacustrine beach ridge deposit."
+  },
+  {
+    "symbol": "Qgv",
+    "rgb": [254, 254, 215],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgv, valley-train deposits; Qgp, outwash-plain deposits. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgp",
+    "rgb": [250, 237, 200],
+    "formation": "Wisconsinan",
+    "description": "Gravel, sand, and silt",
+    "writeup": "Qgv, valley-train deposits; Qgp, outwash-plain deposits. Outwash facies of Atherton Formation in Indiana."
+  },
+  {
+    "symbol": "Qgk",
+    "rgb": [252, 77, 2],
+    "formation": "Wisconsinan",
+    "description": "Gravel and sand",
+    "writeup": "Ice-contact stratified drift. Kame and esker deposits."
+  },
+  {
+    "symbol": "Qt",
+    "rgb": [253, 253, 182],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qt, mainly ground moraine; Qte, mainly end-moraine."
+  },
+  {
+    "symbol": "Qte",
+    "rgb": [249, 241, 174],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Includes some ice-contact stratified drift. Qt, mainly ground moraine; Qte, mainly end-moraine."
+  },
+  {
+    "symbol": "Qtl",
+    "rgb": [248, 248, 173],
+    "formation": "Wisconsinan",
+    "description": "Till",
+    "writeup": "Mainly clay rich till with thin lacustrine clay at surface."
+  }
+]
