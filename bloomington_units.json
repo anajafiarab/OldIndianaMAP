@@ -1,1 +1,100 @@
-[]
+[
+  {
+    "symbol": "Qma",
+    "rgb": [249, 244, 174],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and gravel occurring within channels and floodplains of modern streams and rivers."
+  },
+  {
+    "symbol": "Qae",
+    "rgb": [201, 224, 184],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian sand deposits",
+    "writeup": "Well sorted, fine- to medium-grained windblown sand."
+  },
+  {
+    "symbol": "Qac",
+    "rgb": [176, 212, 167],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Colluvial and alluvial fan deposits",
+    "writeup": "Silt and clay, with minor sand and gravel."
+  },
+  {
+    "symbol": "Qac1",
+    "rgb": [128, 148, 100],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Colluvial and alluvial fan deposits",
+    "writeup": "Silt and clay, with minor sand and gravel."
+  },
+  {
+    "symbol": "Qal",
+    "rgb": [158, 197, 84],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Lacustrine deposits",
+    "writeup": "Silt and clay, with minor sand deposited in ponded tributaries of the West Fork White River during glaciofluvial aggradation."
+  },
+  {
+    "symbol": "Qas",
+    "rgb": [134, 170, 80],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Ice-contact deposits",
+    "writeup": "Sand and gravel."
+  },
+  {
+    "symbol": "Qao",
+    "rgb": [106, 147, 75],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciofluvial deposits",
+    "writeup": "Well- to moderately-sorted sand and gravel."
+  },
+  {
+    "symbol": "Qtd2",
+    "rgb": [221, 197, 159],
+    "formation": "Trafalgar Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Diamicton, Cartersburg Till Member",
+    "writeup": "Silt loam diamicton with minor sand and gravel."
+  },
+  {
+    "symbol": "Qtd1",
+    "rgb": [214, 174, 87],
+    "formation": "Trafalgar Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Diamicton, Center Grove Till Member",
+    "writeup": "Silt loam diamicton with minor sand and gravel."
+  },
+  {
+    "symbol": "Qjc",
+    "rgb": [147, 141, 107],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Colluvial and alluvial fan deposits",
+    "writeup": "Silt and clay, with minor sand and gravel."
+  },
+  {
+    "symbol": "Qjd",
+    "rgb": [229, 224, 181],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Diamicton with interbedded glaciofluvial and glaciolacustrine deposits",
+    "writeup": "Silt loam to loam diamicton with minor silt, clay, and sand and gravel."
+  },
+  {
+    "symbol": "Qjo",
+    "rgb": [205, 207, 152],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Glaciofluvial deposits",
+    "writeup": "Well- to moderately-sorted sand and gravel with minor silt and clay."
+  },
+  {
+    "symbol": "Qjl",
+    "rgb": [190, 187, 153],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Stratified silt, clay, and sand."
+  },
+  {
+    "symbol": "Qp",
+    "rgb": [215, 178, 173],
+    "formation": "Prospect Formation (Early to Late Pleistocene)",
+    "description": "Alluvial and colluvial deposits",
+    "writeup": "Silt, sand, and minor gravel."
+  }
+]

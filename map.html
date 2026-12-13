@@ -2533,7 +2533,10 @@ async function loadKankakeeQ() {
   return loadGeoTiffOverlay('kankakeeQ', 'kankakee_map_web.tif');
 }
 async function loadBloomingtonQ() {
-  return loadGeoTiffOverlay('bloomingtonQ', 'bloomington_quaternary_web.tif');
+  return loadGeoTiffOverlay('bloomingtonQ',  [
+    'bloomington_quaternary_1.tif',
+    'bloomington_quaternary_2.tif'
+  ]);
 }
 async function loadMooresvilleEast() {
   return loadGeoTiffOverlay('mooresvilleEast', 'mooresville_east_web.tif');
