@@ -1,1 +1,156 @@
-[]
+[
+  {
+    "symbol": "Qma",
+    "rgb": [250, 247, 201],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and minor gravel occurring within channels and floodplains of modern streams and rivers. Found within narrow valleys incised into glacial sediments draining northward to Lake Michigan in the northern half of the map area and within the broad lowland adjacent to the Kankakee River and tributaries in the southernmost part of the map area. Sediments mapped as Qma might comprise interspersed units Qmp and Qma, therefore including paludal deposits too small to be mapped independently. Thickness less than 15 ft (4.6 m)."
+  },
+  {
+    "symbol": "Qmp",
+    "rgb": [183, 203, 191],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Paludal deposits",
+    "writeup": "Gyttja, marl, sedge peat, sphagnum peat, and organic-rich clay interbedded with silt and sand. Organic-rich and carbonate-rich sediments occur in poorly drained backbarrier lagoon settings associated with the Tolleston Beach, or in saturated depressions associated with collapsed outwash or diamicton within the Valparaiso morainic system. The unit includes fine-grained alluvial facies within the backbarrier setting of the Tolleston Beach. Thickness ranges from ~1 to 12 ft (0.3 to 3.7 m) in backbarrier settings of the Tolleston Beach and up to ~15 ft (4.6 m) thick in depressions in outwash and diamicton associated with former subglacial (tunnel) channels within the Valparaiso morainic system. Similar deposits of late glacial age underlie these Holocene deposits within depressions in the Valparaiso morainic system."
+  },
+  {
+    "symbol": "Qmn",
+    "rgb": [253, 243, 94],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Nearshore and onshore deposits",
+    "writeup": "Very fine-grained sand to sandy gravel nearshore deposits capped by onshore sand associated with the Tolleston strandplain of beach ridges. Beach ridges range in age from ~6 ka to modern (Thompson, 1992; Thompson and others, 2011). Total thickness ranges from <10 to ~40 ft (3.0 to 12.2 m) (Brown and Thompson, 2005). Foreshore and shoreface sediments up to ~30 ft (9.1 m) thick (compare with Johnston and others, 2007) are overlain by <10 ft (3.0 m) of eolian deposits (Thompson and others, 2019)."
+  },
+  {
+    "symbol": "Qme",
+    "rgb": [250, 228, 173],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Eolian deposits",
+    "writeup": "Fine- to medium-grained windblown sand forming mainly parabolic dunes. Dunes range from ~4 ka to modern (Argyilan and others, 2014; Kilibarda and others, 2014; Thompson and others, 2021). Thickness ranges from ~10 to ~150 ft (3.0 to 45.7 m). The greatest thicknesses are associated with large, multi-generational dunes adjacent to the modern Lake Michigan shoreline."
+  },
+  {
+    "symbol": "Qae1",
+    "rgb": [164, 203, 157],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian deposits",
+    "writeup": "Fine- to medium-grained windblown sand. Eolian sand is present as sand sheets and dunes (Qae1) landward of the Glenwood phase (glacial Lake Chicago) shoreline, deposited between ~17 and 15 ka (Curry and others, 2018b). Eolian sand (Qae2) associated with the Calumet phase (glacial Lake Chicago) shoreline was deposited between ~14 and 12.5 ka, and caps foreshore sediments as part of the onshore sediment package. In the Kankakee River lowland, sand sheets and dunes (Qae3) were active between ~12.5 and 11.5 ka, with possible minor activation during the Holocene (Kilibarda and Blockland, 2011; Miao, 2024). Total thickness of unit is less than 40 ft (12.2 m)."
+  },
+  {
+    "symbol": "Qae2",
+    "rgb": [203, 225, 187],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian deposits",
+    "writeup": "Fine- to medium-grained windblown sand. Eolian sand is present as sand sheets and dunes (Qae1) landward of the Glenwood phase (glacial Lake Chicago) shoreline, deposited between ~17 and 15 ka (Curry and others, 2018b). Eolian sand (Qae2) associated with the Calumet phase (glacial Lake Chicago) shoreline was deposited between ~14 and 12.5 ka, and caps foreshore sediments as part of the onshore sediment package. In the Kankakee River lowland, sand sheets and dunes (Qae3) were active between ~12.5 and 11.5 ka, with possible minor activation during the Holocene (Kilibarda and Blockland, 2011; Miao, 2024). Total thickness of unit is less than 40 ft (12.2 m)."
+  },
+  {
+    "symbol": "Qae3",
+    "rgb": [235, 242, 213],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian deposits",
+    "writeup": "Fine- to medium-grained windblown sand. Eolian sand is present as sand sheets and dunes (Qae1) landward of the Glenwood phase (glacial Lake Chicago) shoreline, deposited between ~17 and 15 ka (Curry and others, 2018b). Eolian sand (Qae2) associated with the Calumet phase (glacial Lake Chicago) shoreline was deposited between ~14 and 12.5 ka, and caps foreshore sediments as part of the onshore sediment package. In the Kankakee River lowland, sand sheets and dunes (Qae3) were active between ~12.5 and 11.5 ka, with possible minor activation during the Holocene (Kilibarda and Blockland, 2011; Miao, 2024). Total thickness of unit is less than 40 ft (12.2 m)."
+  },
+  {
+    "symbol": "Qan1",
+    "rgb": [197, 198, 78],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Nearshore deposits, glacial Lake Chicago",
+    "writeup": "Very fine-grained sand to sandy gravel nearshore deposits. Nearshore deposits of the Glenwood phase (Qan1) consist of shoreface and foreshore sediments deposited between ~17 and 15 ka (Curry and others, 2018b). A spit complex near the town of Griffith indicates a falling lake level during the Glenwood phase and southwestward longshore drift direction (Chrzastowski and Thompson, 1994). Nearshore deposits of the Calumet phase (Qan2) consist of shoreface and foreshore sediments as part of a nearshore platform deposited between ~14 and 12.5 ka (Capps and others, 2007; Curry and others, 2018b). The scarp on the lakeward edge of the Calumet phase nearshore platform represents a post-Calumet shoreline (main level of glacial Lake Algonquin, ~12.5 ka; Capps and others, 2007). Total thickness of unit is less than ~30 ft (9.1 m)."
+  },
+  {
+    "symbol": "Qan2",
+    "rgb": [227, 226, 86],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Nearshore deposits, glacial Lake Chicago",
+    "writeup": "Very fine-grained sand to sandy gravel nearshore deposits. Nearshore deposits of the Glenwood phase (Qan1) consist of shoreface and foreshore sediments deposited between ~17 and 15 ka (Curry and others, 2018b). A spit complex near the town of Griffith indicates a falling lake level during the Glenwood phase and southwestward longshore drift direction (Chrzastowski and Thompson, 1994). Nearshore deposits of the Calumet phase (Qan2) consist of shoreface and foreshore sediments as part of a nearshore platform deposited between ~14 and 12.5 ka (Capps and others, 2007; Curry and others, 2018b). The scarp on the lakeward edge of the Calumet phase nearshore platform represents a post-Calumet shoreline (main level of glacial Lake Algonquin, ~12.5 ka; Capps and others, 2007). Total thickness of unit is less than ~30 ft (9.1 m)."
+  },
+  {
+    "symbol": "Qap",
+    "rgb": [113, 152, 152],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Paludal deposits",
+    "writeup": "Peat and marl with minor sand and silt. Organic-rich and carbonate-rich sediments occur in poorly drained backbarrier lagoon settings associated with the Calumet phase (glacial Lake Chicago) shoreline. Holocene peat and marl (Qmp) typically overlies this unit. Total thickness up to 10 ft (3.0 m)."
+  },
+  {
+    "symbol": "Qal1",
+    "rgb": [151, 146, 114],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine and fan-delta deposits",
+    "writeup": "Silt, clay, sand, and minor gravel deposited in nearshore, offshore, and lagoonal glaciolacustrine and fan-delta/colluvial settings. In the northern one-third of the map area, these sediments are associated with two phases and associated lake levels of ancestral Lake Michigan (Glenwood and Calumet phases of glacial Lake Chicago; Qal4) and small, ice-marginal lakes which formed as the Lake Michigan Lobe stood at the Tinley Moraine (Qal2, Qal3) and the Lake Border morainic system (Qal3) (Brown and Thompson, 2005). In the central and southern parts of the map area, glaciolacustrine sediments (Qal5) are found in low-lying areas of morainal topography (Tinley Moraine and Valparaiso morainic system) and in ice-collapse topography associated with tunnel channels. Along the north side of the Kankakee River valley in the southern part of the map area, sandy glaciolacustrine and fan-delta sediments of glacial Lake Milwaukee (Qal1) (Curry and others, 2018a) are found south of the glacial limit which is associated with deposition of diamicton of the Leroy member of the Wadsworth Formation (Qwl1). Numbers denote the inferred relative age of units (1 being oldest). 1: glacial Lake Milwaukee (Curry and others, 2018a); 2: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Tinley Moraine (Qwm1), perhaps correlative to glacial Lake Dowagiac in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021). Unit contains ice-block depressions, suggesting burial of stagnant ice associated with the outboard Valparaiso morainic system (Qwl1); 3: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Lake Border morainic system (Qwm2), perhaps correlative to glacial Lake Baroda in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021), (fd) fan-delta facies; 4: glacial Lake Chicago (Glenwood and Calumet phases; Brown and Thompson, 2005), (f) fine-grained (silt- and clay-dominated) facies, (c) coarse-grained (sand-dominated) facies; 5: small unnamed glacial lakes within morainal topography and tunnel channels of the Tinley Moraine and Valparaiso morainic system. Total thickness ranges from less than 10 ft (3.0 m) to greater than 100 ft (30.5 m). Variable thickness depends on the accommodation space created by the bedrock surface and underlying diamicton units (where present)."
+  },
+  {
+    "symbol": "Qal2",
+    "rgb": [160, 131, 70],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine and fan-delta deposits",
+    "writeup": "Silt, clay, sand, and minor gravel deposited in nearshore, offshore, and lagoonal glaciolacustrine and fan-delta/colluvial settings. In the northern one-third of the map area, these sediments are associated with two phases and associated lake levels of ancestral Lake Michigan (Glenwood and Calumet phases of glacial Lake Chicago; Qal4) and small, ice-marginal lakes which formed as the Lake Michigan Lobe stood at the Tinley Moraine (Qal2, Qal3) and the Lake Border morainic system (Qal3) (Brown and Thompson, 2005). In the central and southern parts of the map area, glaciolacustrine sediments (Qal5) are found in low-lying areas of morainal topography (Tinley Moraine and Valparaiso morainic system) and in ice-collapse topography associated with tunnel channels. Along the north side of the Kankakee River valley in the southern part of the map area, sandy glaciolacustrine and fan-delta sediments of glacial Lake Milwaukee (Qal1) (Curry and others, 2018a) are found south of the glacial limit which is associated with deposition of diamicton of the Leroy member of the Wadsworth Formation (Qwl1). Numbers denote the inferred relative age of units (1 being oldest). 1: glacial Lake Milwaukee (Curry and others, 2018a); 2: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Tinley Moraine (Qwm1), perhaps correlative to glacial Lake Dowagiac in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021). Unit contains ice-block depressions, suggesting burial of stagnant ice associated with the outboard Valparaiso morainic system (Qwl1); 3: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Lake Border morainic system (Qwm2), perhaps correlative to glacial Lake Baroda in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021), (fd) fan-delta facies; 4: glacial Lake Chicago (Glenwood and Calumet phases; Brown and Thompson, 2005), (f) fine-grained (silt- and clay-dominated) facies, (c) coarse-grained (sand-dominated) facies; 5: small unnamed glacial lakes within morainal topography and tunnel channels of the Tinley Moraine and Valparaiso morainic system. Total thickness ranges from less than 10 ft (3.0 m) to greater than 100 ft (30.5 m). Variable thickness depends on the accommodation space created by the bedrock surface and underlying diamicton units (where present)."
+  },
+  {
+    "symbol": "Qal3",
+    "rgb": [95, 128, 67],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine and fan-delta deposits",
+    "writeup": "Silt, clay, sand, and minor gravel deposited in nearshore, offshore, and lagoonal glaciolacustrine and fan-delta/colluvial settings. In the northern one-third of the map area, these sediments are associated with two phases and associated lake levels of ancestral Lake Michigan (Glenwood and Calumet phases of glacial Lake Chicago; Qal4) and small, ice-marginal lakes which formed as the Lake Michigan Lobe stood at the Tinley Moraine (Qal2, Qal3) and the Lake Border morainic system (Qal3) (Brown and Thompson, 2005). In the central and southern parts of the map area, glaciolacustrine sediments (Qal5) are found in low-lying areas of morainal topography (Tinley Moraine and Valparaiso morainic system) and in ice-collapse topography associated with tunnel channels. Along the north side of the Kankakee River valley in the southern part of the map area, sandy glaciolacustrine and fan-delta sediments of glacial Lake Milwaukee (Qal1) (Curry and others, 2018a) are found south of the glacial limit which is associated with deposition of diamicton of the Leroy member of the Wadsworth Formation (Qwl1). Numbers denote the inferred relative age of units (1 being oldest). 1: glacial Lake Milwaukee (Curry and others, 2018a); 2: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Tinley Moraine (Qwm1), perhaps correlative to glacial Lake Dowagiac in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021). Unit contains ice-block depressions, suggesting burial of stagnant ice associated with the outboard Valparaiso morainic system (Qwl1); 3: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Lake Border morainic system (Qwm2), perhaps correlative to glacial Lake Baroda in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021), (fd) fan-delta facies; 4: glacial Lake Chicago (Glenwood and Calumet phases; Brown and Thompson, 2005), (f) fine-grained (silt- and clay-dominated) facies, (c) coarse-grained (sand-dominated) facies; 5: small unnamed glacial lakes within morainal topography and tunnel channels of the Tinley Moraine and Valparaiso morainic system. Total thickness ranges from less than 10 ft (3.0 m) to greater than 100 ft (30.5 m). Variable thickness depends on the accommodation space created by the bedrock surface and underlying diamicton units (where present)."
+  },
+  {
+    "symbol": "Qal4f",
+    "rgb": [163, 201, 85],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine and fan-delta deposits",
+    "writeup": "Silt, clay, sand, and minor gravel deposited in nearshore, offshore, and lagoonal glaciolacustrine and fan-delta/colluvial settings. In the northern one-third of the map area, these sediments are associated with two phases and associated lake levels of ancestral Lake Michigan (Glenwood and Calumet phases of glacial Lake Chicago; Qal4) and small, ice-marginal lakes which formed as the Lake Michigan Lobe stood at the Tinley Moraine (Qal2, Qal3) and the Lake Border morainic system (Qal3) (Brown and Thompson, 2005). In the central and southern parts of the map area, glaciolacustrine sediments (Qal5) are found in low-lying areas of morainal topography (Tinley Moraine and Valparaiso morainic system) and in ice-collapse topography associated with tunnel channels. Along the north side of the Kankakee River valley in the southern part of the map area, sandy glaciolacustrine and fan-delta sediments of glacial Lake Milwaukee (Qal1) (Curry and others, 2018a) are found south of the glacial limit which is associated with deposition of diamicton of the Leroy member of the Wadsworth Formation (Qwl1). Numbers denote the inferred relative age of units (1 being oldest). 1: glacial Lake Milwaukee (Curry and others, 2018a); 2: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Tinley Moraine (Qwm1), perhaps correlative to glacial Lake Dowagiac in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021). Unit contains ice-block depressions, suggesting burial of stagnant ice associated with the outboard Valparaiso morainic system (Qwl1); 3: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Lake Border morainic system (Qwm2), perhaps correlative to glacial Lake Baroda in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021), (fd) fan-delta facies; 4: glacial Lake Chicago (Glenwood and Calumet phases; Brown and Thompson, 2005), (f) fine-grained (silt- and clay-dominated) facies, (c) coarse-grained (sand-dominated) facies; 5: small unnamed glacial lakes within morainal topography and tunnel channels of the Tinley Moraine and Valparaiso morainic system. Total thickness ranges from less than 10 ft (3.0 m) to greater than 100 ft (30.5 m). Variable thickness depends on the accommodation space created by the bedrock surface and underlying diamicton units (where present)."
+  },
+  {
+    "symbol": "Qal5",
+    "rgb": [211, 226, 158],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine and fan-delta deposits",
+    "writeup": "Silt, clay, sand, and minor gravel deposited in nearshore, offshore, and lagoonal glaciolacustrine and fan-delta/colluvial settings. In the northern one-third of the map area, these sediments are associated with two phases and associated lake levels of ancestral Lake Michigan (Glenwood and Calumet phases of glacial Lake Chicago; Qal4) and small, ice-marginal lakes which formed as the Lake Michigan Lobe stood at the Tinley Moraine (Qal2, Qal3) and the Lake Border morainic system (Qal3) (Brown and Thompson, 2005). In the central and southern parts of the map area, glaciolacustrine sediments (Qal5) are found in low-lying areas of morainal topography (Tinley Moraine and Valparaiso morainic system) and in ice-collapse topography associated with tunnel channels. Along the north side of the Kankakee River valley in the southern part of the map area, sandy glaciolacustrine and fan-delta sediments of glacial Lake Milwaukee (Qal1) (Curry and others, 2018a) are found south of the glacial limit which is associated with deposition of diamicton of the Leroy member of the Wadsworth Formation (Qwl1). Numbers denote the inferred relative age of units (1 being oldest). 1: glacial Lake Milwaukee (Curry and others, 2018a); 2: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Tinley Moraine (Qwm1), perhaps correlative to glacial Lake Dowagiac in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021). Unit contains ice-block depressions, suggesting burial of stagnant ice associated with the outboard Valparaiso morainic system (Qwl1); 3: unnamed ice-marginal lacustrine and fan-delta sediment fronted by the Lake Border morainic system (Qwm2), perhaps correlative to glacial Lake Baroda in southwestern Michigan (Stone and others, 2003, 2017; Antinao and Rupp, 2021), (fd) fan-delta facies; 4: glacial Lake Chicago (Glenwood and Calumet phases; Brown and Thompson, 2005), (f) fine-grained (silt- and clay-dominated) facies, (c) coarse-grained (sand-dominated) facies; 5: small unnamed glacial lakes within morainal topography and tunnel channels of the Tinley Moraine and Valparaiso morainic system. Total thickness ranges from less than 10 ft (3.0 m) to greater than 100 ft (30.5 m). Variable thickness depends on the accommodation space created by the bedrock surface and underlying diamicton units (where present)."
+  },
+  {
+    "symbol": "Qac",
+    "rgb": [172, 173, 128],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Colluvial and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans. Unit is found along meltwater drainage outlets and adjacent to erosional scarps located in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation south of Valparaiso. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Total thickness up to 25 ft (7.6 m)."
+  },
+  {
+    "symbol": "Qao",
+    "rgb": [208, 210, 157],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciofluvial deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Unit flanks the Kankakee River valley and records aggradation in a valley-train setting when the Lake Michigan Lobe was building the Valparaiso morainic system. Deposition of unit occurred between ~19.7 and 18 ka (Curry and others, 2018a, 2020), postdating the formation of glacial Lake Milwaukee and likely correlating with sediments deposited during the Kankakee Torrent (Curry and others, 2014, 2020). Total thickness up to 40 ft (12.2 m)."
+  },
+  {
+    "symbol": "Qwm1",
+    "rgb": [187, 154, 90],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Merrillville member (informal name)",
+    "writeup": "Silty clay loam diamicton with minor stratified clay, silt, and sand and gravel deposits. Unit forms the core of the Tinley Moraine (Qwm1) and Lake Border morainic system (Qwm2) and is interpreted as mainly subglacial till deposits with ice-marginal debris flows and glaciolacustrine sediments associated with two advances/standstills of the Lake Michigan Lobe after ice retreated from the Valparaiso morainic system. Diamicton matrix color is gray to grayish-brown and sand content is generally less than 10%. Numbers denote inferred relative age of units (1 being oldest). 1: Tinley Moraine (Bretz, 1951; Schneider, 1968). 2: Lake Border morainic system (Leverett, 1899). Formerly part of an unnamed member of the Lagro Formation (Wayne, 1963). Age of the Tinley Moraine is bracketed between ~18.2 and ~17.1 ka (Curry and others, 2018a), with the age of the Lake Border morainic system bracketed between the age of the Tinley Moraine and the age of the Glenwood phase of glacial Lake Chicago (~17 to 15 ka; Curry and others, 2018b). Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qwm2",
+    "rgb": [217, 179, 97],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Merrillville member (informal name)",
+    "writeup": "Silty clay loam diamicton with minor stratified clay, silt, and sand and gravel deposits. Unit forms the core of the Tinley Moraine (Qwm1) and Lake Border morainic system (Qwm2) and is interpreted as mainly subglacial till deposits with ice-marginal debris flows and glaciolacustrine sediments associated with two advances/standstills of the Lake Michigan Lobe after ice retreated from the Valparaiso morainic system. Diamicton matrix color is gray to grayish-brown and sand content is generally less than 10%. Numbers denote inferred relative age of units (1 being oldest). 1: Tinley Moraine (Bretz, 1951; Schneider, 1968). 2: Lake Border morainic system (Leverett, 1899). Formerly part of an unnamed member of the Lagro Formation (Wayne, 1963). Age of the Tinley Moraine is bracketed between ~18.2 and ~17.1 ka (Curry and others, 2018a), with the age of the Lake Border morainic system bracketed between the age of the Tinley Moraine and the age of the Glenwood phase of glacial Lake Chicago (~17 to 15 ka; Curry and others, 2018b). Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qwl1",
+    "rgb": [227, 242, 252],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Leroy member (informal name)",
+    "writeup": "Silt loam diamicton and sand and gravel fans. The Valparaiso morainic system is a broad upland containing several ice margin positions (West Chicago Moraine, Wheaton Moraine, Westmont Moraine; Willman and Frye, 1970; Curry and others, 2018c) which extends across the southern and eastern portions of the map area. Map unit Qwl1 covers most of this upland and is composed of up to 50 ft (15.2 m) of gray to grayish-brown silt loam diamicton which overlies up to 120 ft (36.6 m) of bedded glaciolacustrine sand and silt. This sediment package records a Lake Michigan Lobe advance into glacial Lake Milwaukee, reaching the southern limit of the Valparaiso morainic system (West Chicago Moraine) between ~19.7 and 18.6 ka (Curry and others, 2020). Diamicton sand content of unit Qwl1 is generally greater than 20%, higher than that of the Tinley Moraine and Lake Border morainic system diamicton (Qwm1, Qwm2). Unit is interpreted as till, deposited subglacially as lodgement or melt-out. Map units Qwl2 and Qwl3 are outboard of the main upland and contain diamicton and interbedded coarser-grained sorted sediments less than 30 ft (9.1 m) thick overlying predominantly sand within outwash fans or glaciolacustrine deposits. Thickness of diamicton in Qwl3 is generally less than 10 ft (3.0 m). Diamicton of units Qwl2 and Qwl3 are interpreted to record subaerial mass movement (debris flows) or till deposited by very thin ice atop proximal outwash fans originating from the Valparaiso morainic system. Formerly part of an unnamed member of the Lagro Formation (Wayne, 1963). Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qwl2",
+    "rgb": [172, 184, 201],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Leroy member (informal name)",
+    "writeup": "Silt loam diamicton and sand and gravel fans. The Valparaiso morainic system is a broad upland containing several ice margin positions (West Chicago Moraine, Wheaton Moraine, Westmont Moraine; Willman and Frye, 1970; Curry and others, 2018c) which extends across the southern and eastern portions of the map area. Map unit Qwl1 covers most of this upland and is composed of up to 50 ft (15.2 m) of gray to grayish-brown silt loam diamicton which overlies up to 120 ft (36.6 m) of bedded glaciolacustrine sand and silt. This sediment package records a Lake Michigan Lobe advance into glacial Lake Milwaukee, reaching the southern limit of the Valparaiso morainic system (West Chicago Moraine) between ~19.7 and 18.6 ka (Curry and others, 2020). Diamicton sand content of unit Qwl1 is generally greater than 20%, higher than that of the Tinley Moraine and Lake Border morainic system diamicton (Qwm1, Qwm2). Unit is interpreted as till, deposited subglacially as lodgement or melt-out. Map units Qwl2 and Qwl3 are outboard of the main upland and contain diamicton and interbedded coarser-grained sorted sediments less than 30 ft (9.1 m) thick overlying predominantly sand within outwash fans or glaciolacustrine deposits. Thickness of diamicton in Qwl3 is generally less than 10 ft (3.0 m). Diamicton of units Qwl2 and Qwl3 are interpreted to record subaerial mass movement (debris flows) or till deposited by very thin ice atop proximal outwash fans originating from the Valparaiso morainic system. Formerly part of an unnamed member of the Lagro Formation (Wayne, 1963). Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qwl3",
+    "rgb": [146, 155, 175],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Leroy member (informal name)",
+    "writeup": "Silt loam diamicton and sand and gravel fans. The Valparaiso morainic system is a broad upland containing several ice margin positions (West Chicago Moraine, Wheaton Moraine, Westmont Moraine; Willman and Frye, 1970; Curry and others, 2018c) which extends across the southern and eastern portions of the map area. Map unit Qwl1 covers most of this upland and is composed of up to 50 ft (15.2 m) of gray to grayish-brown silt loam diamicton which overlies up to 120 ft (36.6 m) of bedded glaciolacustrine sand and silt. This sediment package records a Lake Michigan Lobe advance into glacial Lake Milwaukee, reaching the southern limit of the Valparaiso morainic system (West Chicago Moraine) between ~19.7 and 18.6 ka (Curry and others, 2020). Diamicton sand content of unit Qwl1 is generally greater than 20%, higher than that of the Tinley Moraine and Lake Border morainic system diamicton (Qwm1, Qwm2). Unit is interpreted as till, deposited subglacially as lodgement or melt-out. Map units Qwl2 and Qwl3 are outboard of the main upland and contain diamicton and interbedded coarser-grained sorted sediments less than 30 ft (9.1 m) thick overlying predominantly sand within outwash fans or glaciolacustrine deposits. Thickness of diamicton in Qwl3 is generally less than 10 ft (3.0 m). Diamicton of units Qwl2 and Qwl3 are interpreted to record subaerial mass movement (debris flows) or till deposited by very thin ice atop proximal outwash fans originating from the Valparaiso morainic system. Formerly part of an unnamed member of the Lagro Formation (Wayne, 1963). Total thickness up to 50 ft (15.2 m)."
+  }
+]
