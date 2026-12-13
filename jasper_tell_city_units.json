@@ -1,1 +1,170 @@
-[]
+[
+  {
+    "symbol": "Qma",
+    "rgb": [254, 250, 200],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys."
+  },
+  {
+    "symbol": "Qma1",
+    "rgb": [231, 226, 185],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys."
+  },
+  {
+    "symbol": "Qae",
+    "rgb": [221, 225, 158],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian sand deposits",
+    "writeup": "Fine- to medium-grained sand associated with sand sheets and dunes located within and adjacent to the East Fork White River and Ohio River valleys."
+  },
+  {
+    "symbol": "Qas",
+    "rgb": [164, 201, 83],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Loess",
+    "writeup": "Windblown silt (Peoria Loess Member) located on upland settings adjacent to the Ohio River valley."
+  },
+  {
+    "symbol": "Qac",
+    "rgb": [140, 174, 81],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Silt and clay, with minor sand and gravel deposited by hillslope processes."
+  },
+  {
+    "symbol": "Qal",
+    "rgb": [113, 152, 76],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Lacustrine deposits",
+    "writeup": "Silt and clay, with minor sand and gravel deposited in ponded tributaries of the Ohio and East Fork White River valleys."
+  },
+  {
+    "symbol": "Qao",
+    "rgb": [203, 225, 187],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+  },
+  {
+    "symbol": "Qao1",
+    "rgb": [181, 215, 172],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+  },
+  {
+    "symbol": "Qao2",
+    "rgb": [164, 203, 158],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+  },
+  {
+    "symbol": "Qje",
+    "rgb": [250, 230, 111],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Eolian sand deposits",
+    "writeup": "Fine- to medium-grained sand."
+  },
+  {
+    "symbol": "Qjd",
+    "rgb": [222, 204, 98],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Diamicton with interbedded glaciolacustrine deposits",
+    "writeup": "Silt loam diamicton with minor stratified clay, silt, and sand and gravel deposits."
+  },
+  {
+    "symbol": "Qjs",
+    "rgb": [196, 179, 84],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Ice-marginal sand deposits",
+    "writeup": "Medium-grained sand and fine gravel."
+  },
+  {
+    "symbol": "Qjl",
+    "rgb": [168, 157, 70],
+    "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Stratified silt and sand, with minor clay and gravel deposits."
+  },
+  {
+    "symbol": "Qp",
+    "rgb": [218, 182, 177],
+    "formation": "Prospect Formation (Early to Middle Pleistocene)",
+    "description": "Alluvial and colluvial deposits",
+    "writeup": "Silt, sand, and minor gravel."
+  },
+  {
+    "symbol": "Pst",
+    "rgb": [87, 129, 139],
+    "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
+    "description": "Staunton Formation",
+    "writeup": "Sandstone, shale, and some limestone with as many as eight coal beds."
+  },
+  {
+    "symbol": "Pbz",
+    "rgb": [124, 164, 156],
+    "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
+    "description": "Brazil Formation",
+    "writeup": "Shale, sandstone, underclay, and coal with three named coal members."
+  },
+  {
+    "symbol": "Pm",
+    "rgb": [143, 203, 191],
+    "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
+    "description": "Mansfield Formation",
+    "writeup": "Sandstone and lesser amounts of shale with discontinuous coal and sedimentary iron ores."
+  },
+  {
+    "symbol": "Mbw",
+    "rgb": [172, 185, 220],
+    "formation": "Buffalo Wallow Group (Mississippian; Chesterian)",
+    "description": "(Undivided) Tobinsport Formation, Branchville Formation, and Tar Springs Formation",
+    "writeup": "Varicolored shale with lesser amounts of sandstone. Contains thin, discontinuous lenses of limestone, which is mostly carbonate mudstone and wackestone with minor amounts of fossiliferous grainstone and packstone."
+  },
+  {
+    "symbol": "Msp",
+    "rgb": [154, 164, 206],
+    "formation": "Stephensport Group (Mississippian; Chesterian)",
+    "description": "(Undivided) Glen Dean Limestone, Hardinsburg Formation, Haney Limestone, Big Clifty Formation, and Beech Creek Limestone",
+    "writeup": "Roughly equal parts fossiliferous grainstone and packstone, shale, and wavy-, flaser-, and cross-bedded cliff-forming sandstones."
+  },
+  {
+    "symbol": "Mwb",
+    "rgb": [141, 150, 189],
+    "formation": "West Baden Group (Mississippian; Chesterian)",
+    "description": "(Undivided) Elwren Formation, Reelsville Limestone, Sample Formation, Beaver Bend Limestone, and Bethel Formation",
+    "writeup": "Gray varicolored shale, mudstone, and cross- to wavy-bedded sandstone with fossiliferous, oolitic grainstone, as well as sandy wackestone and mudstone present as a minor component."
+  },
+  {
+    "symbol": "Mp/Msg",
+    "rgb": [115, 131, 175],
+    "formation": "Blue River Group (Mississippian; Chesterian, Valmeyeran)",
+    "description": "(Undivided) Paoli Limestone and Ste. Genevieve Limestone",
+    "writeup": "Dominantly fossiliferous packstone to grainstone, variably oolitic and micritic throughout with minor occurrences of green-gray calcareous shale."
+  },
+  {
+    "symbol": "Msl",
+    "rgb": [100, 126, 153],
+    "formation": "Blue River Group (Mississippian; Chesterian, Valmeyeran)",
+    "description": "St. Louis Limestone",
+    "writeup": "Argillaceous to micritic dolostone and limestone beds common throughout with occasional fossiliferous and peloidal wackestone to grainstone beds, along with thin chert beds and nodules."
+  },
+  {
+    "symbol": "Msn",
+    "rgb": [126, 159, 196],
+    "formation": "Sanders Group (Mississippian; Valmeyeran)",
+    "description": "(Undivided) Salem Limestone, Harrodsburg Limestone, and Ramp Creek Formation",
+    "writeup": "Horizontal- to planar and trough crossbedded fossiliferous grainstone beds with dolostone beds interspersed with chert layers, and geodes toward the base."
+  },
+  {
+    "symbol": "Mb",
+    "rgb": [155, 188, 224],
+    "formation": "Borden Group (Mississippian; Valmeyeran)",
+    "description": "(Undivided) Edwardsville Formation and Spickert Knob Formation",
+    "writeup": "Very fine grain silty sandstone, siltstone, and shale, fining downward with discontinuous impure fossiliferous carbonate lenses."
+  }
+]
