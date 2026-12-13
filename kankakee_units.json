@@ -1,1 +1,79 @@
-[]
+[
+  {
+    "symbol": "Qma",
+    "rgb": [247, 244, 192],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Interstratified sand, gravel, and minor silt occurring within channels and the floodplain of the Kankakee River and tributaries. Unit generally underlies and interfingers with paludal deposits (map unit Qmp). Unit includes areas where map unit Qmp is less than 5 ft (1.5 m) thick. Thickness generally less than 20 ft (6.1 m)."
+  },
+  {
+    "symbol": "Qmp",
+    "rgb": [187, 178, 77],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Paludal deposits",
+    "writeup": "Muck, peat, marl, and organic-rich sand. Found within low-lying, saturated depressions within the Kankakee River valley, Fair Oaks dune field and Iroquois Moraine. Overlies and interfingers with alluvial deposits in the Kankakee River valley; overlies eolian, glaciolacustrine, or glaciofluvial sand within the Fair Oaks dune field; overlies diamicton (till) on the Iroquois Moraine. Thickness generally less than 10 ft (3.0 m)."
+  },
+  {
+    "symbol": "Qml",
+    "rgb": [210, 203, 121],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Lacustrine deposits",
+    "writeup": "Interbedded sand and organic material associated with historic Beaver Lake. Unit overlies eolian sand (map unit Qae) or sandy glaciolacustrine sediments. Beaver Lake was drained starting in the mid- to late 1800s. Thickness generally less than 10 ft (3.0 m)."
+  },
+  {
+    "symbol": "Qae",
+    "rgb": [235, 241, 209],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Eolian deposits",
+    "writeup": "Well-sorted, fine- to medium-grained windblown sand. Unit consists of sand sheets and dunes as part of the Fair Oaks dune field across the central part of the map area. Dunes were active between 12.5 and 11.5 ka, with possible minor activation during the Holocene. Unit overlies sandy glaciolacustrine sediments or outwash over much of the map area. Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qal4",
+    "rgb": [238, 230, 77],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Silt, clay, sand, and minor gravel. Numbers denote the inferred relative age of units (1 being oldest). Qal4: Unit associated with small unnamed glacial lakes within morainal topography and tunnel channels of the Valparaiso Morainic System in the far northwest corner of the map area. Stagnant ice within tunnel channels may have allowed lakes to persist after the Lake Michigan Lobe retreated north of the map area. Thickness up to 20 ft (6.1 m)."
+  },
+  {
+    "symbol": "Qal3",
+    "rgb": [233, 224, 182],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Silt, clay, sand, and minor gravel. Numbers denote the inferred relative age of units (1 being oldest). Qal3: Unit associated with ice-marginal glaciolacustrine or deltaic deposition in glacial Lake Milwaukee at the southern end of the Valparaiso Morainic System (West Chicago Moraine) in the far northwest corner of the map area. Dominated by sand and minor gravel. Deposition of unit occurred between ~21 and ~19 ka. Thickness up to 35 ft (10.7 m)."
+  },
+  {
+    "symbol": "Qal2",
+    "rgb": [164, 163, 127],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Silt, clay, sand, and minor gravel. Numbers denote the inferred relative age of units (1 being oldest). Qal2: Unit is found within a broad depression on the northern flank of the Iroquois Moraine in the southeast part of the map area. Unit was deposited in lakes associated with melting stagnant ice and overlies diamicton (till) of map unit Qtd. Age of unit is likely between ~22 and 20 ka but could be younger due to persistence of stagnant ice on the Iroquois Moraine. Thickness less than 10 ft (3.0 m)."
+  },
+  {
+    "symbol": "Qal1",
+    "rgb": [127, 129, 102],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Glaciolacustrine deposits",
+    "writeup": "Silt, clay, sand, and minor gravel. Numbers denote the inferred relative age of units (1 being oldest). Qal1: Unit associated with ice-walled lake plains along the northern flank of the Iroquois Moraine in the southeast part of the map area. Lake plains typically have an outer rim of coarser sediment (mainly sand with minor gravel) with finer-grained sediment (silt and clay) in the interior of the landform. Unit overlies diamicton (till) of map unit Qtd and was deposited between ~22 and ~20 ka. Thickness up to 25 ft (7.6 m)."
+  },
+  {
+    "symbol": "Qao",
+    "rgb": [204, 221, 149],
+    "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to very coarse-grained sand and gravel. Unit is found within the Kankakee River valley and records outwash aggradation when the Lake Michigan Lobe was building the Valparaiso Morainic System. Along the northern flank of the valley, unit may include silty and sandy colluvium sourced from morainal topography to the north. Age of deposition post-dates the formation and drainage of glacial Lake Milwaukee and the unit includes sediments deposited as part of the Kankakee Torrent, between 19.7 and 18.9 ka. Eolian processes locally reworked the unit to form dunes, likely between 12.5 and 11.5 ka. Total thickness up to 30 ft (9.1 m)."
+  },
+  {
+    "symbol": "Qwl",
+    "rgb": [223, 238, 249],
+    "formation": "Wadsworth Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Leroy member (informal name)",
+    "writeup": "Silt loam diamicton with minor sand and gravel. Unit was deposited by the Lake Michigan Lobe and represents the southern limit of the Valparaiso Morainic System in Indiana in the northwest corner of the map area. The Wilton Center and West Chicago Moraines were built between 19.7 and 18.6 ka, but likely toward the older part of that range as deposits and erosional features associated with the Kankakee Torrent cross-cut the unit. Unit is gray to grayish-brown and overlies up to 40 ft (12.2 m) of sand and silt associated with deposition in glacial Lake Milwaukee. Unit is interpreted as till deposited subglacially as lodgment or melt-out. Formerly part of an unnamed member of the Lagro Formation. Total thickness up to 50 ft (15.2 m)."
+  },
+  {
+    "symbol": "Qtd",
+    "rgb": [187, 197, 174],
+    "formation": "Trafalgar Formation (Late Pleistocene, Wisconsin Age)",
+    "description": "Diamicton",
+    "writeup": "Loam diamicton with minor massive or stratified silt and clay. Unit deposited by the Huron-Erie Lobe along the northern flank of the Iroquois Moraine in the southeast portion of the map area. The northern flank of the Iroquois Moraine may be a palimpsest landform, representing an older moraine (Saint Anne Moraine) of the Lake Michigan Lobe which was overrun by glacial ice of the Huron-Erie Lobe. Deposition of the unit occurred between ~22 and ~20 ka associated with an advance of the Huron-Erie Lobe. Underlies map units Qal1 and Qal2 and in places overlain by less than 5 ft (1.5 m) of eolian sand (map unit Qae). Total thickness up to 50 ft (15.2 m)."
+  }
+]
