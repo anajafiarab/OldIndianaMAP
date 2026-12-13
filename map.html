@@ -1645,6 +1645,18 @@ louisville250k: {
     url: 'https://hdl.handle.net/2022/28687'
   }
 },
+jasperTellCity: {
+  name: 'Jasper–Tell City (Overlay)',
+  lazy: true,
+  load: loadJasperTellCity,
+  group: 'Overlays',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Tripp et al. (2024)',
+    url: 'https://doi.org/10.14434/ijes.v6i1.37575'
+  }
+},
 
 };
 
@@ -2290,6 +2302,16 @@ const overlaySheets = {
       label: 'Gray (1972)',
       url: 'https://hdl.handle.net/2022/28687'
     }
+  },
+  jasperTellCity: {
+    title: 'Jasper–Tell City',
+    unitsUrl: 'jasper_tell_city_units.json',
+    note: 'Map units coming soon. See source link below for the original sheet.',
+    disclaimer: 'Modified for web use from Tripp et al. (2024). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Tripp et al. (2024)',
+      url: 'https://doi.org/10.14434/ijes.v6i1.37575'
+    }
   }
 };
 const overlayUnits = {};
@@ -2565,6 +2587,12 @@ async function loadLouisville250k() {
   return loadGeoTiffOverlay('louisville250k', [
     '250K_louisville_1972_1.tif',
     '250K_louisville_1972_2.tif'
+  ]);
+}
+async function loadJasperTellCity() {
+  return loadGeoTiffOverlay('jasperTellCity', [
+    '100K_jasper_tell_city_2024_1_web.tif',
+    '100K_jasper_tell_city_2024_2_web.tif'
   ]);
 }
 //Glacial Loader
@@ -3803,6 +3831,7 @@ async function addLayer(id) {
   if (id === 'vincennes250k') await loadVincennes250k();
   if (id === 'fortWayne250k') await loadFortWayne250k();
   if (id === 'louisville250k') await loadLouisville250k();
+  if (id === 'jasperTellCity') await loadJasperTellCity();
 
 
   const def = layerDefs[id];
@@ -4852,6 +4881,7 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="bloomingtonQ">Bloomington Quaternary (2024)</div>
         <div class="basemap-item" data-add="logansportBedrock">Logansport Bedrock (2019)</div>
         <div class="basemap-item" data-add="elkhartQ">Elkhart Quaternary (2019)</div>
+        <div class="basemap-item" data-add="jasperTellCity">Jasper–Tell City (2024)</div>
         <div class="basemap-item" data-add="kankakeeQ">Kankakee South Quaternary (2025)</div>
         <div class="basemap-item" data-add="mooresvilleEast">Mooresville East Quaternary (2020)</div>
         <div class="basemap-item" data-add="nwIndianaQ">Northwest Indiana Quaternary (2025)</div>
