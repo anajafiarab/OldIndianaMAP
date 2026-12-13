@@ -1,1 +1,219 @@
-[]
+[
+  {
+    "symbol": "Qml",
+    "rgb": [227, 231, 234],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Paludal and lacustrine deposits",
+    "writeup": "Gyttja, marl, sedge peat, and sphagnum peat, interbedded with silt and sand. Organic-rich sediments occur in saturated depressions, reflecting the poorly drained morphology developed in collapsed outwash or diamicton substrate. Thickness ranges from less than 3 ft in abandoned swales to more than 10 ft in deeply entrenched channels, and former subglacial (tunnel) channels. Beyond 5 ft deep, sediments might contain late glacial deposits that grade into Holocene deposition. The unit includes sandy alluvial facies too small to be mapped independently."
+  },
+  {
+    "symbol": "Qma",
+    "rgb": [253, 246, 164],
+    "formation": "Martinsville Formation (Holocene)",
+    "description": "Alluvial deposits",
+    "writeup": "Silt, sand, and gravel in the bed and alluvial plain of modern river valleys. Alluvial channels are incised into the surface of outwash plains and outwash fans. A thin veneer of fine-grained alluvium and organic silt has accumulated in low-lying channels and oxbow lakes. In the distal Mishawaka fan, the distal Clay-Edwardsburg fan complex, and the inner slope fans of Potato Creek, sediments mapped as Qma comprise interspersed units Qml and Qma. In the St. Joseph River, gravel bars and gravel bluffs indicate greater discharge compared to the rest of the area. Gravel-rich deposits are thin (up to 10–15 ft thick) and usually much thinner in smaller tributaries. The deposits represent lateral accretion of streams in a low-energy regime during the Holocene. The unit includes paludal and lacustrine deposits too small to be mapped independently."
+  },
+  {
+    "symbol": "Qac",
+    "rgb": [200, 221, 161],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac1",
+    "rgb": [221, 232, 179],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac2",
+    "rgb": [233, 237, 180],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac3",
+    "rgb": [243, 243, 198],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac4",
+    "rgb": [254, 251, 216],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac5",
+    "rgb": [255, 255, 237],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qac(a)",
+    "rgb": [231, 238, 197],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Colluvium and alluvial fan deposits",
+    "writeup": "Sand, gravel, and minor silt deposited in coalesced wedges and fans on drainage outlets and along erosional edges developed in sluiceways. These deposits guide surface drainage and the location of postglacial units of the Martinsville Formation north of Wakarusa, north of South Bend, and along the eastern flank of the Kankakee valley. Most landform development and sediment deposition likely occurred in pulses immediately following deglaciation. Thickness not exceeding 15 to 25 ft. Qac(a): sandy facies in an alluvial fan morphology. Numbers denote order of successive sediment stacks in this unit—1: oldest unit; 5: youngest unit."
+  },
+  {
+    "symbol": "Qao1",
+    "rgb": [170, 206, 121],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Includes lenticular sand and gravel bodies filling channels in the Kankakee River and St. Joseph River valleys. Sandy diamicton, silt, sand, and gyttja appear in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso and Portage Prairie fan complexes and along the southeast side of the Kankakee valley. The sediments comprise glacial outwash, 20 to 60 ft thick, locally interbedded with alluvial fan and colluvial sediments, the latter mostly deposited over the internal (ice-contact) ramps of the Potato Creek ridges and over the distal areas of the meltwater channels of the Valparaiso, Portage Prairie, and Clay-Edwardsburg fan members of the Lemont Formation (Wedron Group). Along the central portion of the map, 40 to 50 ft of sand and gravel sits directly on top of bedrock. Numbers denote order of successive deposits and associated depositional surfaces (terraces)—1: oldest unit; 6: youngest unit. Toward the northeast, the unit is entrenched by alluvial and colluvial units derived from erosion of the Clay-Edwardsburg fan complex. Units Qao2 and Qao1 grade to deposits dated from 21 to 17 ka in meltwater channels linked to the Huron-Erie Lobe margin (Antinao and others, 2019; Valachovics, 2019). The top of the Qao2 surface in the pitted landscape south of Kankakee valley can be traced to the distal Lima Plain east of South Bend. North of the Kankakee valley, units Qao1 and Qao2 are graded to distal fans of units Qwpp3. Portions of Qao2 east of downtown South Bend, therefore, might be equivalent to distal Qwpp3. South of the Kankakee valley, only unit Qao2 is evident in the landscape, while Qao1 deposits are absent and only a marked scarp indicates meltwater flow against the stack of sediment to the east. Units Qao2 and Qao3 might represent the main Kankakee Torrent (Curry and others, 2014, 2020). Qao3 and Qao4 units are linked to deposition dated to ca. 18 ka in Michigan (Kehew and others, 2017). Unit Qao3 was graded to a surface incised into Qao2 and truncated by Qao5 deposition from Elkhart to South Bend. Units Qao4 and older are graded westward towards the Kankakee valley. The top of unit Qao4 grades towards the north in Clay Township, suggesting that the unit represents the first event that flowed north upon ice retreat during the Glenwood phase of Glacial Lake Chicago (Stone and others, 2017). Units Qao5 and younger are incised into older units and graded toward the outlet of the St. Joseph River in Lake Michigan, to either the shoreline elevation of the Calumet phase of Glacial Lake Chicago or of the postglacial Nipissing phase of ancestral Lake Michigan, respectively, in Berrien County, Michigan (Stone and others, 2017)."
+  },
+  {
+    "symbol": "Qao2",
+    "rgb": [191, 215, 138],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Includes lenticular sand and gravel bodies filling channels in the Kankakee River and St. Joseph River valleys. Sandy diamicton, silt, sand, and gyttja appear in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso and Portage Prairie fan complexes and along the southeast side of the Kankakee valley. The sediments comprise glacial outwash, 20 to 60 ft thick, locally interbedded with alluvial fan and colluvial sediments, the latter mostly deposited over the internal (ice-contact) ramps of the Potato Creek ridges and over the distal areas of the meltwater channels of the Valparaiso, Portage Prairie, and Clay-Edwardsburg fan members of the Lemont Formation (Wedron Group). Along the central portion of the map, 40 to 50 ft of sand and gravel sits directly on top of bedrock. Numbers denote order of successive deposits and associated depositional surfaces (terraces)—1: oldest unit; 6: youngest unit. Toward the northeast, the unit is entrenched by alluvial and colluvial units derived from erosion of the Clay-Edwardsburg fan complex. Units Qao2 and Qao1 grade to deposits dated from 21 to 17 ka in meltwater channels linked to the Huron-Erie Lobe margin (Antinao and others, 2019; Valachovics, 2019). The top of the Qao2 surface in the pitted landscape south of Kankakee valley can be traced to the distal Lima Plain east of South Bend. North of the Kankakee valley, units Qao1 and Qao2 are graded to distal fans of units Qwpp3. Portions of Qao2 east of downtown South Bend, therefore, might be equivalent to distal Qwpp3. South of the Kankakee valley, only unit Qao2 is evident in the landscape, while Qao1 deposits are absent and only a marked scarp indicates meltwater flow against the stack of sediment to the east. Units Qao2 and Qao3 might represent the main Kankakee Torrent (Curry and others, 2014, 2020). Qao3 and Qao4 units are linked to deposition dated to ca. 18 ka in Michigan (Kehew and others, 2017). Unit Qao3 was graded to a surface incised into Qao2 and truncated by Qao5 deposition from Elkhart to South Bend. Units Qao4 and older are graded westward towards the Kankakee valley. The top of unit Qao4 grades towards the north in Clay Township, suggesting that the unit represents the first event that flowed north upon ice retreat during the Glenwood phase of Glacial Lake Chicago (Stone and others, 2017). Units Qao5 and younger are incised into older units and graded toward the outlet of the St. Joseph River in Lake Michigan, to either the shoreline elevation of the Calumet phase of Glacial Lake Chicago or of the postglacial Nipissing phase of ancestral Lake Michigan, respectively, in Berrien County, Michigan (Stone and others, 2017)."
+  },
+  {
+    "symbol": "Qao3",
+    "rgb": [212, 224, 146],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Includes lenticular sand and gravel bodies filling channels in the Kankakee River and St. Joseph River valleys. Sandy diamicton, silt, sand, and gyttja appear in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso and Portage Prairie fan complexes and along the southeast side of the Kankakee valley. The sediments comprise glacial outwash, 20 to 60 ft thick, locally interbedded with alluvial fan and colluvial sediments, the latter mostly deposited over the internal (ice-contact) ramps of the Potato Creek ridges and over the distal areas of the meltwater channels of the Valparaiso, Portage Prairie, and Clay-Edwardsburg fan members of the Lemont Formation (Wedron Group). Along the central portion of the map, 40 to 50 ft of sand and gravel sits directly on top of bedrock. Numbers denote order of successive deposits and associated depositional surfaces (terraces)—1: oldest unit; 6: youngest unit. Toward the northeast, the unit is entrenched by alluvial and colluvial units derived from erosion of the Clay-Edwardsburg fan complex. Units Qao2 and Qao1 grade to deposits dated from 21 to 17 ka in meltwater channels linked to the Huron-Erie Lobe margin (Antinao and others, 2019; Valachovics, 2019). The top of the Qao2 surface in the pitted landscape south of Kankakee valley can be traced to the distal Lima Plain east of South Bend. North of the Kankakee valley, units Qao1 and Qao2 are graded to distal fans of units Qwpp3. Portions of Qao2 east of downtown South Bend, therefore, might be equivalent to distal Qwpp3. South of the Kankakee valley, only unit Qao2 is evident in the landscape, while Qao1 deposits are absent and only a marked scarp indicates meltwater flow against the stack of sediment to the east. Units Qao2 and Qao3 might represent the main Kankakee Torrent (Curry and others, 2014, 2020). Qao3 and Qao4 units are linked to deposition dated to ca. 18 ka in Michigan (Kehew and others, 2017). Unit Qao3 was graded to a surface incised into Qao2 and truncated by Qao5 deposition from Elkhart to South Bend. Units Qao4 and older are graded westward towards the Kankakee valley. The top of unit Qao4 grades towards the north in Clay Township, suggesting that the unit represents the first event that flowed north upon ice retreat during the Glenwood phase of Glacial Lake Chicago (Stone and others, 2017). Units Qao5 and younger are incised into older units and graded toward the outlet of the St. Joseph River in Lake Michigan, to either the shoreline elevation of the Calumet phase of Glacial Lake Chicago or of the postglacial Nipissing phase of ancestral Lake Michigan, respectively, in Berrien County, Michigan (Stone and others, 2017)."
+  },
+  {
+    "symbol": "Qao4",
+    "rgb": [233, 235, 154],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Includes lenticular sand and gravel bodies filling channels in the Kankakee River and St. Joseph River valleys. Sandy diamicton, silt, sand, and gyttja appear in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso and Portage Prairie fan complexes and along the southeast side of the Kankakee valley. The sediments comprise glacial outwash, 20 to 60 ft thick, locally interbedded with alluvial fan and colluvial sediments, the latter mostly deposited over the internal (ice-contact) ramps of the Potato Creek ridges and over the distal areas of the meltwater channels of the Valparaiso, Portage Prairie, and Clay-Edwardsburg fan members of the Lemont Formation (Wedron Group). Along the central portion of the map, 40 to 50 ft of sand and gravel sits directly on top of bedrock. Numbers denote order of successive deposits and associated depositional surfaces (terraces)—1: oldest unit; 6: youngest unit. Toward the northeast, the unit is entrenched by alluvial and colluvial units derived from erosion of the Clay-Edwardsburg fan complex. Units Qao2 and Qao1 grade to deposits dated from 21 to 17 ka in meltwater channels linked to the Huron-Erie Lobe margin (Antinao and others, 2019; Valachovics, 2019). The top of the Qao2 surface in the pitted landscape south of Kankakee valley can be traced to the distal Lima Plain east of South Bend. North of the Kankakee valley, units Qao1 and Qao2 are graded to distal fans of units Qwpp3. Portions of Qao2 east of downtown South Bend, therefore, might be equivalent to distal Qwpp3. South of the Kankakee valley, only unit Qao2 is evident in the landscape, while Qao1 deposits are absent and only a marked scarp indicates meltwater flow against the stack of sediment to the east. Units Qao2 and Qao3 might represent the main Kankakee Torrent (Curry and others, 2014, 2020). Qao3 and Qao4 units are linked to deposition dated to ca. 18 ka in Michigan (Kehew and others, 2017). Unit Qao3 was graded to a surface incised into Qao2 and truncated by Qao5 deposition from Elkhart to South Bend. Units Qao4 and older are graded westward towards the Kankakee valley. The top of unit Qao4 grades towards the north in Clay Township, suggesting that the unit represents the first event that flowed north upon ice retreat during the Glenwood phase of Glacial Lake Chicago (Stone and others, 2017). Units Qao5 and younger are incised into older units and graded toward the outlet of the St. Joseph River in Lake Michigan, to either the shoreline elevation of the Calumet phase of Glacial Lake Chicago or of the postglacial Nipissing phase of ancestral Lake Michigan, respectively, in Berrien County, Michigan (Stone and others, 2017)."
+  },
+  {
+    "symbol": "Qao5",
+    "rgb": [244, 241, 171],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Valley train outwash deposits",
+    "writeup": "Well- to moderately sorted, medium- to coarse-grained sand and gravel. Includes lenticular sand and gravel bodies filling channels in the Kankakee River and St. Joseph River valleys. Sandy diamicton, silt, sand, and gyttja appear in depressions, linked to the collapse of outwash deposited above stagnant ice in the Valparaiso and Portage Prairie fan complexes and along the southeast side of the Kankakee valley. The sediments comprise glacial outwash, 20 to 60 ft thick, locally interbedded with alluvial fan and colluvial sediments, the latter mostly deposited over the internal (ice-contact) ramps of the Potato Creek ridges and over the distal areas of the meltwater channels of the Valparaiso, Portage Prairie, and Clay-Edwardsburg fan members of the Lemont Formation (Wedron Group). Along the central portion of the map, 40 to 50 ft of sand and gravel sits directly on top of bedrock. Numbers denote order of successive deposits and associated depositional surfaces (terraces)—1: oldest unit; 6: youngest unit. Toward the northeast, the unit is entrenched by alluvial and colluvial units derived from erosion of the Clay-Edwardsburg fan complex. Units Qao2 and Qao1 grade to deposits dated from 21 to 17 ka in meltwater channels linked to the Huron-Erie Lobe margin (Antinao and others, 2019; Valachovics, 2019). The top of the Qao2 surface in the pitted landscape south of Kankakee valley can be traced to the distal Lima Plain east of South Bend. North of the Kankakee valley, units Qao1 and Qao2 are graded to distal fans of units Qwpp3. Portions of Qao2 east of downtown South Bend, therefore, might be equivalent to distal Qwpp3. South of the Kankakee valley, only unit Qao2 is evident in the landscape, while Qao1 deposits are absent and only a marked scarp indicates meltwater flow against the stack of sediment to the east. Units Qao2 and Qao3 might represent the main Kankakee Torrent (Curry and others, 2014, 2020). Qao3 and Qao4 units are linked to deposition dated to ca. 18 ka in Michigan (Kehew and others, 2017). Unit Qao3 was graded to a surface incised into Qao2 and truncated by Qao5 deposition from Elkhart to South Bend. Units Qao4 and older are graded westward towards the Kankakee valley. The top of unit Qao4 grades towards the north in Clay Township, suggesting that the unit represents the first event that flowed north upon ice retreat during the Glenwood phase of Glacial Lake Chicago (Stone and others, 2017). Units Qao5 and younger are incised into older units and graded toward the outlet of the St. Joseph River in Lake Michigan, to either the shoreline elevation of the Calumet phase of Glacial Lake Chicago or of the postglacial Nipissing phase of ancestral Lake Michigan, respectively, in Berrien County, Michigan (Stone and others, 2017)."
+  },
+  {
+    "symbol": "Qas",
+    "rgb": [151, 184, 82],
+    "formation": "Atherton Formation (Late Pleistocene)",
+    "description": "Sand sheets and parabolic dunes",
+    "writeup": "Well-sorted medium to coarse sand up to 20 ft thick forming linear and parabolic dunes as high as 15 ft, mostly developed north and south of South Bend, and in the eastern St. Joseph River valley. The sand sheets and dunes are interpreted as aeolian deposits on top of units Qao and Qac, indicating a wind direction from the west and correlated to post-18 ka aeolian deposits in Elkhart (Horton, 2015; Antinao and others, 2019). Units Qao5 and younger are not covered by this unit."
+  },
+  {
+    "symbol": "Qwv1",
+    "rgb": [144, 176, 218],
+    "formation": "Wadsworth Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder- and gravel-bearing, silt-clay, gray to grayish-brown diamicton, and sand and gravel fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao1 and Qao2 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Progressively finer sand and gravel in younger units—1: oldest unit."
+  },
+  {
+    "symbol": "Qwv2",
+    "rgb": [166, 191, 226],
+    "formation": "Wadsworth Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder- and gravel-bearing, silt-clay, gray to grayish-brown diamicton, and sand and gravel fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao1 and Qao2 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Progressively finer sand and gravel in younger units—1: oldest unit."
+  },
+  {
+    "symbol": "Qwv3",
+    "rgb": [203, 221, 241],
+    "formation": "Wadsworth Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Valparaiso Moraine diamicton and outwash fan complex member",
+    "writeup": "Boulder- and gravel-bearing, silt-clay, gray to grayish-brown diamicton, and sand and gravel fans sourced at the Valparaiso Moraine. Proximal facies display boulders at the surface and a thicker (>10 ft) cover of diamicton. Distal facies display sandy gravel and sand in fans graded toward valley train units Qao1 and Qao2 in the Kankakee valley. All units ca. or post-19 ka in age. Equivalent with the Wadsworth Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996). Progressively finer sand and gravel in younger units—1: oldest unit."
+  },
+  {
+    "symbol": "Qwpp1",
+    "rgb": [220, 162, 195],
+    "formation": "Haeger Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Portage Prairie diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing gray to grayish-brown silt-clay diamicton and sand and gravel fans at an intermediate position between the Valparaiso margin and the Inner Kalamazoo margin (Russell and Leverett; 1908, Stone and others, 2017; Curry and others, 2020). A proximal fan head at Buchanan (Michigan) dates to 24±3 ka (W.H. Monaghan, written commun., 2018). Deltaic bedforms are documented in Michigan (Stone and others, 2017). Progressively finer sand and gravel in younger units. Interbedded lacustrine silt and clay with diamicton in the eastern slope (subsurface of units Qwpp2, 3, facing St. Joseph River valley) suggests blockage of hypothesized southward drainage by ice. Deposition of younger units in Indiana could be synchronous with the Kankakee Torrent (Curry and others, 2014, 2020), ca. 19 ka in age, which eroded the distal end of unit Qwpp2 and deposited units Qao2 and Qao3 southwest of South Bend. Across the Kankakee valley, glaciolacustrine silt and sand appear attached onto a beheaded fan, which, in turn, onlaps against the Mishawaka upland to the east and diamicton of the Potato Creek member towards the south. Thickness between 40 and 75 feet. Diamicton facies equivalent with the Haeger Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996)—1: oldest unit."
+  },
+  {
+    "symbol": "Qwpp2",
+    "rgb": [227, 190, 214],
+    "formation": "Haeger Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Portage Prairie diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing gray to grayish-brown silt-clay diamicton and sand and gravel fans at an intermediate position between the Valparaiso margin and the Inner Kalamazoo margin (Russell and Leverett; 1908, Stone and others, 2017; Curry and others, 2020). A proximal fan head at Buchanan (Michigan) dates to 24±3 ka (W.H. Monaghan, written commun., 2018). Deltaic bedforms are documented in Michigan (Stone and others, 2017). Progressively finer sand and gravel in younger units. Interbedded lacustrine silt and clay with diamicton in the eastern slope (subsurface of units Qwpp2, 3, facing St. Joseph River valley) suggests blockage of hypothesized southward drainage by ice. Deposition of younger units in Indiana could be synchronous with the Kankakee Torrent (Curry and others, 2014, 2020), ca. 19 ka in age, which eroded the distal end of unit Qwpp2 and deposited units Qao2 and Qao3 southwest of South Bend. Across the Kankakee valley, glaciolacustrine silt and sand appear attached onto a beheaded fan, which, in turn, onlaps against the Mishawaka upland to the east and diamicton of the Potato Creek member towards the south. Thickness between 40 and 75 feet. Diamicton facies equivalent with the Haeger Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996)—1: oldest unit."
+  },
+  {
+    "symbol": "Qwpp3",
+    "rgb": [233, 218, 233],
+    "formation": "Haeger Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Portage Prairie diamicton and outwash fan complex member",
+    "writeup": "Boulder-bearing gray to grayish-brown silt-clay diamicton and sand and gravel fans at an intermediate position between the Valparaiso margin and the Inner Kalamazoo margin (Russell and Leverett; 1908, Stone and others, 2017; Curry and others, 2020). A proximal fan head at Buchanan (Michigan) dates to 24±3 ka (W.H. Monaghan, written commun., 2018). Deltaic bedforms are documented in Michigan (Stone and others, 2017). Progressively finer sand and gravel in younger units. Interbedded lacustrine silt and clay with diamicton in the eastern slope (subsurface of units Qwpp2, 3, facing St. Joseph River valley) suggests blockage of hypothesized southward drainage by ice. Deposition of younger units in Indiana could be synchronous with the Kankakee Torrent (Curry and others, 2014, 2020), ca. 19 ka in age, which eroded the distal end of unit Qwpp2 and deposited units Qao2 and Qao3 southwest of South Bend. Across the Kankakee valley, glaciolacustrine silt and sand appear attached onto a beheaded fan, which, in turn, onlaps against the Mishawaka upland to the east and diamicton of the Potato Creek member towards the south. Thickness between 40 and 75 feet. Diamicton facies equivalent with the Haeger Formation of the Wedron Group in Illinois (Hansel and Johnson, 1996)—1: oldest unit."
+  },
+  {
+    "symbol": "Qwp",
+    "rgb": [249, 217, 160],
+    "formation": "Yorkville Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Potato Creek diamicton and glaciolacustrine complex beds",
+    "writeup": "Distinctive boulder-bearing reddish loam to silt-loam diamicton, rich in shale and metamorphic rocks characteristic of the Lake Michigan lobe; minor glaciolacustrine sand, silt, and clay. Well-defined ice-contact scarps west of the Miami Highway ridge (Bleuer and Melhorn, 1989) characterize the surface expression of this unit. The diamicton capping the sequence sits on top of a coarsening-upward sequence of sand and gravel, which contains many fan heads and ridges. Towards the west the diamicton and glaciolacustrine beds dip under the Kankakee valley. A few landforms suggest ice-walled lake plains developed on stagnant ice. Tentatively equivalent to the Yorkville Member of the Lemont Formation in Illinois (Hansel and Johnson, 1996; formerly Snider Till by Johnson and others, 1971, 1972). Thickness between 25 and 50 ft. Qwpl: glaciolacustrine facies; Qwpr: sand and gravel fan heads and ridges."
+  },
+  {
+    "symbol": "Qwpl",
+    "rgb": [238, 224, 188],
+    "formation": "Yorkville Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Potato Creek diamicton and glaciolacustrine complex beds",
+    "writeup": "Distinctive boulder-bearing reddish loam to silt-loam diamicton, rich in shale and metamorphic rocks characteristic of the Lake Michigan lobe; minor glaciolacustrine sand, silt, and clay. Well-defined ice-contact scarps west of the Miami Highway ridge (Bleuer and Melhorn, 1989) characterize the surface expression of this unit. The diamicton capping the sequence sits on top of a coarsening-upward sequence of sand and gravel, which contains many fan heads and ridges. Towards the west the diamicton and glaciolacustrine beds dip under the Kankakee valley. A few landforms suggest ice-walled lake plains developed on stagnant ice. Tentatively equivalent to the Yorkville Member of the Lemont Formation in Illinois (Hansel and Johnson, 1996; formerly Snider Till by Johnson and others, 1971, 1972). Thickness between 25 and 50 ft. Qwpl: glaciolacustrine facies; Qwpr: sand and gravel fan heads and ridges."
+  },
+  {
+    "symbol": "Qwpr",
+    "rgb": [248, 215, 111],
+    "formation": "Yorkville Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Potato Creek diamicton and glaciolacustrine complex beds",
+    "writeup": "Distinctive boulder-bearing reddish loam to silt-loam diamicton, rich in shale and metamorphic rocks characteristic of the Lake Michigan lobe; minor glaciolacustrine sand, silt, and clay. Well-defined ice-contact scarps west of the Miami Highway ridge (Bleuer and Melhorn, 1989) characterize the surface expression of this unit. The diamicton capping the sequence sits on top of a coarsening-upward sequence of sand and gravel, which contains many fan heads and ridges. Towards the west the diamicton and glaciolacustrine beds dip under the Kankakee valley. A few landforms suggest ice-walled lake plains developed on stagnant ice. Tentatively equivalent to the Yorkville Member of the Lemont Formation in Illinois (Hansel and Johnson, 1996; formerly Snider Till by Johnson and others, 1971, 1972). Thickness between 25 and 50 ft. Qwpl: glaciolacustrine facies; Qwpr: sand and gravel fan heads and ridges."
+  },
+  {
+    "symbol": "Qwh",
+    "rgb": [242, 188, 97],
+    "formation": "Batestown Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Miami Highway diamicton",
+    "writeup": "Boulder-bearing, brown silt-loam to silt-clay diamicton from the Lake Michigan Lobe; minor glaciolacustrine sand, silt, and clay. Thickness between 25 and 50 ft. Near Wyatt, 30 ft of the till forming the core of the ridge is sitting over a pinkish unit, tentatively equivalent to the Tiskilwa Formation of the Wedron Group in Illinois. The unit appears 30 ft under the Potato Creek diamicton at Lakeville and continues diving toward the northwest under the Kankakee valley. This unit represents a rapid advance and formation of a push-ridge moraine of the Lake Michigan Lobe (Bleuer and Melhorn, 1989) after the Mishawaka and Clay-Edwardsburg fan complex members were deposited. The unit is chronologically equivalent to the Batestown member of the Lemont Formation, Wedron Group in Illinois (Hansel and Johnson, 1996)."
+  },
+  {
+    "symbol": "Qwe1",
+    "rgb": [201, 138, 139],
+    "formation": "Batestown Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Clay-Edwardsburg fan complex member",
+    "writeup": "Brown clay diamicton (10–20 feet) topping a coarsening-upward sequence of interbedded outwash fan deposits (sand and gravel) and sandy diamicton up to 80 feet thick. Proximal fan head morphology north of South Bend (Clay Township) displays ridges, hummocks, and collapsed morphology left by stagnant ice. These sediments were previously assigned to outwash fan units (Gray, 1989; Brown, 2003) derived from the Saginaw Lobe. Morphology to the north, in Michigan, suggests that the deposits from the Clay-Edwardsburg Fan complex member represent deposition by glaciers in a hinged interlobate area between the Saginaw and Lake Michigan Lobes of the Laurentide Ice Sheet just after deposition of the sediments of the Mishawaka fan complex, and preceding deposition of the Miami Highway diamicton ridge—1: oldest unit."
+  },
+  {
+    "symbol": "Qwe2",
+    "rgb": [223, 160, 155],
+    "formation": "Batestown Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Clay-Edwardsburg fan complex member",
+    "writeup": "Brown clay diamicton (10–20 feet) topping a coarsening-upward sequence of interbedded outwash fan deposits (sand and gravel) and sandy diamicton up to 80 feet thick. Proximal fan head morphology north of South Bend (Clay Township) displays ridges, hummocks, and collapsed morphology left by stagnant ice. These sediments were previously assigned to outwash fan units (Gray, 1989; Brown, 2003) derived from the Saginaw Lobe. Morphology to the north, in Michigan, suggests that the deposits from the Clay-Edwardsburg Fan complex member represent deposition by glaciers in a hinged interlobate area between the Saginaw and Lake Michigan Lobes of the Laurentide Ice Sheet just after deposition of the sediments of the Mishawaka fan complex, and preceding deposition of the Miami Highway diamicton ridge—1: oldest unit."
+  },
+  {
+    "symbol": "Qwm",
+    "rgb": [215, 205, 174],
+    "formation": "Batestown Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Mishawaka Fan complex member",
+    "writeup": "Loamy- and silty-clay brown diamicton interbedded with clast-rich sandy diamicton and outwash fan deposits, incorporating distinctive lithology derived from bedrock exposed along the eastern margin of Lake Michigan. Proximal fan head morphology south of Mishawaka displays marked ridges and hummocks interspersed with a collapse fan morphology left by stagnant ice. Circular ice-disintegration features (cf. Bleuer, 1974) characterize the distal portion of the unit south of Osceola and are partially linked to glaciolacustrine deposition. Near Woodland, parallel ridges might indicate ribbed moraines. Near Wyatt, a series of ridges, ice-contact scarps, and steps in the landscape represent sedimentation over stagnant ice. This unit represents deposition by ice of the Lake Michigan Lobe of the Laurentide Ice Sheet more than 25 to 21 ka, formerly assigned to an unnamed member of the Lagro Formation (Wayne, 1963). The distal section of the fan complex (southeastern portion of the map), displays a thin drape of lacustrine and clay diamicton (unit Qwml) interbedded with sediments stratigraphically equivalent to the Wakarusa megasequence (Fleming and Karaffa, 2012). In this area, ridged morphology might indicate former Lake Michigan Lobe ice margin positions (Brown, 2003). The unit is older than the Miami Highway ridge diamicton, and sits on top of diamicton that was correlated with distinctive till units from the Lake Michigan Lobe in Michigan and Illinois (Bleuer and Melhorn, 1989). The units sit on top and are interbedded with sediments assigned to the Elkhart formation (Antinao and others, 2019) to the east, and it might sit directly on top of pre-Wisconsin sediments towards the southeast (Fleming and Karaffa, 2012). Thickness of 20 to 100 feet, thicker and with thicker gravel-bearing units towards the north."
+  },
+  {
+    "symbol": "Qwml",
+    "rgb": [192, 188, 161],
+    "formation": "Batestown Member of the Lemont Formation of the Wedron Group (Late Pleistocene)",
+    "description": "Mishawaka Fan complex member",
+    "writeup": "Loamy- and silty-clay brown diamicton interbedded with clast-rich sandy diamicton and outwash fan deposits, incorporating distinctive lithology derived from bedrock exposed along the eastern margin of Lake Michigan. Proximal fan head morphology south of Mishawaka displays marked ridges and hummocks interspersed with a collapse fan morphology left by stagnant ice. Circular ice-disintegration features (cf. Bleuer, 1974) characterize the distal portion of the unit south of Osceola and are partially linked to glaciolacustrine deposition. Near Woodland, parallel ridges might indicate ribbed moraines. Near Wyatt, a series of ridges, ice-contact scarps, and steps in the landscape represent sedimentation over stagnant ice. This unit represents deposition by ice of the Lake Michigan Lobe of the Laurentide Ice Sheet more than 25 to 21 ka, formerly assigned to an unnamed member of the Lagro Formation (Wayne, 1963). The distal section of the fan complex (southeastern portion of the map), displays a thin drape of lacustrine and clay diamicton (unit Qwml) interbedded with sediments stratigraphically equivalent to the Wakarusa megasequence (Fleming and Karaffa, 2012). In this area, ridged morphology might indicate former Lake Michigan Lobe ice margin positions (Brown, 2003). The unit is older than the Miami Highway ridge diamicton, and sits on top of diamicton that was correlated with distinctive till units from the Lake Michigan Lobe in Michigan and Illinois (Bleuer and Melhorn, 1989). The units sit on top and are interbedded with sediments assigned to the Elkhart formation (Antinao and others, 2019) to the east, and it might sit directly on top of pre-Wisconsin sediments towards the southeast (Fleming and Karaffa, 2012). Thickness of 20 to 100 feet, thicker and with thicker gravel-bearing units towards the north."
+  },
+  {
+    "symbol": "Qed",
+    "rgb": [200, 185, 179],
+    "formation": "Elkhart formation (Late Pleistocene)",
+    "description": "Wakarusa diamicton member",
+    "writeup": "Loamy- and silty-clay brown diamicton interbedded with clast-rich sandy diamicton towards the east, with distinctive lithology derived from the central Michigan Basin (chert, coal). Unit displays gravel-rich stratified diamicton, and interbedded sand and gravel towards Wakarusa. Ice-contact ridges could be related to a fluctuating ice margin from the west. A more subtle regional morphology is defined by east-west ridges and hummocks. Covered by and interbedded toward the south with the lacustrine and distal diamicton of the Mishawaka fan complex. Sits directly on top of pre-Wisconsin units. West and southwest of Wakarusa, ice-walled lake plains might have formed at the time of occupation of the lowlands by ice of the Lake Michigan Lobe. Unit formerly assigned to an unnamed member of the Lagro Formation (Wayne, 1963). These sediments represent deposition by ice of the Saginaw Lobe of the Laurentide Ice Sheet 25 to 21 ka. Equivalent to the diamicton and lacustrine units of the Wakarusa megasequence (Fleming and Karaffa, 2012). Thickness up to 40 feet. Qed: diamicton; Qel: lacustrine beds."
+  },
+  {
+    "symbol": "Qel",
+    "rgb": [160, 154, 134],
+    "formation": "Elkhart formation (Late Pleistocene)",
+    "description": "Wakarusa diamicton member",
+    "writeup": "Loamy- and silty-clay brown diamicton interbedded with clast-rich sandy diamicton towards the east, with distinctive lithology derived from the central Michigan Basin (chert, coal). Unit displays gravel-rich stratified diamicton, and interbedded sand and gravel towards Wakarusa. Ice-contact ridges could be related to a fluctuating ice margin from the west. A more subtle regional morphology is defined by east-west ridges and hummocks. Covered by and interbedded toward the south with the lacustrine and distal diamicton of the Mishawaka fan complex. Sits directly on top of pre-Wisconsin units. West and southwest of Wakarusa, ice-walled lake plains might have formed at the time of occupation of the lowlands by ice of the Lake Michigan Lobe. Unit formerly assigned to an unnamed member of the Lagro Formation (Wayne, 1963). These sediments represent deposition by ice of the Saginaw Lobe of the Laurentide Ice Sheet 25 to 21 ka. Equivalent to the diamicton and lacustrine units of the Wakarusa megasequence (Fleming and Karaffa, 2012). Thickness up to 40 feet. Qed: diamicton; Qel: lacustrine beds."
+  }
+]
