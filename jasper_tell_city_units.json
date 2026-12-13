@@ -4,167 +4,167 @@
     "rgb": [254, 250, 200],
     "formation": "Martinsville Formation (Holocene)",
     "description": "Alluvial deposits",
-    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys."
+    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys. Alluvial deposits directly overlie bedrock in most of the map area, and overlie or are inset into Wisconsin and Illinois Age sediments in the Ohio River, Patoka River, and East Fork White River valleys and tributaries. Sediments mapped in this unit include paludal and lacustrine deposits too small to be mapped independently. Qma: alluvial deposits adjacent to the present-day channel and within the modern floodplain. Qma1: lowest terrace within the East Fork White River valley. Thickness is generally less than 20 ft (6.1 m), but up to 50 ft (15.2 m) in the Ohio River and Patoka River valleys."
   },
   {
     "symbol": "Qma1",
     "rgb": [231, 226, 185],
     "formation": "Martinsville Formation (Holocene)",
     "description": "Alluvial deposits",
-    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys."
+    "writeup": "Silt, sand, and gravel occurring within channels, modern floodplains, and terraces in stream and river valleys. Alluvial deposits directly overlie bedrock in most of the map area, and overlie or are inset into Wisconsin and Illinois Age sediments in the Ohio River, Patoka River, and East Fork White River valleys and tributaries. Sediments mapped in this unit include paludal and lacustrine deposits too small to be mapped independently. Qma: alluvial deposits adjacent to the present-day channel and within the modern floodplain. Qma1: lowest terrace within the East Fork White River valley. Thickness is generally less than 20 ft (6.1 m), but up to 50 ft (15.2 m) in the Ohio River and Patoka River valleys."
   },
   {
     "symbol": "Qae",
     "rgb": [221, 225, 158],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Eolian sand deposits",
-    "writeup": "Fine- to medium-grained sand associated with sand sheets and dunes located within and adjacent to the East Fork White River and Ohio River valleys."
+    "writeup": "Fine- to medium-grained sand associated with sand sheets and dunes located within and adjacent to the East Fork White River and Ohio River valleys. In the Ohio River valley, unit overlies glaciofluvial sand and gravel associated with the highest outwash terraces (Qao1, Qao2). Thickness between 5 and 20 ft (1.5 to 6.1 m)."
   },
   {
     "symbol": "Qas",
     "rgb": [164, 201, 83],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Loess",
-    "writeup": "Windblown silt (Peoria Loess Member) located on upland settings adjacent to the Ohio River valley."
+    "writeup": "Windblown silt (Peoria Loess Member) located on upland settings adjacent to the Ohio River valley. Deposition occurred regionally in southwestern Indiana and western Kentucky between ~30 and 16 ka (Muhs and others, 2018; Grimley and others, 2020). Basal part of unit grades downward to sandy silt, interpreted to be Roxana Silt (Follmer, 1983; Hansel and Johnson, 1996). Thickness between 5 and 10 ft (1.5 to 3.0 m) (Fehrenbacher and others, 1965; Ruhe and Olson, 1980). Unit thins away from the source area, the Ohio River valley. Less than 5 ft (1.5 m) of Peoria Loess blankets most of the map area but is only mapped where thickness exceeds 5 ft (1.5 m)."
   },
   {
     "symbol": "Qac",
     "rgb": [140, 174, 81],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Colluvium and alluvial fan deposits",
-    "writeup": "Silt and clay, with minor sand and gravel deposited by hillslope processes."
+    "writeup": "Silt and clay, with minor sand and gravel deposited by hillslope processes. Unit is found in the western portion of the map area within the upper reaches of first- and second-order stream valleys, on bedrock slopes, and on hillslopes adjacent to Wisconsin and Illinois Age lacustrine deposits. Also present as alluvial fans where first- and second-order tributaries enter modern stream valleys. Source of sediment is dominantly remobilized loess (Peoria Loess Member), with minor contributions from local bedrock. Geographic extent of the unit in the map area mirrors Peoria Loess thickness. In some drainage basins, these deposits control the location of the modern stream and deposition of alluvial deposits (Martinsville Formation). Unit could include older colluvial deposits (Illinois Age or older) at depth, as Illinois Age loess (Loveland Loess) is present to the west of the map area (Muhs and others, 2018). Thickness ranges from 5 to ~25 ft (1.5 to 7.6 m)."
   },
   {
     "symbol": "Qal",
     "rgb": [113, 152, 76],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Lacustrine deposits",
-    "writeup": "Silt and clay, with minor sand and gravel deposited in ponded tributaries of the Ohio and East Fork White River valleys."
+    "writeup": "Silt and clay, with minor sand and gravel deposited in ponded tributaries of the Ohio and East Fork White River valleys. Unit was deposited during glaciofluvial aggradation between 30 and 18 ka (Counts and others, 2015). Forms flat-lying terraces which extend up to 10 mi (16.1 km) upstream of confluence of tributaries with the Ohio River or East Fork White River valleys. In many tributaries in the western portion of the map area, unit grades laterally into colluvium (unit Qac). Thickness up to 100 ft (30.5 m), with thickest deposits immediately adjacent to the Ohio and East Fork White River valleys."
   },
   {
     "symbol": "Qao",
     "rgb": [203, 225, 187],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Valley train outwash deposits",
-    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley. Qao: lowest Wisconsin Age terrace, between 20 and 30 ft (6.1 to 9.1 m) above the modern river/pool elevation. Equivalent to unit Qot1 of Martin (2005a,b) and T3 terrace of Counts and others (2015). Age of deposition between ~17 and 12 ka (Counts and others, 2015). Qao1: intermediate Wisconsin Age terrace level, between 30 and 40 ft (9.1 to 12.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and lower T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 18 ka. Qao2: highest Wisconsin Age terrace, approximately 50 ft (15.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and upper T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 22 ka. Unit includes minor silt and organics in depressions and may be overlain by thin (<5 ft [1.5 m]) windblown silt (loess), especially units Qao1 and Qao2. Thickness up to 100 ft (30.5 m)."
   },
   {
     "symbol": "Qao1",
     "rgb": [181, 215, 172],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Valley train outwash deposits",
-    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley. Qao: lowest Wisconsin Age terrace, between 20 and 30 ft (6.1 to 9.1 m) above the modern river/pool elevation. Equivalent to unit Qot1 of Martin (2005a,b) and T3 terrace of Counts and others (2015). Age of deposition between ~17 and 12 ka (Counts and others, 2015). Qao1: intermediate Wisconsin Age terrace level, between 30 and 40 ft (9.1 to 12.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and lower T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 18 ka. Qao2: highest Wisconsin Age terrace, approximately 50 ft (15.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and upper T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 22 ka. Unit includes minor silt and organics in depressions and may be overlain by thin (<5 ft [1.5 m]) windblown silt (loess), especially units Qao1 and Qao2. Thickness up to 100 ft (30.5 m)."
   },
   {
     "symbol": "Qao2",
     "rgb": [164, 203, 158],
     "formation": "Atherton Formation (Late Pleistocene, Wisconsin Age)",
     "description": "Valley train outwash deposits",
-    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley."
+    "writeup": "Well- to moderately-sorted, medium- to coarse-grained sand and gravel found within the Ohio River valley. Qao: lowest Wisconsin Age terrace, between 20 and 30 ft (6.1 to 9.1 m) above the modern river/pool elevation. Equivalent to unit Qot1 of Martin (2005a,b) and T3 terrace of Counts and others (2015). Age of deposition between ~17 and 12 ka (Counts and others, 2015). Qao1: intermediate Wisconsin Age terrace level, between 30 and 40 ft (9.1 to 12.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and lower T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 18 ka. Qao2: highest Wisconsin Age terrace, approximately 50 ft (15.2 m) above the modern river/pool elevation. Equivalent to unit Qot3 of Martin (2005a,b) and upper T4 terrace of Counts and others (2015). Age of deposition between ~22 and 18 ka (Counts and others, 2015), but likely closer to 22 ka. Unit includes minor silt and organics in depressions and may be overlain by thin (<5 ft [1.5 m]) windblown silt (loess), especially units Qao1 and Qao2. Thickness up to 100 ft (30.5 m)."
   },
   {
     "symbol": "Qje",
     "rgb": [250, 230, 111],
     "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
     "description": "Eolian sand deposits",
-    "writeup": "Fine- to medium-grained sand."
+    "writeup": "Fine- to medium-grained sand. Unit associated with sand sheets and dunes located on the former lake plain of glacial Lake Patoka. Age of deposition is 115 ± 16 ka (Antinao and others, 2023). Covered by less than 5 ft (1.5 m) of Wisconsin Age Peoria Loess (Peoria Loess Member, Atherton Formation) and Roxana Silt. Thickness of 10 to 20 ft (3.0 to 6.1 m)."
   },
   {
     "symbol": "Qjd",
     "rgb": [222, 204, 98],
     "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
     "description": "Diamicton with interbedded glaciolacustrine deposits",
-    "writeup": "Silt loam diamicton with minor stratified clay, silt, and sand and gravel deposits."
+    "writeup": "Silt loam diamicton with minor stratified clay, silt, and sand and gravel deposits. Unit found only in the far northwestern corner of the map area and represents the limit of Illinois Age glacial advance. Interpreted as subglacial till deposits, ice-marginal debris flows, and glaciolacustrine sediments associated with glacial advance into the ice-marginal basin called glacial Lake Patoka (Leverett, 1899). Unit overlies glaciolacustrine deposits (unit Qjl). Thickness of 15 to 30 ft (4.6 to 9.1 m)."
   },
   {
     "symbol": "Qjs",
     "rgb": [196, 179, 84],
     "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
     "description": "Ice-marginal sand deposits",
-    "writeup": "Medium-grained sand and fine gravel."
+    "writeup": "Medium-grained sand and fine gravel. Unit was deposited against bedrock hills along the eastern margin of the Illinois Age ice in the northwestern corner of the map area, north of Jasper. Interpreted as a kame terrace associated with a rapid glacial advance during the Illinois Age Glaciation, prior to deposition of diamicton and building of a moraine ridge south of Portersville, which served as the western boundary for glacial Lake Patoka. Thickness of 20 to 25 ft (6.1 to 7.6 m)."
   },
   {
     "symbol": "Qjl",
     "rgb": [168, 157, 70],
     "formation": "Jessup Formation (Middle Pleistocene, Illinois Age)",
     "description": "Glaciolacustrine deposits",
-    "writeup": "Stratified silt and sand, with minor clay and gravel deposits."
+    "writeup": "Stratified silt and sand, with minor clay and gravel deposits. Proglacial glaciolacustrine sediment associated with glacial Lake Patoka, bounded by sandstone hills to the east and south and extending into the Patoka River valley and tributaries. Fills a set of deep bedrock valleys associated with the former courses of the East Fork White River and Patoka River. A highly variable thickness in this unit is due to differences in accommodation space associated with bedrock valleys. Thickness up to 150 ft (45.7 m)."
   },
   {
     "symbol": "Qp",
     "rgb": [218, 182, 177],
     "formation": "Prospect Formation (Early to Middle Pleistocene)",
     "description": "Alluvial and colluvial deposits",
-    "writeup": "Silt, sand, and minor gravel."
+    "writeup": "Silt, sand, and minor gravel. Unit associated with terraces between 15 and 50 ft (4.6 to 15.2 m) above the modern floodplain in the upper reaches of unglaciated drainage basins (e.g., Patoka River basin upstream of Jasper, Indian Creek basin) and drainage basins receiving minor inputs of Illinois Age meltwater (e.g., South Fork Blue River basin). Unit includes colluvial silt and loess deposited during the Wisconsin and Illinois Glaciations. Provenance of clasts is dominated by local bedrock (sandstone, shale, and chert) and the base of the unit likely rests on bedrock. Unit is deeply weathered (Gray and others, 1960; Wayne, 1963). Thickness less than 40 ft (12.2 m). Includes unit Qjc of Antinao and others (2023)."
   },
   {
     "symbol": "Pst",
     "rgb": [87, 129, 139],
     "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
     "description": "Staunton Formation",
-    "writeup": "Sandstone, shale, and some limestone with as many as eight coal beds."
+    "writeup": "Sandstone, shale, and some limestone with as many as eight coal beds. Black fissile, soft, gray, sandy shale is observed along the roofs of these coal beds with the floor consisting of underclay, or clay-rich to sandy shale. The four named members, in descending order, are the commercially sought after, highly pyritiferous Seelyville Coal Member with an average thickness of 6 ft (1.8 m). The Silverwood Limestone Member consists of dark-blue to dark-gray fossiliferous limestone. The Holland Limestone Member consists of a 1-ft (0.3-m) light-gray to blue-gray chert-rich layer and a 1.5-ft- (0.46-m-) thick shale containing pebble-sized limestone clasts. At the base of this member is a 0.5-ft bed of light-gray limestone. The Perth Limestone Member, the base of the Staunton Formation, is a brown, argillaceous, and fossiliferous limestone containing a 2-ft (0.6-m) layer of blue fossiliferous and vuggy chert midway down the member. Where present, the average thickness of the Perth Limestone Member is 0.5 to 19 ft (0.2 to 5.8 m). Average thickness of the Staunton Formation is 75 to 150 ft (23 to 46 m) (Shaver and others, 1986; Rexroad and others, 1998)."
   },
   {
     "symbol": "Pbz",
     "rgb": [124, 164, 156],
     "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
     "description": "Brazil Formation",
-    "writeup": "Shale, sandstone, underclay, and coal with three named coal members."
+    "writeup": "Shale, sandstone, underclay, and coal characterize this formation with three named coal members. In descending order, the coal members are the Minshall Coal, Upper Block Coal, and Lower Block Coal. The sandstones contain very fine- to fine-grained and moderately sorted quartz grains. The shales are medium to dark gray and can be moderately silty. Lepidodendron and Peopteras impressions have been observed in the shales; arachnids and millipedes have also been observed in siderite nodules. Thickness ranges from 40 to 90 ft (12 to 27 m) (Shaver and others, 1986; DiMichele and Beall, 1990; Droste and Horowitz, 1996; Rexroad and others, 1998; DiMichele and others, 2015)."
   },
   {
     "symbol": "Pm",
     "rgb": [143, 203, 191],
     "formation": "Raccoon Creek Group (Pennsylvanian; Desmoinesian, Atokan, Morrowan)",
     "description": "Mansfield Formation",
-    "writeup": "Sandstone and lesser amounts of shale with discontinuous coal and sedimentary iron ores."
+    "writeup": "Consists of sandstone and lesser amounts of shale with discontinuous coal and sedimentary iron ores. The sandstone is light to medium gray with occasional red to orange and is frequently cross-bedded to massive with lesser amounts of wavy- to flaser-bedded, poorly sorted, and fine- to medium-grained sand. The cross-bedded sandstones are slightly coarser and may show disturbed bedding. The remainder of the formation consists of dark gray and black shale with variable stringers and laminations of fine-grained sandstone with locally abundant Lepidodendron, Stigmaria, and various other plant debris and impressions along partings. This formation also contains medium gray siltstone with disturbed bedding, medium gray mudstone with slickensides, and some quartz pebble-sized conglomerate (Gray, 1962). Thickness ranges from 50 to 350 ft (15.2 to 91.4 m)."
   },
   {
     "symbol": "Mbw",
     "rgb": [172, 185, 220],
     "formation": "Buffalo Wallow Group (Mississippian; Chesterian)",
     "description": "(Undivided) Tobinsport Formation, Branchville Formation, and Tar Springs Formation",
-    "writeup": "Varicolored shale with lesser amounts of sandstone. Contains thin, discontinuous lenses of limestone, which is mostly carbonate mudstone and wackestone with minor amounts of fossiliferous grainstone and packstone."
+    "writeup": "Varicolored shale with lesser amounts of sandstone. Contains thin, discontinuous lenses of limestone, which is mostly carbonate mudstone and wackestone with minor amounts of fossiliferous grainstone and packstone. Thickness ranges from 240 to 330 ft (73 to 101 m). The sandstones are primarily fine-grained, moderately to well-sorted quartz sandstone, which are wavy- to cross-bedded. Pockmarked weathering pattern is common along exposed surfaces. Thickness of the Tar Springs Formation ranges from 65 to 100 ft (20 to 30 m) (Mallot, 1925; Gray, 1978). The names Tobinsport and Branchville have been restricted to outcrop usage; however, for the sake of consistency, these names have also been applied to subsurface observations for the construction of this map."
   },
   {
     "symbol": "Msp",
     "rgb": [154, 164, 206],
     "formation": "Stephensport Group (Mississippian; Chesterian)",
     "description": "(Undivided) Glen Dean Limestone, Hardinsburg Formation, Haney Limestone, Big Clifty Formation, and Beech Creek Limestone",
-    "writeup": "Roughly equal parts fossiliferous grainstone and packstone, shale, and wavy-, flaser-, and cross-bedded cliff-forming sandstones."
+    "writeup": "Roughly equal parts fossiliferous grainstone and packstone; shale; and wavy-, flaser-, and cross-bedded cliff-forming sandstones. Thickness of the Stephensport Group ranges from 130 to 240 ft (40 to 70 m). It contains five named formations: the Glen Dean Limestone, the Hardinsburg Formation, the Haney Limestone, the Big Clifty Formation, and the Beech Creek Limestone. The Glen Dean Limestone is a gray to light brown-gray, skeletal to oolitic to biomicritic grainstone; locally, it can be slightly dolomitic with a rudstone bed several feet thick containing blastoids, echinoderm columnals, and solitary corals toward the top of the formation. Thickness typically ranges from 20 to 30 ft (6.1 to 9.1 m) but can be up to 55 ft (16.8 m) in southern Perry County. The Hardinsburg Formation contains, in descending order, flaser-, wavy-bedded, and interlaminated sandstone; followed by green and brown shale and yellow, rooted siltstone; followed by flaser-, wavy-, and cross-bedded sandstone; and then interbedded black, calcareous shale and gray-brown calcareous siltstone. Additionally, maroon mudstone and shales are observed near the top of this formation and can be mistaken for the Elwren Formation unless placed in stratigraphic context. Thickness of the Hardinsburg Formation ranges from 20 to 65 ft (6.1 to 18.9 m). The Haney Limestone consists of interbedded fossiliferous grainstone and packstone with minor amounts of calcareous shale. Bryozoans—especially from the Archimedes genus—brachiopods and crinoids are common. Color is medium to light gray and orange-dark gray, and thickness ranges from 11 to 40 ft (3.4 to 12.2 m). The Big Clifty Formation contains horizontal- to ripple-bedded and occasionally wavy-bedded, fine-grained sandstone with tidal rhythmites, with lesser amounts of dark gray to black planar-bedded shale. Color is light to medium gray that weathers to orange-tan. A 5- to 7-ft-thick (1.5- to 2.1-m) interval of dark gray shale can occur at the base. Total thickness ranges from 60 to 130 ft (18.3 to 39.6 m). The Beech Creek Limestone consists of grainstone, packstone, and wackestone containing crinoids, brachiopods, coated grains, bryozoa, microfossils, and shell fragments. At the base, large 0.5- to 0.75-inch (1.3- to 1.9-cm) gastropods are present in a tightly packed skeletal, recrystallized grainstone. The gastropod bed is uniform in thickness between 8 and 12 inches (20 to 30.5 cm). Color is light to dark gray and orange. Thickness of the Beech Creek ranges from 13 to 15 ft (3.9 to 4.6 m)."
   },
   {
     "symbol": "Mwb",
     "rgb": [141, 150, 189],
     "formation": "West Baden Group (Mississippian; Chesterian)",
     "description": "(Undivided) Elwren Formation, Reelsville Limestone, Sample Formation, Beaver Bend Limestone, and Bethel Formation",
-    "writeup": "Gray varicolored shale, mudstone, and cross- to wavy-bedded sandstone with fossiliferous, oolitic grainstone, as well as sandy wackestone and mudstone present as a minor component."
+    "writeup": "Consists of gray varicolored shale, mudstone, and cross-bedded to wavy-bedded sandstone with fossiliferous, oolitic grainstone, as well as sandy wackestone and mudstone present as a minor component. Thickness of the West Baden Group ranges from 100 to 140 ft (30 to 43 m). The group consists of five named formations listed in descending order: the Elwren Formation, the Reelsville Limestone, the Sample Formation, the Beaver Bend Limestone, and the Bethel Formation. The Elwren Formation includes thin-bedded fine-grained sandstone, cross-bedded sandstone, and green-gray and red-brown shale and mudstone. The sandstone is horizontal- to planar cross-bedded, and fine-grained to very fine-grained. The shale is commonly bioturbated, and the siltstone and mudstone are massive to lenticular-bedded. Sandstones are shades of gray, siltstones are dark gray, and shales are dark gray to greenish-gray to maroon. Thickness ranges from 20 to 60 ft (6.1 to 18.3 m). The Reelsville Limestone is generally a single bed of limestone but can consist of several beds of approximately equal amounts of orange-tan lime-mudstone, orange-tan fossiliferous sandy wackestone to packstone, and sandy orange-tan oolitic grainstone. Thickness ranges from 2 to 14 ft (0.6 to 4.3 m). The Sample Formation is a wavy- to cross-bedded, fine-grained to very fine-grained sandstone that can also be ripple-bedded or massive. Color ranges from orange to yellowish-gray or tannish-gray. Cross-bedded sandstones tend to be coarser, consisting of grain sizes up to medium-grain. The remainder of the formation is a variable combination of green and maroon mudstone, orangish-brown to dark gray shale and dark gray siltstone, often seen at the top of the formation. Thickness ranges from 15 to 53 ft (4.6 to 16.2 m). The Beaver Bend Limestone consists of peloidal and fossiliferous grainstone to fossiliferous packstone with occasional argillaceous limestone beds. Recognizable fossils include crinoids and occasional bryozoans and brachiopods. Color is variable from yellow-tan-gray to medium pinkish-gray to dark brown-gray or dark gray. Thickness ranges from 10 to 15 ft (3 to 4.6 m). The Bethel Formation can either be dominantly sandstone or siltstone, depending on locality. The siltstone consists of green-gray to dark gray siltstone, occasionally fossiliferous and with thin calcareous laminations. The sandstone is wavy- and ripple-bedded to cross-bedded, fine-grained to very fine-grained sandstone, which is occasionally nonstratified with abundant rootlet compressions and common iron staining. Occasionally, heavily cross-bedded, fine-grained sandstones can be found near the base. Sandstones range from light to dark gray. Massive and bioturbated dark gray mudstone can be locally prominent. Thin, discontinuous coal beds can either be present near the top or toward the base of the formation. Thickness ranges from 15 to 37 ft (4.6 to 11.3 m)."
   },
   {
     "symbol": "Mp/Msg",
     "rgb": [115, 131, 175],
     "formation": "Blue River Group (Mississippian; Chesterian, Valmeyeran)",
     "description": "(Undivided) Paoli Limestone and Ste. Genevieve Limestone",
-    "writeup": "Dominantly fossiliferous packstone to grainstone, variably oolitic and micritic throughout with minor occurrences of green-gray calcareous shale."
+    "writeup": "Dominantly fossiliferous packstone to grainstone, variably oolitic and micritic throughout with minor occurrences of green-gray calcareous shale. The Paoli Limestone is buff to medium pinkish-gray, fossiliferous packstone to grainstone, and can be oolitic in the upper portion. Fossils include crinoids and brachiopods, with blastoids being very abundant in some localities in the upper part of the formation. Occasionally one or two thin, limestone-clast breccia beds are present in addition to minor lime mudstone, fossiliferous wackestone, siltstone, and quartz sandstone. The lower part often consists of green-gray calcareous shale, and locally, the basal unit is a fine-grained sandstone with calcite cement. Thickness ranges from 13 to 35 ft (3.9 to 10.7 m). The Ste. Genevieve Limestone ranges between 25 and 149 ft (7.6 to 45.4 m) and can be informally divided into four subunits, in descending order: breccia, oolitic grainstone, cross-bedded grainstone, and fossiliferous packstone to grainstone. A discontinuous yellowish- to greenish-gray, limestone-clast breccia bed ranging from a few inches to 2 ft (0.08 to 0.6 m) in thickness at the top of the Ste. Genevieve is referred to as the Bryantsville Breccia Bed (Malott, 1952; Shaver and others, 1986). Below the breccia is massive to cross-bedded oolitic to fossiliferous grainstone. Additional beds of fossiliferous packstone, wackestone, and lime mudstone are present in variable proportions. At a few localities, the grainstone is a minor constituent, and instead, a massive, fossiliferous packstone or fossiliferous wackestone is dominant. Recognizable fossils are crinoids and brachiopods. All lithologies range in color from light tannish-gray to light gray. This subunit ranges from 18 to 75 ft (5.5 to 22.9 m). The next subunit is a generally light- to medium-gray, horizontal- to cross-bedded grainstone with abundant rounded quartz grains. Thickness ranges from 4 to 17 ft (1.2 to 5.2 m). The lowermost subunit is a massive fossiliferous packstone to grainstone with brachiopods, crinoids, and occasional gastropods. Where grainstone is present, it is often cross-bedded. Wackestone, lime mudstone, and argillaceous limestone can be locally abundant. Color is light to medium gray. Thickness ranges from 2 to 49 ft (0.6 to 14.9 m) but is commonly 20 to 30 ft (6.1 to 9.1 m). A persistent chert horizon, known as the Lost River Chert Bed (Droste and Carpenter, 1990), typically occurs in the lower 20 to 15 ft (6.1 to 4.6 m)."
   },
   {
     "symbol": "Msl",
     "rgb": [100, 126, 153],
     "formation": "Blue River Group (Mississippian; Chesterian, Valmeyeran)",
     "description": "St. Louis Limestone",
-    "writeup": "Argillaceous to micritic dolostone and limestone beds common throughout with occasional fossiliferous and peloidal wackestone to grainstone beds, along with thin chert beds and nodules."
+    "writeup": "Argillaceous to micritic dolostone and limestone beds common throughout with occasional fossiliferous and peloidal wackestone to grainstone beds, along with thin chert beds and nodules present. The upper half is dominantly horizontal-bedded fossiliferous packstone to wackestone with occasional dolostone and lime mudstones with scattered chert nodules. The bottom half is generally massive-bedded fossiliferous packstone or a bioturbated argillaceous limestone, locally dolomitic. The upper and lower halves are separated by a marker bed, which consists of one to two horizons up to 5 ft (1.5 m) in thickness of silicified rugose coral, Acrocyathus proliferum. The carbonate rocks are often bioturbated and bedding can be horizontal to massive. Occasionally, thin breccia beds, sometimes with dark gray chert nodules, can occur. Seams of gypsum/anhydrite (Droste and Carpenter, 1990) up to 1 inch thick are common throughout. The color varies throughout the formation, from light to medium brownish-gray to medium gray. Thickness ranges from 104 to 150 ft (16.5 to 45.7 m)."
   },
   {
     "symbol": "Msn",
     "rgb": [126, 159, 196],
     "formation": "Sanders Group (Mississippian; Valmeyeran)",
     "description": "(Undivided) Salem Limestone, Harrodsburg Limestone, and Ramp Creek Formation",
-    "writeup": "Horizontal- to planar and trough crossbedded fossiliferous grainstone beds with dolostone beds interspersed with chert layers, and geodes toward the base."
+    "writeup": "Horizontal- to planar and trough cross-bedded fossiliferous grainstone beds with dolostone beds interspersed with chert layers, and geodes being common toward the base. The group consists of three named formations: the Salem Limestone, the Harrodsburg Limestone, and the Ramp Creek Formation. Group thickness ranges from 120 to 186 ft (36.6 to 56.7 m). The Salem Limestone dominantly consists of grainstone, which can be horizontal- or planar and trough cross-bedded. Horizontal-bedded fossiliferous packstones and argillaceous limestones can form one-third to one-quarter of this formation. Occasional tan-brown dolostone beds can be present in the upper part of the formation. Fossil assemblage includes ostracods, gastropods, bryozoans, crinoids, brachiopods, corals, and foraminifera. Coated grains and ooids can be locally abundant. Color ranges from light tan-gray or light gray to medium and dark gray. Thickness in the mapped area ranges from 24 to 86 ft (17.1 to 26.2 m). The Harrodsburg Limestone is composed of an argillaceous limestone, horizontal- or trough cross-bedded fossiliferous grainstone to packstone, and dolostone. Large fronds of fenestrate bryozoans are dominant in the upper part of the formation, while crinoids and brachiopods become more abundant downsection. Color varies from light tannish-gray to light gray and medium gray. Abundant glauconite pellets are common throughout, which gives some units a green-gray hue. Geodes occur near the base of the unit. Thickness ranges from 30 to 60 ft (9.1 to 18.3 m). The Ramp Creek Formation is primarily an argillaceous limestone and dolostone with occasional beds of fossiliferous wackestone to grainstone. This formation contains abundant siliceous geodes. Chert is common and occurrences increase toward the southeast, where individual beds collectively make up almost one-third of the Ramp Creek Formation and the chert beds can be as much as 12 ft (3.7 m) thick (observed in southern Harrison County). The chert can be medium gray, nodular, or massively bedded, and often appears as light gray to almost white fossiliferous packstones and grainstones that have undergone silica replacement. Glauconite pellets are common, giving parts of this formation a greenish-gray color, while the rest of this formation is medium- to dark brownish-gray. Fossil assemblage of the Ramp Creek Formation primarily includes crinoid fragments, lesser amounts of bryozoan fragments, and rare occurrences of Syringopora and rugose corals. Thickness ranges from 47 to 106 ft (14.3 to 32.3 m). The Ramp Creek and Muldraugh Formations are lateral equivalents, but both have been mapped as the Ramp Creek Formation due to the limited exposure of the Muldraugh Formation in the mapped area."
   },
   {
     "symbol": "Mb",
     "rgb": [155, 188, 224],
     "formation": "Borden Group (Mississippian; Valmeyeran)",
     "description": "(Undivided) Edwardsville Formation and Spickert Knob Formation",
-    "writeup": "Very fine grain silty sandstone, siltstone, and shale, fining downward with discontinuous impure fossiliferous carbonate lenses."
+    "writeup": "Very fine-grained silty sandstone, siltstone, and shale, fining downward with discontinuous impure fossiliferous carbonate lenses. The Borden Group consists of three named formations listed in descending stratigraphic order: the Edwardsville Formation, Spickert Knob Formation, and New Providence Shale. The New Providence Shale is not exposed in the mapped area. Thickness of the group ranges from 315 to 405 ft (96.0 to 123.4 m). The Edwardsville Formation is predominantly a tan to light brown sandstone, siltstone, and sandy shale fining downsection, containing vertical and horizontal burrows, interbedded with occasional light brown silty limestone or dolostone. Siliceous geodes have been observed in the lower part of the formation. Discontinuous, impure limestone lenses contain abundant disarticulated echinoderms and brachiopods. The Floyds Knob Limestone Member marks the base of the Edwardsville Formation and consists of a 1- to 6-ft-thick bed of a brick-red, ferruginous, fossiliferous limestone containing ooids, well-preserved brachiopods, and bryozoan fragments. This member can be either a continuous grainstone bed or it could consist of several 1- to 2-ft-thick red packstone beds separated by gray calcareous siltstone or shale. Thickness of the Edwardsville Formation ranges from 90 to 130 ft (27.4 to 39.6 m). The Spickert Knob Formation is primarily a blue-gray to olive-gray siltstone fining downsection to a silty shale with ubiquitous burrows throughout. Siderite nodules several inches in diameter, arranged in layers, exist within the formation, though become less prominent toward the southeast portion of the mapping area. Occasionally, large vugs, several inches in diameter containing pink dolomitic crystals, can be seen downsection where this formation is exposed along the escarpment facing the Ohio River. Thickness ranges from 225 to 275 ft (68.6 to 83.8 m)."
   }
 ]
