@@ -1,5 +1,5 @@
 // tools.js — Cross Section Tool
-// Links to existing KMZ loader and selects boring markers by click.
+// Selects KMZ boring markers; pauses Map Viewer identify while selecting.
 
 (function () {
   'use strict';
@@ -23,7 +23,7 @@
         <h3 style="margin:0 0 8px 0;">Cross Section</h3>
         <p style="color:#555; margin:0 0 10px 0;">
           Add a .kmz of borings, then click the markers on the map in order.
-          Labels (RB-1, etc.) are read automatically.
+          Labels (RB-1, etc.) are read automatically. Identify is paused while selecting.
         </p>
 
         <div style="margin-bottom:10px;">
@@ -84,7 +84,6 @@
   };
 
   function bindUI() {
-    // Re-use the existing loadKMZ if it has been exposed; otherwise fall back
     document.getElementById('cs-add-kmz').addEventListener('click', () => {
       document.getElementById('cs-kmz-file').click();
     });
@@ -94,9 +93,9 @@
       if (typeof window.loadKMZ === 'function') {
         window.loadKMZ(file);
       } else {
-        alert('KMZ loader not exposed yet. Add this one line near the end of loadKMZ in map_tools.html:\\nwindow.loadKMZ = loadKMZ;');
+        alert('Expose loadKMZ first:\\nwindow.loadKMZ = loadKMZ;');
       }
-      e.target.value = ''; // allow re-selecting same file
+      e.target.value = '';
     });
 
     document.getElementById('cs-mode').addEventListener('change', e => cs.mode = e.target.value);
@@ -105,17 +104,27 @@
     document.getElementById('cs-start-sta').addEventListener('change', e => cs.startingStation = parseFloat(e.target.value) || 0);
 
     document.getElementById('cs-select-mode').addEventListener('click', () => {
-      cs.selecting = true;
-      document.getElementById('cs-plot-status').textContent = 'Click KMZ boring markers on the map…';
-      if (window.map && !window._csClickBound) {
-        window.map.on('click', onMapClickForBoring);
-        window._csClickBound = true;
+      cs.selecting = !cs.selecting;
+      window.csSelecting = cs.selecting;   // flag the main identify handler can check
+      const btn = document.getElementById('cs-select-mode');
+      if (cs.selecting) {
+        btn.textContent = 'Selecting… (click again to stop)';
+        document.getElementById('cs-plot-status').textContent = 'Identify paused. Click KMZ markers…';
+        if (window.map && !window._csClickBound) {
+          window.map.on('click', onMapClickForBoring);
+          window._csClickBound = true;
+        }
+      } else {
+        btn.textContent = 'Click borings on map to add';
+        document.getElementById('cs-plot-status').textContent = 'Selection paused.';
       }
     });
 
     document.getElementById('cs-clear').addEventListener('click', () => {
       cs.borings = [];
       cs.selecting = false;
+      window.csSelecting = false;
+      document.getElementById('cs-select-mode').textContent = 'Click borings on map to add';
       renderBoringList();
       clearPlot();
     });
@@ -130,24 +139,27 @@
     const marker = findKMZMarkerNear(e.latlng);
     if (marker) {
       addBoringFromMarker(marker);
+      // Stop further handling if possible
+      if (e.originalEvent) {
+        L.DomEvent.stopPropagation(e.originalEvent);
+      }
     }
   }
 
-  function findKMZMarkerNear(latlng, maxMeters = 40) {
+  function findKMZMarkerNear(latlng, maxMeters = 80) {
     if (!window.map || !window.layerDefs) return null;
     let best = null;
     let bestDist = maxMeters;
     Object.keys(window.layerDefs).forEach(id => {
       if (!id.startsWith('kmz-')) return;
       const def = window.layerDefs[id];
-      if (!def.layer || !window.map.hasLayer(def.layer)) return;
+      if (!def || !def.layer || !window.map.hasLayer(def.layer)) return;
       def.layer.eachLayer(layer => {
-        if (layer.getLatLng && layer.getTooltip) {
-          const d = window.map.distance(latlng, layer.getLatLng());
-          if (d < bestDist) {
-            bestDist = d;
-            best = layer;
-          }
+        if (!layer.getLatLng) return;
+        const d = window.map.distance(latlng, layer.getLatLng());
+        if (d < bestDist) {
+          bestDist = d;
+          best = layer;
         }
       });
     });
@@ -155,14 +167,17 @@
   }
 
   function addBoringFromMarker(marker) {
-    const name = marker.getTooltip() ? marker.getTooltip().getContent() : ('B-' + (cs.borings.length + 1));
-    // Avoid duplicates
-    if (cs.borings.some(b => b.name === name && b.latlng.equals(marker.getLatLng()))) return;
+    let name = 'B-' + (cs.borings.length + 1);
+    if (marker.getTooltip && marker.getTooltip()) {
+      name = marker.getTooltip().getContent() || name;
+    }
+    const ll = marker.getLatLng();
+    if (cs.borings.some(b => b.name === name && b.latlng.equals(ll))) return;
 
     const boring = {
       id: Date.now() + Math.random(),
       name: name,
-      latlng: marker.getLatLng(),
+      latlng: ll,
       station: cs.startingStation,
       groundElev: null,
       totalDepth: 20,
@@ -170,7 +185,7 @@
     };
     cs.borings.push(boring);
     renderBoringList();
-    document.getElementById('cs-plot-status').textContent = 'Added ' + name + '. Click next boring or Generate Profile.';
+    document.getElementById('cs-plot-status').textContent = 'Added ' + name;
   }
 
   function renderBoringList() {
@@ -272,31 +287,33 @@
     ctx.fillStyle = '#333';
     ctx.font = '12px Tahoma';
     ctx.fillText(`Horiz: 1" = ${cs.hScale}'   Vert: 1" = ${cs.vScale}'   (${cs.mode})`, 10, 16);
-    document.getElementById('cs-plot-status').textContent = 'Profile generated. CSV ready; SVG next.';
+    document.getElementById('cs-plot-status').textContent = 'Profile generated.';
   }
 
   function ensureStations() {
-    if (cs.mode === 'straight' || cs.borings.some(b => b.station === cs.startingStation && cs.borings.indexOf(b) > 0)) {
-      let cum = cs.startingStation;
-      for (let i = 0; i < cs.borings.length; i++) {
-        if (i === 0) {
-          cs.borings[i].station = cum;
+    let cum = cs.startingStation;
+    for (let i = 0; i < cs.borings.length; i++) {
+      if (i === 0) {
+        cs.borings[i].station = cum;
+      } else {
+        const prev = cs.borings[i - 1].latlng;
+        const curr = cs.borings[i].latlng;
+        let dist = 0;
+        if (window.turf && prev && curr) {
+          const line = turf.lineString([[prev.lng, prev.lat], [curr.lng, curr.lat]]);
+          dist = turf.length(line, { units: 'feet' });
+        } else if (window.map) {
+          dist = window.map.distance(prev, curr) * 3.28084;
         } else {
-          const prev = cs.borings[i - 1].latlng;
-          const curr = cs.borings[i].latlng;
-          let dist = 0;
-          if (window.turf && prev && curr) {
-            const line = turf.lineString([[prev.lng, prev.lat], [curr.lng, curr.lat]]);
-            dist = turf.length(line, { units: 'feet' });
-          } else {
-            dist = window.map ? window.map.distance(prev, curr) * 3.28084 : 100; // meters to feet
-          }
-          cum += dist;
+          dist = 100;
+        }
+        cum += dist;
+        if (cs.mode === 'straight' || !cs.borings[i].station) {
           cs.borings[i].station = Math.round(cum);
         }
       }
-      renderBoringList();
     }
+    renderBoringList();
   }
 
   function clearPlot() {
@@ -317,7 +334,7 @@
   }
 
   function exportSVG() {
-    alert('True-scale 11×17 SVG export is the next concrete step. CSV is ready now.');
+    alert('True-scale 11×17 SVG is next. CSV works now.');
   }
 
   function downloadText(text, filename, mime) {

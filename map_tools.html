@@ -4020,6 +4020,7 @@ function pointInLayer(latlng, layer) {
 
 // CLICK HANDLER
 map.on('click', function (e) { // CLICK HANDLER
+  if (window.csSelecting) return;
     clearHighlight();
   const hits = [];
 
