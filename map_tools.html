@@ -5376,6 +5376,10 @@ document.querySelectorAll('.tab[data-mode]').forEach(tab => {
   });
 });
 </script>
-<script src="tools.js"></script>
+<script>
+  var s = document.createElement('script');
+  s.src = 'tools.js?v=' + Date.now();
+  document.body.appendChild(s);
+</script>
 </body>
 </html>
