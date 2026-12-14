@@ -4020,7 +4020,7 @@ function pointInLayer(latlng, layer) {
 
 // CLICK HANDLER
 map.on('click', function (e) { // CLICK HANDLER
-  if (window.csSelecting) return;
+if (window.currentMode === 'tools' || window.csSelecting) return;// don't identify when in tools mode or selecting a cross-section
     clearHighlight();
   const hits = [];
 
@@ -5343,6 +5343,8 @@ active.forEach(id => {
 document.querySelectorAll('.tab[data-mode]').forEach(tab => {
   tab.addEventListener('click', () => {
     const mode = tab.dataset.mode;
+    window.currentMode = mode;          // ← add this
+    // ... rest unchanged
 
     // Update active tab styling
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
