@@ -1663,7 +1663,19 @@ jasperTellCity: {
     load: loadDaviessLoess,
     group: 'Soils',
     layer: null,
-    opacity: 0.75,
+    opacity: 1,
+    source: {
+      label: 'Yeh (1984)',
+      url: 'https://docs.lib.purdue.edu/jtrp/1449/'
+    }
+  },
+    daviessEng: {
+    name: 'Engineering Soils (Overlay)',
+    lazy: true,
+    load: loadDaviessEng,
+    group: 'Soils',
+    layer: null,
+    opacity: 1,
     source: {
       label: 'Yeh (1984)',
       url: 'https://docs.lib.purdue.edu/jtrp/1449/'
@@ -2328,7 +2340,17 @@ const overlaySheets = {
     daviessLoess: {
     title: 'Loess Thickness — Daviess County',
     unitsUrl: 'daviess_loess_units.json',
-    note: 'The thickness ranges and labels are drawn on the map itself. A unit list is not yet available.',
+    note: 'The thickness ranges and labels are drawn on the map itself.',
+    disclaimer: 'Modified for web use from Yeh (1984). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Yeh (1984)',
+      url: 'https://docs.lib.purdue.edu/jtrp/1449/'
+    }
+  },
+    daviessEng: {
+    title: 'Engineering Soils — Daviess County',
+    unitsUrl: 'daviess_eng_units.json',
+    note: 'The units and labels are on the map itself.',
     disclaimer: 'Modified for web use from Yeh (1984). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
     source: {
       label: 'Yeh (1984)',
@@ -2622,6 +2644,12 @@ async function loadJasperTellCity() {
 }
 async function loadDaviessLoess() {
   return loadGeoTiffOverlay('daviessLoess', 'daviess_isopachous_loess.tif');
+}
+async function loadDaviessEng() {
+  return loadGeoTiffOverlay('daviessEng', [
+    'Daviess_eng_T.tif',
+    'Daviess_eng_B.tif'
+  ]);
 }
 //Glacial Loader
 async function loadGlacial() {
@@ -3861,6 +3889,7 @@ async function addLayer(id) {
   if (id === 'louisville250k') await loadLouisville250k();
   if (id === 'jasperTellCity') await loadJasperTellCity();
   if (id === 'daviessLoess') await loadDaviessLoess();
+  if (id === 'daviessEng') await loadDaviessEng();
 
 
   const def = layerDefs[id];
@@ -4939,6 +4968,7 @@ if (map.hasLayer(lidarHS)) {
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
+        <div class="basemap-item" data-add="daviessEng">Daviess Co. Engineering Soils Map Overlay (1984)</div>
         <div class="basemap-item" data-add="daviessLoess">Daviess Co. Loess Thickness (Overlay)</div>
         <div class="basemap-item" data-add="soils">SSURGO Soil Map Units</div>
 
