@@ -1,20 +1,19 @@
-// tools.js — Cross Section Tool groundwork for Old Indiana Map Tools sandbox
-// Standard engineering practice: user-defined scales, stationing, 11x17-oriented plot.
+// tools.js — Cross Section Tool
+// Links to existing KMZ loader and selects boring markers by click.
 
 (function () {
   'use strict';
 
-  // Shared state for the tool
   const cs = {
-    borings: [],          // ordered list of selected borings
-    hScale: 20,           // horizontal: 1" = X ft
-    vScale: 5,            // vertical: 1" = X ft
-    paper: '11x17',       // target paper
-    mode: 'station',      // 'station' or 'straight'
-    startingStation: 0    // optional starting station in feet
+    borings: [],
+    hScale: 20,
+    vScale: 5,
+    paper: '11x17',
+    mode: 'station',
+    startingStation: 0,
+    selecting: false
   };
 
-  // Called from the Tools tab handler in map_tools.html
   window.initCrossSectionTool = function () {
     const sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
@@ -23,9 +22,14 @@
       <div id="cs-panel" style="padding:8px; font-size:13px; height:100%; overflow:auto;">
         <h3 style="margin:0 0 8px 0;">Cross Section</h3>
         <p style="color:#555; margin:0 0 10px 0;">
-          Select borings on the map (KMZ labels already present). Enter depths / SS bottoms and stationing.
-          Scales follow standard practice for 11×17 overlay.
+          Add a .kmz of borings, then click the markers on the map in order.
+          Labels (RB-1, etc.) are read automatically.
         </p>
+
+        <div style="margin-bottom:10px;">
+          <button id="cs-add-kmz" style="width:100%; padding:6px; margin-bottom:6px;">Add .kmz</button>
+          <input type="file" id="cs-kmz-file" accept=".kmz,.kml" style="display:none;">
+        </div>
 
         <div style="margin-bottom:10px;">
           <label>Mode:</label>
@@ -51,12 +55,12 @@
         </div>
 
         <div style="margin-bottom:8px;">
-          <button id="cs-add-from-map" style="margin-right:6px;">Add next map click as boring</button>
-          <button id="cs-clear">Clear selection</button>
+          <button id="cs-select-mode">Click borings on map to add</button>
+          <button id="cs-clear" style="margin-left:6px;">Clear selection</button>
         </div>
 
         <div id="cs-boring-list" style="border:1px solid #999; background:#fff; min-height:80px; max-height:220px; overflow:auto; margin-bottom:10px; padding:4px;">
-          <em style="color:#888;">No borings selected yet. Click the button above then click KMZ points on the map.</em>
+          <em style="color:#888;">No borings selected. Add a KMZ then click markers.</em>
         </div>
 
         <div style="margin-bottom:10px;">
@@ -71,43 +75,47 @@
         </div>
 
         <p style="font-size:11px; color:#777; margin-top:8px;">
-          Sandbox build. Scales, stationing, and 11×17 export follow normal geotech practice so the plot can be overlaid on plans in PowerPoint or similar.
+          Sandbox. Scales and stationing follow standard practice for 11×17 overlay on plans.
         </p>
       </div>
     `;
 
-    bindCrossSectionUI();
+    bindUI();
   };
 
-  function bindCrossSectionUI() {
-    document.getElementById('cs-mode').addEventListener('change', e => {
-      cs.mode = e.target.value;
+  function bindUI() {
+    // Re-use the existing loadKMZ if it has been exposed; otherwise fall back
+    document.getElementById('cs-add-kmz').addEventListener('click', () => {
+      document.getElementById('cs-kmz-file').click();
     });
-    document.getElementById('cs-hscale').addEventListener('change', e => {
-      cs.hScale = parseFloat(e.target.value) || 20;
-    });
-    document.getElementById('cs-vscale').addEventListener('change', e => {
-      cs.vScale = parseFloat(e.target.value) || 5;
-    });
-    document.getElementById('cs-start-sta').addEventListener('change', e => {
-      cs.startingStation = parseFloat(e.target.value) || 0;
+    document.getElementById('cs-kmz-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof window.loadKMZ === 'function') {
+        window.loadKMZ(file);
+      } else {
+        alert('KMZ loader not exposed yet. Add this one line near the end of loadKMZ in map_tools.html:\\nwindow.loadKMZ = loadKMZ;');
+      }
+      e.target.value = ''; // allow re-selecting same file
     });
 
-    document.getElementById('cs-add-from-map').addEventListener('click', () => {
-      // Temporary: next map click captures a point. In full version this will
-      // specifically target the loaded KMZ layer markers and read their labels.
-      if (window.map) {
-        const handler = function (e) {
-          window.map.off('click', handler);
-          addBoringFromLatLng(e.latlng);
-        };
-        window.map.on('click', handler);
-        document.getElementById('cs-plot-status').textContent = 'Click a boring point on the map…';
+    document.getElementById('cs-mode').addEventListener('change', e => cs.mode = e.target.value);
+    document.getElementById('cs-hscale').addEventListener('change', e => cs.hScale = parseFloat(e.target.value) || 20);
+    document.getElementById('cs-vscale').addEventListener('change', e => cs.vScale = parseFloat(e.target.value) || 5);
+    document.getElementById('cs-start-sta').addEventListener('change', e => cs.startingStation = parseFloat(e.target.value) || 0);
+
+    document.getElementById('cs-select-mode').addEventListener('click', () => {
+      cs.selecting = true;
+      document.getElementById('cs-plot-status').textContent = 'Click KMZ boring markers on the map…';
+      if (window.map && !window._csClickBound) {
+        window.map.on('click', onMapClickForBoring);
+        window._csClickBound = true;
       }
     });
 
     document.getElementById('cs-clear').addEventListener('click', () => {
       cs.borings = [];
+      cs.selecting = false;
       renderBoringList();
       clearPlot();
     });
@@ -117,35 +125,60 @@
     document.getElementById('cs-export-svg').addEventListener('click', exportSVG);
   }
 
-  function addBoringFromLatLng(latlng) {
-    // Placeholder: in the real tool we will look up the KMZ marker under the click
-    // and pull its label (RB-1, etc.). For groundwork we accept the coordinate
-    // and let the user name it.
-    const name = prompt('Boring label (from KMZ, e.g. RB-1):', 'RB-' + (cs.borings.length + 1));
-    if (!name) return;
+  function onMapClickForBoring(e) {
+    if (!cs.selecting) return;
+    const marker = findKMZMarkerNear(e.latlng);
+    if (marker) {
+      addBoringFromMarker(marker);
+    }
+  }
+
+  function findKMZMarkerNear(latlng, maxMeters = 40) {
+    if (!window.map || !window.layerDefs) return null;
+    let best = null;
+    let bestDist = maxMeters;
+    Object.keys(window.layerDefs).forEach(id => {
+      if (!id.startsWith('kmz-')) return;
+      const def = window.layerDefs[id];
+      if (!def.layer || !window.map.hasLayer(def.layer)) return;
+      def.layer.eachLayer(layer => {
+        if (layer.getLatLng && layer.getTooltip) {
+          const d = window.map.distance(latlng, layer.getLatLng());
+          if (d < bestDist) {
+            bestDist = d;
+            best = layer;
+          }
+        }
+      });
+    });
+    return best;
+  }
+
+  function addBoringFromMarker(marker) {
+    const name = marker.getTooltip() ? marker.getTooltip().getContent() : ('B-' + (cs.borings.length + 1));
+    // Avoid duplicates
+    if (cs.borings.some(b => b.name === name && b.latlng.equals(marker.getLatLng()))) return;
 
     const boring = {
-      id: Date.now(),
-      name: name.trim(),
-      latlng: latlng,
-      station: cs.startingStation,   // user will edit
-      groundElev: null,              // to be sampled from DEM
+      id: Date.now() + Math.random(),
+      name: name,
+      latlng: marker.getLatLng(),
+      station: cs.startingStation,
+      groundElev: null,
       totalDepth: 20,
-      ssBottoms: [2.5, 5, 7.5, 10, 12.5, 15, 20]  // example
+      ssBottoms: [2.5, 5, 7.5, 10, 12.5, 15, 20]
     };
-
     cs.borings.push(boring);
     renderBoringList();
-    document.getElementById('cs-plot-status').textContent = 'Boring added. Enter station and depths below.';
+    document.getElementById('cs-plot-status').textContent = 'Added ' + name + '. Click next boring or Generate Profile.';
   }
 
   function renderBoringList() {
     const list = document.getElementById('cs-boring-list');
     if (!cs.borings.length) {
-      list.innerHTML = '<em style="color:#888;">No borings selected yet.</em>';
+      list.innerHTML = '<em style="color:#888;">No borings selected. Add a KMZ then click markers.</em>';
       return;
     }
-
     list.innerHTML = cs.borings.map((b, i) => `
       <div style="border-bottom:1px solid #ddd; padding:4px 2px; margin-bottom:4px;">
         <strong>${b.name}</strong>
@@ -178,26 +211,20 @@
       alert('Select at least two borings.');
       return;
     }
-
-    // Basic stationing: if user has not entered stations, compute cumulative
-    // straight-line distance as a fallback (Turf is available on the page).
     ensureStations();
-
     const canvas = document.getElementById('cs-canvas');
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Simple scale calculation for on-screen preview
-    // Real 11x17 export will use the user scales directly (1" = X ft)
     const stations = cs.borings.map(b => b.station);
     const minSta = Math.min(...stations);
     const maxSta = Math.max(...stations);
     const elevs = [];
     cs.borings.forEach(b => {
       if (b.groundElev != null) elevs.push(b.groundElev);
-      b.ssBottoms.forEach(d => {
+      (b.ssBottoms || []).forEach(d => {
         if (b.groundElev != null) elevs.push(b.groundElev - d);
       });
     });
@@ -208,14 +235,9 @@
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
-    function x(sta) {
-      return padL + ((sta - minSta) / (maxSta - minSta || 1)) * plotW;
-    }
-    function y(elev) {
-      return padT + ((maxElev - elev) / (maxElev - minElev || 1)) * plotH;
-    }
+    function x(sta) { return padL + ((sta - minSta) / (maxSta - minSta || 1)) * plotW; }
+    function y(elev) { return padT + ((maxElev - elev) / (maxElev - minElev || 1)) * plotH; }
 
-    // Ground surface
     ctx.beginPath();
     cs.borings.forEach((b, i) => {
       const px = x(b.station);
@@ -226,11 +248,10 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // SS bottoms
     cs.borings.forEach(b => {
       const px = x(b.station);
       if (b.groundElev == null) return;
-      b.ssBottoms.forEach((d, si) => {
+      (b.ssBottoms || []).forEach((d, si) => {
         const elev = b.groundElev - d;
         const py = y(elev);
         ctx.beginPath();
@@ -243,22 +264,19 @@
         ctx.font = '10px Tahoma';
         ctx.fillText('SS' + (si + 1), px + 6, py + 3);
       });
-      // boring label
       ctx.fillStyle = '#000';
       ctx.font = 'bold 11px Tahoma';
       ctx.fillText(b.name, px - 10, y(b.groundElev) - 6);
     });
 
-    // Axes labels
     ctx.fillStyle = '#333';
     ctx.font = '12px Tahoma';
     ctx.fillText(`Horiz: 1" = ${cs.hScale}'   Vert: 1" = ${cs.vScale}'   (${cs.mode})`, 10, 16);
-    document.getElementById('cs-plot-status').textContent = 'Profile generated (preview). Use Export for 11×17 SVG.';
+    document.getElementById('cs-plot-status').textContent = 'Profile generated. CSV ready; SVG next.';
   }
 
   function ensureStations() {
-    if (cs.mode === 'straight' || cs.borings.some(b => !b.station)) {
-      // Compute cumulative distance with Turf if available
+    if (cs.mode === 'straight' || cs.borings.some(b => b.station === cs.startingStation && cs.borings.indexOf(b) > 0)) {
       let cum = cs.startingStation;
       for (let i = 0; i < cs.borings.length; i++) {
         if (i === 0) {
@@ -271,13 +289,10 @@
             const line = turf.lineString([[prev.lng, prev.lat], [curr.lng, curr.lat]]);
             dist = turf.length(line, { units: 'feet' });
           } else {
-            // rough fallback
-            dist = 100;
+            dist = window.map ? window.map.distance(prev, curr) * 3.28084 : 100; // meters to feet
           }
           cum += dist;
-          if (!cs.borings[i].station || cs.mode === 'straight') {
-            cs.borings[i].station = Math.round(cum);
-          }
+          cs.borings[i].station = Math.round(cum);
         }
       }
       renderBoringList();
@@ -286,10 +301,7 @@
 
   function clearPlot() {
     const canvas = document.getElementById('cs-canvas');
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
+    if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
     const status = document.getElementById('cs-plot-status');
     if (status) status.textContent = 'Profile will appear here';
   }
@@ -297,24 +309,15 @@
   function exportCSV() {
     if (!cs.borings.length) return;
     ensureStations();
-    let csv = 'Station,Boring,GroundElev,SS_Bottoms\n';
+    let csv = 'Station,Boring,GroundElev,SS_Bottoms\\n';
     cs.borings.forEach(b => {
-      csv += `${b.station},"${b.name}",${b.groundElev ?? ''},"${b.ssBottoms.join(';')}"\n`;
+      csv += `${b.station},"${b.name}",${b.groundElev ?? ''},"${(b.ssBottoms || []).join(';')}"\\n`;
     });
     downloadText(csv, 'cross-section.csv', 'text/csv');
   }
 
   function exportSVG() {
-    // Groundwork for true scale 11x17 SVG.
-    // 11x17 landscape usable area ~ 16" x 10" after margins.
-    // Pixel or user-unit conversion: 1 inch = 96 CSS px is common for screen,
-    // but for print we can emit an SVG with explicit width/height in inches
-    // or a viewBox that maps 1 unit = 1 ft scaled by the user factors.
-    alert('SVG export for true-scale 11×17 is the next step. Preview is on the canvas. CSV is ready for Excel.');
-    // Placeholder — full implementation will build an SVG with:
-    // width = (maxSta - minSta) / hScale   inches
-    // height = (maxElev - minElev) / vScale inches
-    // then place ground line and SS ticks accordingly.
+    alert('True-scale 11×17 SVG export is the next concrete step. CSV is ready now.');
   }
 
   function downloadText(text, filename, mime) {
@@ -326,6 +329,5 @@
     URL.revokeObjectURL(a.href);
   }
 
-  // Expose for debugging in the sandbox
   window.csTool = cs;
 })();

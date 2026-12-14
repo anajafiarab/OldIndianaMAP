@@ -3994,6 +3994,10 @@ async function addLayer(id) {
     addLayer(id);
     document.getElementById('active-layers-btn').click();
   }
+ //For tools
+  window.loadKMZ = loadKMZ;
+window.layerDefs = layerDefs;
+window.map = map;
   // Identify → Legend panel
 let highlight = null;
 
