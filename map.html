@@ -1657,6 +1657,18 @@ jasperTellCity: {
     url: 'https://doi.org/10.14434/ijes.v6i1.37575'
   }
 },
+  daviessLoess: {
+    name: 'Loess Thickness (Overlay)',
+    lazy: true,
+    load: loadDaviessLoess,
+    group: 'Soils',
+    layer: null,
+    opacity: 0.75,
+    source: {
+      label: 'Yeh (1984)',
+      url: 'https://docs.lib.purdue.edu/jtrp/1449/'
+    }
+  },
 
 };
 
@@ -2312,6 +2324,16 @@ const overlaySheets = {
       label: 'Tripp et al. (2024)',
       url: 'https://doi.org/10.14434/ijes.v6i1.37575'
     }
+  },
+    daviessLoess: {
+    title: 'Loess Thickness — Daviess County',
+    unitsUrl: 'daviess_loess_units.json',
+    note: 'The thickness ranges and labels are drawn on the map itself. A unit list is not yet available.',
+    disclaimer: 'Modified for web use from Yeh (1984). This map was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original work for the intended use and the full explanation of the units.',
+    source: {
+      label: 'Yeh (1984)',
+      url: 'https://docs.lib.purdue.edu/jtrp/1449/'
+    }
   }
 };
 const overlayUnits = {};
@@ -2597,6 +2619,9 @@ async function loadJasperTellCity() {
     '100K_jasper_tell_city_2024_1_web.tif',
     '100K_jasper_tell_city_2024_2_web.tif'
   ]);
+}
+async function loadDaviessLoess() {
+  return loadGeoTiffOverlay('daviessLoess', 'daviess_isopachous_loess.tif');
 }
 //Glacial Loader
 async function loadGlacial() {
@@ -3835,6 +3860,7 @@ async function addLayer(id) {
   if (id === 'fortWayne250k') await loadFortWayne250k();
   if (id === 'louisville250k') await loadLouisville250k();
   if (id === 'jasperTellCity') await loadJasperTellCity();
+  if (id === 'daviessLoess') await loadDaviessLoess();
 
 
   const def = layerDefs[id];
@@ -4913,6 +4939,7 @@ if (map.hasLayer(lidarHS)) {
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
+        <div class="basemap-item" data-add="daviessLoess">Daviess Co. Loess Thickness (Overlay)</div>
         <div class="basemap-item" data-add="soils">SSURGO Soil Map Units</div>
 
          <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
