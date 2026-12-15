@@ -3991,9 +3991,12 @@ async function addLayer(id) {
       opacity: 1,
       source: { label: 'Local KMZ: ' + file.name, url: '' }
     };
-    addLayer(id);
-    document.getElementById('active-layers-btn').click();
-  }
+addLayer(id);
+
+// Only jump to Active Layers if we’re actually in Map Viewer
+if (window.currentMode !== 'tools') {
+  document.getElementById('active-layers-btn').click();
+}
  //For tools
 window.loadKMZ = loadKMZ;
 window.layerDefs = layerDefs;
