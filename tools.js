@@ -284,18 +284,18 @@ function renderBoringListHTML() {
   if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
 
   return borings.map((b, i) => `
-    <div style="border-bottom:1px solid #ddd; padding:4px 2px; margin-bottom:4px;">
+    <div class="cs-boring-row">
       <strong>${i + 1}. ${b.name}</strong><br>
-      Total depth (ft): 
-      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" style="width:60px;" class="cs-edit"><br>
-      Interval 1: 
-      <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" style="width:50px;" class="cs-edit"> ft 
-      to 
-      <input type="number" data-idx="${i}" data-field="int1To" value="${b.int1To}" step="0.5" style="width:50px;" class="cs-edit"> ft<br>
-      Interval 2: 
-      <input type="number" data-idx="${i}" data-field="int2Size" value="${b.int2Size}" step="0.5" style="width:50px;" class="cs-edit"> ft 
-      (to total depth)<br>
-      <span style="color:#555; font-size:11px;">SS bottoms: ${(b.ssBottoms || []).join(', ') || '—'}</span>
+      Depth
+      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft
+      &nbsp;&nbsp; I1
+      <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
+      to
+      <input type="number" data-idx="${i}" data-field="int1To" value="${b.int1To}" step="0.5" class="cs-edit"> ft<br>
+      I2
+      <input type="number" data-idx="${i}" data-field="int2Size" value="${b.int2Size}" step="0.5" class="cs-edit"> ft
+      (to depth)
+      &nbsp; <span style="color:#555;">SS: ${(b.ssBottoms || []).join(', ') || '—'}</span>
     </div>
   `).join('');
 }

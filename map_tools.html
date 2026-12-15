@@ -501,6 +501,32 @@ html, body {
   background: rgba(255,255,255,0.85) !important;
 }
 
+/* For TOOLS Hide number spinners and keep inputs compact */
+.cs-edit {
+  width: 52px;
+  padding: 1px 4px;
+  font-size: 12px;
+  border: 1px solid #999;
+  -moz-appearance: textfield; /* Firefox */
+  appearance: textfield;      /* standard */
+}
+.cs-edit::-webkit-outer-spin-button,
+.cs-edit::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.cs-boring-row {
+  border-bottom: 1px solid #ddd;
+  padding: 3px 2px 4px 2px;
+  margin-bottom: 2px;
+  line-height: 1.35;
+  font-size: 12px;
+}
+.cs-boring-row strong {
+  display: inline-block;
+  min-width: 70px;
+}
   </style>
 </head>
 <body>
