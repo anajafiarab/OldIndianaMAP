@@ -281,9 +281,20 @@ if (clearBtn) {
 function renderBoringListHTML() {
   const borings = window.csTool.borings;
   if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
+
   return borings.map((b, i) => `
-    <div style="border-bottom:1px solid #ddd; padding:3px 2px;">
-      <strong>${i + 1}. ${b.name}</strong>
+    <div style="border-bottom:1px solid #ddd; padding:4px 2px; margin-bottom:4px;">
+      <strong>${i + 1}. ${b.name}</strong><br>
+      Total depth (ft): 
+      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" style="width:60px;" class="cs-edit"><br>
+      Interval 1: 
+      <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" style="width:50px;" class="cs-edit"> ft 
+      to 
+      <input type="number" data-idx="${i}" data-field="int1To" value="${b.int1To}" step="0.5" style="width:50px;" class="cs-edit"> ft<br>
+      Interval 2: 
+      <input type="number" data-idx="${i}" data-field="int2Size" value="${b.int2Size}" step="0.5" style="width:50px;" class="cs-edit"> ft 
+      (to total depth)<br>
+      <span style="color:#555; font-size:11px;">SS bottoms: ${(b.ssBottoms || []).join(', ') || '—'}</span>
     </div>
   `).join('');
 }
@@ -314,7 +325,24 @@ function renderBoringListHTML() {
     if (svgBtn) svgBtn.onclick = () => {
       alert('True-scale 11×17 SVG comes next. The canvas above is the working preview.');
     };
+    wireBoringEditors();
   }
+
+  function wireBoringEditors() {
+  document.querySelectorAll('.cs-edit').forEach(input => {
+    input.onchange = (e) => {
+      const idx = +e.target.dataset.idx;
+      const field = e.target.dataset.field;
+      const boring = window.csTool.borings[idx];
+      if (!boring) return;
+      boring[field] = parseFloat(e.target.value) || 0;
+      generateSSBottoms(boring);
+      // refresh just the SS text or the whole list
+      document.getElementById('cs-boring-list').innerHTML = renderBoringListHTML();
+      wireBoringEditors();   // re-bind after re-render
+    };
+  });
+}
   function bindKMZMarkers() {
   unbindKMZMarkers();
   if (!window.layerDefs || !window.map) {
@@ -394,13 +422,19 @@ function addBoringFromMarker(marker) {
     return;
   }
 
-  cs.borings.push({
-    name: name,
-    latlng: ll,
-    station: null,
-    groundElev: null,
-    ssBottoms: []
-  });
+cs.borings.push({
+  name: name,
+  latlng: ll,
+  station: null,
+  groundElev: null,
+  totalDepth: 20,          // ft
+  int1Size: 2.5,           // ft
+  int1To: 15,              // ft (Interval 1 stops here)
+  int2Size: 5,             // ft (Interval 2 runs from int1To to totalDepth)
+  ssBottoms: []            // filled by the generator
+});
+
+generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
 
   const list = document.getElementById('cs-boring-list');
   if (list) list.innerHTML = renderBoringListHTML();
