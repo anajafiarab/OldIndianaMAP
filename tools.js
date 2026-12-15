@@ -139,19 +139,31 @@ window.showToolsSettings = function () {
   }
 };
 
-  window.showToolsResults = function () {
-    window.currentToolsView = 'results';
-    setToolsButtonActive('results-btn');
-    const sidebar = document.getElementById('sidebar');
-    if (!sidebar) return;
+window.showToolsResults = function () {
+  window.currentToolsView = 'results';
+  setToolsButtonActive('results-btn');
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+
+  if (window.activeTool !== 'cross-section') {
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 10px 0;">Results</h3>
-        <p style="color:#555;">Summary, CSV export, and 11×17 plot download will appear here once a cross section is built.</p>
-        <button id="cs-export-csv-placeholder" style="margin-top:8px;">Export CSV (placeholder)</button>
+        <p style="color:#555;">Select a tool from the Menu first.</p>
       </div>
     `;
-  };
+    return;
+  }
+
+  // only reaches here when Cross Section is the active tool
+  sidebar.innerHTML = `
+    <div style="padding:10px; font-size:13px;">
+      <h3 style="margin:0 0 10px 0;">Results</h3>
+      <p style="color:#555;">Summary, CSV export, and 11×17 plot download will appear here once a cross section is built.</p>
+      <button id="cs-export-csv-placeholder" style="margin-top:8px;">Export CSV (placeholder)</button>
+    </div>
+  `;
+};
 
 window.showToolsReset = function () {
   window.activeTool = null;
