@@ -4,19 +4,26 @@
 //   1. Navigation machinery (Menu / Settings / Results / Reset + button highlighting)
 //   2. Tool registry (each tool supplies its own settings + results renderers)
 //   3. Individual tool implementations (Cross Section lives here for now)
+//
+// Design goals:
+//   - Navigation stays generic so new tools can be added without touching it
+//   - All tool-specific state lives on the tool’s own object (csTool, etc.)
+//   - Settings writes state; Results only reads it
+//   - Menu shows a check mark on the currently active tool
 
 (function () {
   'use strict';
 
   // ---------- Shared state ----------
-  window.currentToolsView = 'menu';
-  window.activeTool = null;          // id of the currently chosen tool, or null
+  window.currentToolsView = 'menu';   // which pane is showing
+  window.activeTool = null;           // id of the chosen tool, or null
 
   // ---------- Tool registry ----------
-  // Each tool can provide:
-  //   settings()  → fills the Settings pane
-  //   results()   → fills the Results pane
-  //   reset()     → optional extra cleanup
+  // Each real tool provides:
+  //   name, description
+  //   settings(sidebar)  → fills the Settings pane
+  //   results(sidebar)   → fills the Results pane
+  //   reset()            → optional extra cleanup
   const tools = {
     'cross-section': {
       name: 'Cross Section',
@@ -25,14 +32,15 @@
       results:  renderCrossSectionResults,
       reset:    resetCrossSection
     }
-    // Future tools go here:
-    // 'fieldwork': { name: '...', settings: ..., results: ..., reset: ... },
+    // Future tools are added here:
+    // 'fieldwork': { name: '...', description: '...', settings: ..., results: ..., reset: ... },
     // 'create-kmz': { ... },
     // 'overlay-plans': { ... }
   };
 
   // ---------- NAVIGATION MACHINERY ----------
 
+  // Build and show the Menu. Called on Tools-tab entry and after Reset.
   window.showToolsMenu = function () {
     window.currentToolsView = 'menu';
     setToolsButtonActive('tool-list-btn');
@@ -40,24 +48,26 @@
     const sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
 
-    // Build menu items from the registry + the coming-soon placeholders
     let html = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 12px 0;">Menu</h3>
     `;
 
-    // Real tools
+    // Real tools from the registry
     Object.keys(tools).forEach(id => {
       const t = tools[id];
+      const isActive = (window.activeTool === id);
+      const check = isActive ? ' ✓' : '';
+      const bg = isActive ? '#e8f0e8' : '#f5f4ea';
       html += `
-        <div class="tool-menu-item" data-tool="${id}" style="padding:8px 10px; margin-bottom:6px; background:#f5f4ea; border:1px solid #808080; border-radius:4px; cursor:pointer;">
-          <strong>${t.name}</strong><br>
+        <div class="tool-menu-item" data-tool="${id}" style="padding:8px 10px; margin-bottom:6px; background:${bg}; border:1px solid #808080; border-radius:4px; cursor:pointer;">
+          <strong>${t.name}${check}</strong><br>
           <span style="color:#555; font-size:12px;">${t.description}</span>
         </div>
       `;
     });
 
-    // Placeholders
+    // Static placeholders until they become real registry entries
     html += `
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
           <strong>Fieldwork Planning</strong> <em>(coming soon)</em>
@@ -76,7 +86,7 @@
 
     sidebar.innerHTML = html;
 
-    // Wire clicks for every real tool
+    // Clicking any real tool sets it active and opens Settings
     sidebar.querySelectorAll('[data-tool]').forEach(el => {
       el.onclick = () => {
         window.activeTool = el.dataset.tool;
@@ -85,6 +95,7 @@
     });
   };
 
+  // Settings pane — hands off to the active tool’s settings renderer
   window.showToolsSettings = function () {
     window.currentToolsView = 'settings';
     setToolsButtonActive('settings-btn');
@@ -103,10 +114,10 @@
       return;
     }
 
-    // Hand off to the tool’s own settings renderer
     tool.settings(sidebar);
   };
 
+  // Results pane — hands off to the active tool’s results renderer
   window.showToolsResults = function () {
     window.currentToolsView = 'results';
     setToolsButtonActive('results-btn');
@@ -128,6 +139,7 @@
     tool.results(sidebar);
   };
 
+  // Reset — let the active tool clean up, then return to Menu
   window.showToolsReset = function () {
     const tool = tools[window.activeTool];
     if (tool && typeof tool.reset === 'function') {
@@ -138,6 +150,7 @@
     window.showToolsMenu();
   };
 
+  // Highlight the correct toolbar button under the Tools tab
   function setToolsButtonActive(id) {
     document.querySelectorAll('.tool-group[data-mode="tools"] .tool').forEach(btn => {
       btn.classList.remove('active');
@@ -146,23 +159,25 @@
     if (el) el.classList.add('active');
   }
 
-  // Compatibility with older calls from map_tools.html
+  // Older map_tools.html code may still call this; point it at the Menu
   window.initCrossSectionTool = window.showToolsMenu;
 
   // ---------- CROSS SECTION TOOL ----------
-  // Everything specific to this tool lives below.
-  // Other tools will get their own similar blocks later.
+  // All state and rendering for this tool lives below.
+  // Settings writes into csTool; Results only reads it.
 
   window.csTool = window.csTool || {
-    borings: [],
+    borings: [],            // ordered list of selected borings
     selecting: false,
-    hScale: 20,
-    vScale: 5,
-    mode: 'station',
+    hScale: 20,             // 1" = X ft horizontal
+    vScale: 5,              // 1" = X ft vertical
+    mode: 'station',        // 'station' or 'straight'
     startingStation: 0
   };
 
   function renderCrossSectionSettings(sidebar) {
+    const cs = window.csTool;
+
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 10px 0;">Cross Section — Settings</h3>
@@ -178,24 +193,24 @@
         <div style="margin-bottom:8px;">
           <label>Mode:</label>
           <select id="cs-mode" style="margin-left:6px;">
-            <option value="station">Stationing (engineering)</option>
-            <option value="straight">Straight-line distance</option>
+            <option value="station" ${cs.mode === 'station' ? 'selected' : ''}>Stationing (engineering)</option>
+            <option value="straight" ${cs.mode === 'straight' ? 'selected' : ''}>Straight-line distance</option>
           </select>
         </div>
 
         <div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
-          <div>Horiz 1" = <input id="cs-hscale" type="number" value="${window.csTool.hScale}" min="1" style="width:50px;"> ft</div>
-          <div>Vert 1" = <input id="cs-vscale" type="number" value="${window.csTool.vScale}" min="1" style="width:50px;"> ft</div>
-          <div>Start sta <input id="cs-start-sta" type="number" value="${window.csTool.startingStation}" style="width:70px;"></div>
+          <div>Horiz 1" = <input id="cs-hscale" type="number" value="${cs.hScale}" min="1" style="width:50px;"> ft</div>
+          <div>Vert 1" = <input id="cs-vscale" type="number" value="${cs.vScale}" min="1" style="width:50px;"> ft</div>
+          <div>Start sta <input id="cs-start-sta" type="number" value="${cs.startingStation}" style="width:70px;"></div>
         </div>
 
         <div style="margin-bottom:8px;">
-          <button id="cs-select-mode">Click borings on map to add</button>
+          <button id="cs-select-mode">${window.csSelecting ? 'Selecting… (click markers)' : 'Click borings on map to add'}</button>
           <button id="cs-clear" style="margin-left:6px;">Clear selection</button>
         </div>
 
         <div id="cs-boring-list" style="border:1px solid #999; background:#fff; min-height:60px; max-height:180px; overflow:auto; margin-bottom:8px; padding:4px; font-size:12px;">
-          <em style="color:#888;">No borings selected.</em>
+          ${renderBoringListHTML()}
         </div>
 
         <p style="font-size:11px; color:#777;">
@@ -204,7 +219,7 @@
       </div>
     `;
 
-    // Wire controls
+    // Wire controls — they write into csTool
     const addBtn = document.getElementById('cs-add-kmz');
     const fileInput = document.getElementById('cs-kmz-file');
     if (addBtn && fileInput) {
@@ -217,16 +232,16 @@
     }
 
     const modeSel = document.getElementById('cs-mode');
-    if (modeSel) modeSel.onchange = e => window.csTool.mode = e.target.value;
+    if (modeSel) modeSel.onchange = e => cs.mode = e.target.value;
 
     const hInput = document.getElementById('cs-hscale');
-    if (hInput) hInput.onchange = e => window.csTool.hScale = +e.target.value || 20;
+    if (hInput) hInput.onchange = e => cs.hScale = +e.target.value || 20;
 
     const vInput = document.getElementById('cs-vscale');
-    if (vInput) vInput.onchange = e => window.csTool.vScale = +e.target.value || 5;
+    if (vInput) vInput.onchange = e => cs.vScale = +e.target.value || 5;
 
     const staInput = document.getElementById('cs-start-sta');
-    if (staInput) staInput.onchange = e => window.csTool.startingStation = +e.target.value || 0;
+    if (staInput) staInput.onchange = e => cs.startingStation = +e.target.value || 0;
 
     const selectBtn = document.getElementById('cs-select-mode');
     if (selectBtn) {
@@ -235,39 +250,174 @@
         selectBtn.textContent = window.csSelecting
           ? 'Selecting… (click markers)'
           : 'Click borings on map to add';
+        // Full marker-binding logic will be added next
       };
     }
 
     const clearBtn = document.getElementById('cs-clear');
     if (clearBtn) {
       clearBtn.onclick = () => {
-        window.csTool.borings = [];
+        cs.borings = [];
         window.csSelecting = false;
-        const list = document.getElementById('cs-boring-list');
-        if (list) list.innerHTML = '<em style="color:#888;">No borings selected.</em>';
+        document.getElementById('cs-boring-list').innerHTML = renderBoringListHTML();
         if (selectBtn) selectBtn.textContent = 'Click borings on map to add';
       };
     }
   }
 
+  function renderBoringListHTML() {
+    const borings = window.csTool.borings;
+    if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
+    return borings.map((b, i) => `
+      <div style="border-bottom:1px solid #ddd; padding:2px 0;">
+        <strong>${b.name || 'B-' + (i+1)}</strong> #${i+1}
+        sta ${b.station ?? '—'} 
+        elev ${b.groundElev ?? '—'}
+      </div>
+    `).join('');
+  }
+
   function renderCrossSectionResults(sidebar) {
+    const cs = window.csTool;
+
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 10px 0;">Cross Section — Results</h3>
-        <p style="color:#555;">Summary, CSV export, and 11×17 plot will appear here once borings are selected.</p>
-        <button id="cs-export-csv" style="margin-top:8px;">Export CSV</button>
-        <div id="cs-plot-preview" style="margin-top:12px; border:1px solid #ccc; min-height:100px; background:#f8f8f8; padding:8px; color:#666; font-size:12px;">
-          Profile preview placeholder
-        </div>
+        <p style="color:#555; font-size:12px;">
+          ${cs.borings.length} boring(s) selected. 
+          Horiz 1" = ${cs.hScale}' &nbsp; Vert 1" = ${cs.vScale}'
+        </p>
+        <button id="cs-export-csv" style="margin:8px 6px 8px 0;">Export CSV</button>
+        <button id="cs-export-svg">Export 11×17 SVG</button>
+        <canvas id="cs-canvas" width="760" height="280" style="width:100%; height:auto; border:1px solid #ccc; background:#f8f8f8; margin-top:8px;"></canvas>
+        <div id="cs-plot-status" style="font-size:11px; color:#666; margin-top:4px;"></div>
       </div>
     `;
-    // Export button wiring will go here later
+
+    drawSimpleProfile();
+
+    const csvBtn = document.getElementById('cs-export-csv');
+    if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
+
+    const svgBtn = document.getElementById('cs-export-svg');
+    if (svgBtn) svgBtn.onclick = () => {
+      alert('True-scale 11×17 SVG comes next. The canvas above is the working preview.');
+    };
+  }
+
+  // Minimal canvas preview — reads only from csTool
+  function drawSimpleProfile() {
+    const cs = window.csTool;
+    const canvas = document.getElementById('cs-canvas');
+    const status = document.getElementById('cs-plot-status');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (cs.borings.length < 2) {
+      if (status) status.textContent = 'Select at least two borings to see a profile.';
+      return;
+    }
+
+    // Ensure stations exist (straight-line fallback)
+    ensureStations();
+
+    const stations = cs.borings.map(b => b.station);
+    const minSta = Math.min(...stations);
+    const maxSta = Math.max(...stations);
+
+    const elevs = [];
+    cs.borings.forEach(b => {
+      if (b.groundElev != null) {
+        elevs.push(b.groundElev);
+        (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
+      }
+    });
+    const minElev = elevs.length ? Math.min(...elevs) - 5 : 0;
+    const maxElev = elevs.length ? Math.max(...elevs) + 5 : 100;
+
+    const pad = { l: 40, r: 10, t: 16, b: 24 };
+    const pw = canvas.width - pad.l - pad.r;
+    const ph = canvas.height - pad.t - pad.b;
+    const x = sta => pad.l + (sta - minSta) / (maxSta - minSta || 1) * pw;
+    const y = el  => pad.t + (maxElev - el) / (maxElev - minElev || 1) * ph;
+
+    // Ground surface
+    ctx.beginPath();
+    cs.borings.forEach((b, i) => {
+      const px = x(b.station);
+      const py = b.groundElev != null ? y(b.groundElev) : y(maxElev);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.strokeStyle = '#1a4a8a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // SS bottoms + labels
+    cs.borings.forEach(b => {
+      if (b.groundElev == null) return;
+      const px = x(b.station);
+      (b.ssBottoms || []).forEach((d, si) => {
+        const py = y(b.groundElev - d);
+        ctx.beginPath();
+        ctx.moveTo(px - 3, py);
+        ctx.lineTo(px + 3, py);
+        ctx.strokeStyle = '#c00';
+        ctx.stroke();
+        ctx.fillStyle = '#c00';
+        ctx.font = '9px Tahoma';
+        ctx.fillText('SS' + (si + 1), px + 5, py + 3);
+      });
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 11px Tahoma';
+      ctx.fillText(b.name || '', px - 8, y(b.groundElev) - 4);
+    });
+
+    if (status) status.textContent = 'Preview (not yet true scale). Use Export when ready.';
+  }
+
+  function ensureStations() {
+    const cs = window.csTool;
+    let cum = cs.startingStation;
+    cs.borings.forEach((b, i) => {
+      if (i === 0) {
+        b.station = cum;
+      } else {
+        let dist = 0;
+        if (window.turf && b.latlng && cs.borings[i-1].latlng) {
+          dist = turf.length(turf.lineString([
+            [cs.borings[i-1].latlng.lng, cs.borings[i-1].latlng.lat],
+            [b.latlng.lng, b.latlng.lat]
+          ]), { units: 'feet' });
+        } else if (window.map && b.latlng) {
+          dist = window.map.distance(cs.borings[i-1].latlng, b.latlng) * 3.28084;
+        }
+        cum += dist;
+        if (cs.mode === 'straight' || b.station == null) b.station = Math.round(cum);
+      }
+    });
+  }
+
+  function exportCrossSectionCSV() {
+    const cs = window.csTool;
+    if (!cs.borings.length) return;
+    ensureStations();
+    let csv = 'Station,Boring,GroundElev,SS_Bottoms\n';
+    cs.borings.forEach(b => {
+      csv += `${b.station},"${b.name || ''}",${b.groundElev ?? ''},"${(b.ssBottoms || []).join(';')}"\n`;
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'cross-section.csv';
+    a.click();
   }
 
   function resetCrossSection() {
-    window.csTool.borings = [];
-    window.csTool.selecting = false;
+    const cs = window.csTool;
+    cs.borings = [];
+    cs.selecting = false;
     window.csSelecting = false;
+    // scales and mode are left as the user last set them
   }
 
 })();
