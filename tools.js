@@ -300,8 +300,8 @@ function renderBoringListHTML() {
         <input type="text" data-idx="${i}" data-field="station" value="${b.station || ''}" class="cs-edit" style="width:70px;" placeholder="1010+55"><br>
       ` : ''}
       Elev
-      <input type="number" data-idx="${i}" data-field="groundElev" value="${b.groundElev ?? ''}" step="0.1" class="cs-edit" placeholder="DEM"> ft
-      &nbsp; Depth
+      <input type="number" data-idx="${i}" data-field="groundElev" value="${b.groundElev ?? ''}" step="0.1" class="cs-edit" placeholder="DEM"> ft<br>
+      Depth
       <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft<br>
       Interval 1
       <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
