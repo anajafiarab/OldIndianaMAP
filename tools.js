@@ -515,7 +515,7 @@ async function sampleDEM(latlng) {
     }
     // The service is in meters; convert to feet
     if (elev != null && !isNaN(elev)) {
-      return Math.round(elev * 3.28084 * 10) / 10;   // one decimal foot
+      return Math.round(elev * 10) / 10;   // already feet, one decimal
     }
   } catch (err) {
     console.warn('DEM sample failed', err);
