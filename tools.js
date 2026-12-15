@@ -287,14 +287,13 @@ function renderBoringListHTML() {
     <div class="cs-boring-row">
       <strong>${i + 1}. ${b.name}</strong><br>
       Depth
-      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft
-      &nbsp;&nbsp; I1
+      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft<br>
+      Interval 1
       <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
       to
       <input type="number" data-idx="${i}" data-field="int1To" value="${b.int1To}" step="0.5" class="cs-edit"> ft<br>
-      I2
+      Interval 2
       <input type="number" data-idx="${i}" data-field="int2Size" value="${b.int2Size}" step="0.5" class="cs-edit"> ft
-      (to depth)
       &nbsp; <span style="color:#555;">SS: ${(b.ssBottoms || []).join(', ') || '—'}</span>
     </div>
   `).join('');
