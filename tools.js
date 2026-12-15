@@ -717,7 +717,32 @@ function drawCrossSection() {
   }
   ctx.restore();
  
-
+  // Sheet match lines (same break logic as the 11×17 exporter)
+  const sheetW = 15.5;                       // usable inches
+  const feetPerSheet = sheetW * hScale;
+  ctx.save();
+  ctx.strokeStyle = '#c60';
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1;
+  ctx.font = '10px Tahoma';
+  ctx.fillStyle = '#c60';
+  let sheetStart = minX;
+  let sheetNum = 1;
+  while (sheetStart < maxX - 1) {
+    const sheetEnd = Math.min(sheetStart + feetPerSheet, maxX);
+    if (sheetEnd < maxX - 1) {               // draw a match line if another sheet follows
+      const px = xPix(sheetEnd);
+      ctx.beginPath();
+      ctx.moveTo(px, pad.t);
+      ctx.lineTo(px, canvas.height - pad.b);
+      ctx.stroke();
+      ctx.fillText('Sheet ' + sheetNum + ' | ' + (sheetNum + 1), px + 4, pad.t + 12);
+    }
+    sheetStart = sheetEnd;
+    sheetNum++;
+  }
+  ctx.restore();
+  
   // Ground surface
   ctx.beginPath();
   cs.borings.forEach((b, i) => {
