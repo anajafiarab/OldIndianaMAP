@@ -255,11 +255,24 @@ if (modeSel) modeSel.onchange = e => {
   }
 };
 
-    const hInput = document.getElementById('cs-hscale');
-    if (hInput) hInput.onchange = e => cs.hScale = +e.target.value || 20;
+function refreshPlotIfVisible() {
+  // If the Results canvas is on screen, redraw it with the new scales
+  if (document.getElementById('cs-canvas')) {
+    drawCrossSection();
+  }
+}
 
-    const vInput = document.getElementById('cs-vscale');
-    if (vInput) vInput.onchange = e => cs.vScale = +e.target.value || 5;
+const hInput = document.getElementById('cs-hscale');
+if (hInput) hInput.onchange = e => {
+  cs.hScale = +e.target.value || 20;
+  refreshPlotIfVisible();
+};
+
+const vInput = document.getElementById('cs-vscale');
+if (vInput) vInput.onchange = e => {
+  cs.vScale = +e.target.value || 5;
+  refreshPlotIfVisible();
+};
 
 const staInput = document.getElementById('cs-start-sta');
 if (staInput) staInput.onchange = e => {
