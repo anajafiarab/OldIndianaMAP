@@ -492,6 +492,18 @@ function resetCrossSection() {
   window.csTool.borings = [];
   window.csSelecting = false;
   unbindKMZMarkers();
+
+  // Remove any KMZ layers that were added
+  if (window.layerDefs && window.map) {
+    Object.keys(window.layerDefs).forEach(id => {
+      if (!id.startsWith('kmz-')) return;
+      const def = window.layerDefs[id];
+      if (def.layer && window.map.hasLayer(def.layer)) {
+        window.map.removeLayer(def.layer);
+      }
+      delete window.layerDefs[id];
+    });
+  }
 }
 
 })();
