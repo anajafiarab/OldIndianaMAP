@@ -176,6 +176,7 @@
     startingStation: 0
   };
 let boundMarkers = [];   // tracks which markers we attached click handlers to
+let selectionLine = null;   // the polyline that connects selected borings
 
   function renderCrossSectionSettings(sidebar) {
     const cs = window.csTool;
@@ -326,17 +327,20 @@ function renderBoringListHTML() {
     if (!id.startsWith('kmz-')) return;
     const def = window.layerDefs[id];
     if (!def.layer || !window.map.hasLayer(def.layer)) return;
-    def.layer.eachLayer(layer => {
-      if (!layer.getLatLng) return;
-      const handler = function (e) {
-        if (!window.csSelecting) return;
-        if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
-        addBoringFromMarker(layer);
-      };
-      layer.on('click', handler);
-      boundMarkers.push({ layer, handler });
-      count++;
-    });
+def.layer.eachLayer(layer => {
+  if (!layer.getLatLng) return;
+  // Skip the unlabeled center dots
+  if (!layer.getTooltip || !layer.getTooltip()) return;
+
+  const handler = function (e) {
+    if (!window.csSelecting) return;
+    if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+    addBoringFromMarker(layer);
+  };
+  layer.on('click', handler);
+  boundMarkers.push({ layer, handler });
+  count++;
+});
   });
   const status = document.getElementById('cs-status');
   if (status) {
@@ -349,6 +353,29 @@ function renderBoringListHTML() {
 function unbindKMZMarkers() {
   boundMarkers.forEach(({ layer, handler }) => layer.off('click', handler));
   boundMarkers = [];
+  if (selectionLine && window.map) {
+  window.map.removeLayer(selectionLine);
+  selectionLine = null;
+}
+}
+
+function updateSelectionLine() {
+  // Remove the old line if it exists
+  if (selectionLine && window.map) {
+    window.map.removeLayer(selectionLine);
+    selectionLine = null;
+  }
+
+  const borings = window.csTool.borings;
+  if (!window.map || borings.length < 2) return;
+
+  const latlngs = borings.map(b => b.latlng);
+  selectionLine = L.polyline(latlngs, {
+    color: '#1a4a8a',
+    weight: 3,
+    opacity: 0.8,
+    dashArray: '6 4'
+  }).addTo(window.map);
 }
 
 function addBoringFromMarker(marker) {
@@ -379,6 +406,8 @@ function addBoringFromMarker(marker) {
   if (list) list.innerHTML = renderBoringListHTML();
   const status = document.getElementById('cs-status');
   if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
+
+  updateSelectionLine();
 }
 
   // Minimal canvas preview — reads only from csTool
@@ -492,6 +521,10 @@ function resetCrossSection() {
   window.csTool.borings = [];
   window.csSelecting = false;
   unbindKMZMarkers();
+  if (selectionLine && window.map) {
+  window.map.removeLayer(selectionLine);
+  selectionLine = null;
+}
 
   // Remove any KMZ layers that were added
   if (window.layerDefs && window.map) {
