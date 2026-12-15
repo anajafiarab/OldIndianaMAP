@@ -5,6 +5,7 @@
   'use strict';
 
   window.currentToolsView = 'menu';
+  window.activeTool = null;   // 'cross-section' or null
 
   // Called when the Tools tab is activated
   window.showToolsMenu = function () {
@@ -34,25 +35,109 @@
         </p>
       </div>
     `;
-
-    sidebar.querySelector('[data-tool="cross-section"]').onclick = () => {
-      window.showCrossSectionTool();
-    };
+const csItem = sidebar.querySelector('[data-tool="cross-section"]');
+if (csItem) {
+  csItem.onclick = () => {
+    window.activeTool = 'cross-section';
+    window.showToolsSettings();
+  };
+}
+csItem.onclick = () => {
+  window.activeTool = 'cross-section';
+  window.showToolsSettings();
+};
   };
 
-  window.showToolsSettings = function () {
-    window.currentToolsView = 'settings';
-    setToolsButtonActive('settings-btn');
-    const sidebar = document.getElementById('sidebar');
-    if (!sidebar) return;
+window.showToolsSettings = function () {
+  window.currentToolsView = 'settings';
+  setToolsButtonActive('settings-btn');
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+
+  if (window.activeTool !== 'cross-section') {
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 10px 0;">Settings</h3>
-        <p style="color:#555;">Cross Section settings (Add .kmz, mode, scales, stationing) will live here.</p>
-        <p style="color:#888; font-size:12px;">Placeholder — wire the actual controls next.</p>
+        <p style="color:#555;">Select a tool from the Menu first.</p>
       </div>
     `;
-  };
+    return;
+  }
+
+  sidebar.innerHTML = `
+    <div style="padding:10px; font-size:13px;">
+      <h3 style="margin:0 0 10px 0;">Cross Section — Settings</h3>
+      <p style="color:#555; font-size:12px; margin-bottom:10px;">
+        Add a .kmz of borings, set scales and stationing, then select points on the map.
+      </p>
+
+      <div style="margin-bottom:10px;">
+        <button id="cs-add-kmz" style="width:100%; padding:6px;">Add .kmz</button>
+        <input type="file" id="cs-kmz-file" accept=".kmz,.kml" style="display:none;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label>Mode:</label>
+        <select id="cs-mode" style="margin-left:6px;">
+          <option value="station">Stationing (engineering)</option>
+          <option value="straight">Straight-line distance</option>
+        </select>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+        <div>Horiz 1" = <input id="cs-hscale" type="number" value="20" min="1" style="width:50px;"> ft</div>
+        <div>Vert 1" = <input id="cs-vscale" type="number" value="5" min="1" style="width:50px;"> ft</div>
+        <div>Start sta <input id="cs-start-sta" type="number" value="0" style="width:70px;"></div>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <button id="cs-select-mode">Click borings on map to add</button>
+        <button id="cs-clear" style="margin-left:6px;">Clear selection</button>
+      </div>
+
+      <div id="cs-boring-list" style="border:1px solid #999; background:#fff; min-height:60px; max-height:180px; overflow:auto; margin-bottom:8px; padding:4px; font-size:12px;">
+        <em style="color:#888;">No borings selected.</em>
+      </div>
+
+      <p style="font-size:11px; color:#777;">
+        After selecting borings, use Results for the plot and export.
+      </p>
+    </div>
+  `;
+
+  // Wire the controls
+  const addBtn = document.getElementById('cs-add-kmz');
+  const fileInput = document.getElementById('cs-kmz-file');
+  if (addBtn && fileInput) {
+    addBtn.onclick = () => fileInput.click();
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file && typeof window.loadKMZ === 'function') window.loadKMZ(file);
+      e.target.value = '';
+    };
+  }
+
+  const selectBtn = document.getElementById('cs-select-mode');
+  if (selectBtn) {
+    selectBtn.onclick = () => {
+      window.csSelecting = !window.csSelecting;
+      selectBtn.textContent = window.csSelecting
+        ? 'Selecting… (click markers)'
+        : 'Click borings on map to add';
+    };
+  }
+
+  const clearBtn = document.getElementById('cs-clear');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      if (window.csTool) window.csTool.borings = [];
+      window.csSelecting = false;
+      const list = document.getElementById('cs-boring-list');
+      if (list) list.innerHTML = '<em style="color:#888;">No borings selected.</em>';
+      if (selectBtn) selectBtn.textContent = 'Click borings on map to add';
+    };
+  }
+};
 
   window.showToolsResults = function () {
     window.currentToolsView = 'results';
@@ -68,14 +153,12 @@
     `;
   };
 
-  window.showToolsReset = function () {
-    if (window.csTool) {
-      window.csTool.borings = [];
-      window.csTool.selecting = false;
-      window.csSelecting = false;
-    }
-    window.showToolsMenu();
-  };
+window.showToolsReset = function () {
+  window.activeTool = null;
+  window.csSelecting = false;
+  if (window.csTool) window.csTool.borings = [];
+  window.showToolsMenu();
+};
 
   // Temporary Cross Section entry point (keeps existing logic available)
   window.showCrossSectionTool = function () {
