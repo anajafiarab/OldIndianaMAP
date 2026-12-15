@@ -273,9 +273,10 @@ if (clearBtn) {
     if (list) list.innerHTML = renderBoringListHTML();
     const status = document.getElementById('cs-status');
     if (status) status.textContent = 'List cleared.';
+    updateSelectionLine()
   };
 }
-
+ wireBoringEditors();
   }
 
 function renderBoringListHTML() {
@@ -325,7 +326,7 @@ function renderBoringListHTML() {
     if (svgBtn) svgBtn.onclick = () => {
       alert('True-scale 11×17 SVG comes next. The canvas above is the working preview.');
     };
-    wireBoringEditors();
+   
   }
 
   function wireBoringEditors() {
@@ -437,11 +438,40 @@ cs.borings.push({
 generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
 
   const list = document.getElementById('cs-boring-list');
-  if (list) list.innerHTML = renderBoringListHTML();
+  if (list) {
+    list.innerHTML = renderBoringListHTML();
+    wireBoringEditors();
+  }
   const status = document.getElementById('cs-status');
   if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
 
   updateSelectionLine();
+}
+function generateSSBottoms(b) {
+  const bottoms = [];
+  const total = parseFloat(b.totalDepth) || 0;
+  const s1 = parseFloat(b.int1Size) || 2.5;
+  const to1 = Math.min(parseFloat(b.int1To) || 0, total);
+  const s2 = parseFloat(b.int2Size) || 5;
+
+  if (s1 > 0 && to1 > 0) {
+    for (let d = s1; d <= to1 + 0.001; d += s1) {
+      bottoms.push(Math.round(d * 10) / 10);
+    }
+  }
+
+  if (s2 > 0 && total > to1) {
+    for (let d = to1 + s2; d <= total + 0.001; d += s2) {
+      bottoms.push(Math.round(d * 10) / 10);
+    }
+    if (bottoms.length && bottoms[bottoms.length - 1] !== total) {
+      bottoms.push(total);
+    }
+  } else if (total > 0 && (!bottoms.length || bottoms[bottoms.length - 1] !== total)) {
+    bottoms.push(total);
+  }
+
+  b.ssBottoms = [...new Set(bottoms)].sort((a, c) => a - c);
 }
 
   // Minimal canvas preview — reads only from csTool
