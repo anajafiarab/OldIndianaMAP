@@ -174,6 +174,7 @@
     mode: 'station',        // 'station' or 'straight'
     startingStation: 0
   };
+let boundMarkers = [];   // tracks which markers we attached click handlers to
 
   function renderCrossSectionSettings(sidebar) {
     const cs = window.csTool;
@@ -243,39 +244,47 @@
     const staInput = document.getElementById('cs-start-sta');
     if (staInput) staInput.onchange = e => cs.startingStation = +e.target.value || 0;
 
-    const selectBtn = document.getElementById('cs-select-mode');
-    if (selectBtn) {
-      selectBtn.onclick = () => {
-        window.csSelecting = !window.csSelecting;
-        selectBtn.textContent = window.csSelecting
-          ? 'Selecting… (click markers)'
-          : 'Click borings on map to add';
-        // Full marker-binding logic will be added next
-      };
+const selectBtn = document.getElementById('cs-select-mode');
+if (selectBtn) {
+  selectBtn.onclick = () => {
+    window.csSelecting = !window.csSelecting;
+    if (window.csSelecting) {
+      selectBtn.textContent = 'Selecting… click markers';
+      bindKMZMarkers();          // attach handlers to the KMZ points
+    } else {
+      selectBtn.textContent = 'Start selecting borings';
+      unbindKMZMarkers();
+      const status = document.getElementById('cs-status');
+      if (status) status.textContent = 'Selection paused.';
     }
+  };
+}
 
-    const clearBtn = document.getElementById('cs-clear');
-    if (clearBtn) {
-      clearBtn.onclick = () => {
-        cs.borings = [];
-        window.csSelecting = false;
-        document.getElementById('cs-boring-list').innerHTML = renderBoringListHTML();
-        if (selectBtn) selectBtn.textContent = 'Click borings on map to add';
-      };
-    }
+const clearBtn = document.getElementById('cs-clear');
+if (clearBtn) {
+  clearBtn.onclick = () => {
+    window.csTool.borings = [];
+    window.csSelecting = false;
+    unbindKMZMarkers();
+    if (selectBtn) selectBtn.textContent = 'Start selecting borings';
+    const list = document.getElementById('cs-boring-list');
+    if (list) list.innerHTML = renderBoringListHTML();
+    const status = document.getElementById('cs-status');
+    if (status) status.textContent = 'List cleared.';
+  };
+}
+<div id="cs-status" style="font-size:12px; color:#333; min-height:18px; margin-bottom:6px;"></div>
   }
 
-  function renderBoringListHTML() {
-    const borings = window.csTool.borings;
-    if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
-    return borings.map((b, i) => `
-      <div style="border-bottom:1px solid #ddd; padding:2px 0;">
-        <strong>${b.name || 'B-' + (i+1)}</strong> #${i+1}
-        sta ${b.station ?? '—'} 
-        elev ${b.groundElev ?? '—'}
-      </div>
-    `).join('');
-  }
+function renderBoringListHTML() {
+  const borings = window.csTool.borings;
+  if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
+  return borings.map((b, i) => `
+    <div style="border-bottom:1px solid #ddd; padding:3px 2px;">
+      <strong>${i + 1}. ${b.name}</strong>
+    </div>
+  `).join('');
+}
 
   function renderCrossSectionResults(sidebar) {
     const cs = window.csTool;
@@ -304,6 +313,72 @@
       alert('True-scale 11×17 SVG comes next. The canvas above is the working preview.');
     };
   }
+  function bindKMZMarkers() {
+  unbindKMZMarkers();
+  if (!window.layerDefs || !window.map) {
+    const status = document.getElementById('cs-status');
+    if (status) status.textContent = 'No map or layers found.';
+    return;
+  }
+  let count = 0;
+  Object.keys(window.layerDefs).forEach(id => {
+    if (!id.startsWith('kmz-')) return;
+    const def = window.layerDefs[id];
+    if (!def.layer || !window.map.hasLayer(def.layer)) return;
+    def.layer.eachLayer(layer => {
+      if (!layer.getLatLng) return;
+      const handler = function (e) {
+        if (!window.csSelecting) return;
+        if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+        addBoringFromMarker(layer);
+      };
+      layer.on('click', handler);
+      boundMarkers.push({ layer, handler });
+      count++;
+    });
+  });
+  const status = document.getElementById('cs-status');
+  if (status) {
+    status.textContent = count
+      ? `Ready — ${count} markers bound. Click them in order.`
+      : 'No KMZ markers found. Add a .kmz first.';
+  }
+}
+
+function unbindKMZMarkers() {
+  boundMarkers.forEach(({ layer, handler }) => layer.off('click', handler));
+  boundMarkers = [];
+}
+
+function addBoringFromMarker(marker) {
+  const cs = window.csTool;
+  let name = 'B-' + (cs.borings.length + 1);
+  if (marker.getTooltip && marker.getTooltip()) {
+    const content = marker.getTooltip().getContent();
+    if (content) name = String(content).trim();
+  }
+  const ll = marker.getLatLng();
+
+  // ignore exact duplicates
+  if (cs.borings.some(b => b.latlng && b.latlng.equals(ll))) {
+    const status = document.getElementById('cs-status');
+    if (status) status.textContent = name + ' already in the list.';
+    return;
+  }
+
+  cs.borings.push({
+    name: name,
+    latlng: ll,
+    station: null,
+    groundElev: null,
+    ssBottoms: []
+  });
+
+  const list = document.getElementById('cs-boring-list');
+  if (list) list.innerHTML = renderBoringListHTML();
+  const status = document.getElementById('cs-status');
+  if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
+}
 
   // Minimal canvas preview — reads only from csTool
   function drawSimpleProfile() {
@@ -412,12 +487,10 @@
     a.click();
   }
 
-  function resetCrossSection() {
-    const cs = window.csTool;
-    cs.borings = [];
-    cs.selecting = false;
-    window.csSelecting = false;
-    // scales and mode are left as the user last set them
-  }
+function resetCrossSection() {
+  window.csTool.borings = [];
+  window.csSelecting = false;
+  unbindKMZMarkers();
+}
 
 })();
