@@ -285,10 +285,8 @@ function renderBoringListHTML() {
 
   return borings.map((b, i) => `
     <div class="cs-boring-row">
-      <strong>${i + 1}. ${b.name}</strong><br>
-      Start
-      <input type="number" data-idx="${i}" data-field="startDepth" value="${b.startDepth}" step="0.5" class="cs-edit"> ft
-      &nbsp; Depth
+<strong>${i + 1}. ${b.name}</strong><br>
+      Depth
       <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft<br>
       Interval 1
       <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
@@ -429,7 +427,6 @@ cs.borings.push({
   latlng: ll,
   station: null,
   groundElev: null,
-  startDepth: 1,           // ft — where the first spoon is driven
   totalDepth: 20,          // ft
   int1Size: 2.5,           // ft
   int1To: 15,              // ft (Interval 1 stops here)
@@ -451,28 +448,26 @@ generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
 }
 function generateSSBottoms(b) {
   const bottoms = [];
-  const start = parseFloat(b.startDepth) || 0;
   const total = parseFloat(b.totalDepth) || 0;
   const s1 = parseFloat(b.int1Size) || 2.5;
   const to1 = Math.min(parseFloat(b.int1To) || 0, total);
   const s2 = parseFloat(b.int2Size) || 5;
 
-  // Interval 1 — bottoms measured from the starting depth
-  if (s1 > 0 && to1 > start) {
-    for (let d = start + s1; d <= to1 + 0.001; d += s1) {
+  // Interval 1
+  if (s1 > 0 && to1 > 0) {
+    for (let d = s1; d <= to1 + 0.001; d += s1) {
       bottoms.push(Math.round(d * 10) / 10);
     }
   }
 
   // Interval 2
-  const from2 = bottoms.length ? bottoms[bottoms.length - 1] : Math.max(start, to1);
-  if (s2 > 0 && total > from2) {
-    for (let d = from2 + s2; d <= total + 0.001; d += s2) {
+  if (s2 > 0 && total > to1) {
+    for (let d = to1 + s2; d <= total + 0.001; d += s2) {
       bottoms.push(Math.round(d * 10) / 10);
     }
   }
 
-  // Always include the exact total depth if we haven’t already
+  // Guarantee the total depth is included
   if (total > 0 && (!bottoms.length || bottoms[bottoms.length - 1] < total - 0.01)) {
     bottoms.push(total);
   }
