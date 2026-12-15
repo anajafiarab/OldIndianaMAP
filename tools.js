@@ -677,7 +677,27 @@ function drawCrossSection() {
     ctx.stroke();
     ctx.fillText(elev.toFixed(0), 4, py + 3);
   }
+    // X-axis station / distance labels every 100 ft
+  ctx.save();
+  ctx.fillStyle = '#333';
+  ctx.font = '10px Tahoma';
+  ctx.textAlign = 'center';
+  const xStep = 100;
+  const firstTick = Math.ceil(minX / xStep) * xStep;
+  for (let x = firstTick; x <= maxX; x += xStep) {
+    const px = xPix(x);
+    // small tick
+    ctx.beginPath();
+    ctx.moveTo(px, canvas.height - pad.b);
+    ctx.lineTo(px, canvas.height - pad.b + 5);
+    ctx.strokeStyle = '#666';
+    ctx.stroke();
+    // label
+    const label = (cs.mode === 'station') ? formatSta(x) : x.toFixed(0);
+    ctx.fillText(label, px, canvas.height - 8);
+  }
   ctx.restore();
+ 
 
   // Ground surface
   ctx.beginPath();
@@ -831,7 +851,16 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#ddd" stroke-width="1"/>`;
     body += `<text x="8" y="${py}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
   }
-
+  // X-axis labels every 100 ft
+  const xStep = 100;
+  const firstTick = Math.ceil(sheet.start / xStep) * xStep;
+  for (let x = firstTick; x <= sheet.end; x += xStep) {
+    const px = xPix(x).toFixed(1);
+    const label = (cs.mode === 'station') ? formatSta(x) : Math.round(x);
+    body += `<line x1="${px}" y1="${H - pad.b}" x2="${px}" y2="${H - pad.b + 5}" stroke="#666" stroke-width="1"/>`;
+    body += `<text x="${px}" y="${H - 12}" font-family="Tahoma" font-size="10" text-anchor="middle" fill="#333">${label}</text>`;
+  }
+  
   // Ground line
   let ground = '';
   borings.forEach((b, i) => {
