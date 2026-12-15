@@ -398,9 +398,7 @@ function computeXPositions() {
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
 
     const svgBtn = document.getElementById('cs-export-svg');
-    if (svgBtn) svgBtn.onclick = () => {
-      alert('True-scale 11×17 SVG comes next. The canvas above is the working preview.');
-    };
+if (svgBtn) svgBtn.onclick = exportCrossSectionSheets;
    
   }
 
@@ -745,7 +743,124 @@ function drawCrossSection() {
       }
     });
   }
+function exportCrossSectionSheets() {
+  const cs = window.csTool;
+  computeXPositions();
 
+  if (cs.borings.length < 2) {
+    alert('Need at least two borings.');
+    return;
+  }
+
+  const hScale = cs.hScale || 20;   // 1" = hScale ft
+  const vScale = cs.vScale || 5;    // 1" = vScale ft
+
+  // 11x17 landscape, ~0.75" margins → usable area
+  const sheetW = 15.5;   // inches
+  const sheetH = 9.5;    // inches
+  const feetPerSheet = sheetW * hScale;
+
+  const xs = cs.borings.map(b => b.x);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+
+  // Build sheet ranges
+  const sheets = [];
+  let start = minX;
+  while (start < maxX - 1) {
+    const end = Math.min(start + feetPerSheet, maxX);
+    sheets.push({ start, end });
+    start = end;
+  }
+  if (!sheets.length) sheets.push({ start: minX, end: maxX });
+
+  sheets.forEach((sheet, idx) => {
+    const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
+    downloadText(svg, `cross-section-sheet-${idx + 1}.svg`, 'image/svg+xml');
+  });
+}
+
+function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, sheetH) {
+  const cs = window.csTool;
+  const borings = cs.borings.filter(b => b.x >= sheet.start - 1 && b.x <= sheet.end + 1);
+
+  // Y range for this sheet (or use global — here we use the borings on the sheet)
+  const elevs = [];
+  borings.forEach(b => {
+    if (b.groundElev != null) {
+      elevs.push(b.groundElev);
+      (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
+    }
+  });
+  const minY = elevs.length ? Math.min(...elevs) - 5 : 0;
+  const maxY = elevs.length ? Math.max(...elevs) + 10 : 100;
+
+  const PPI = 96;
+  const W = sheetW * PPI;
+  const H = sheetH * PPI;
+  const pad = { l: 60, r: 30, t: 40, b: 40 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  const xPix = x => pad.l + ((x - sheet.start) / (sheet.end - sheet.start || 1)) * pw;
+  const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
+
+  let body = '';
+
+  // Ground line
+  let ground = '';
+  borings.forEach((b, i) => {
+    if (b.groundElev == null) return;
+    const px = xPix(b.x).toFixed(1);
+    const py = yPix(b.groundElev).toFixed(1);
+    ground += (i === 0 ? 'M' : 'L') + px + ' ' + py + ' ';
+  });
+  if (ground) {
+    body += `<path d="${ground}" fill="none" stroke="#1a4a8a" stroke-width="2"/>`;
+  }
+
+  // Borings + SS
+  borings.forEach(b => {
+    if (b.groundElev == null) return;
+    const px = xPix(b.x);
+    const gy = yPix(b.groundElev);
+    const by = yPix(b.groundElev - (b.totalDepth || 0));
+
+    body += `<line x1="${px}" y1="${gy}" x2="${px}" y2="${by}" stroke="#444" stroke-width="1"/>`;
+    body += `<text x="${px - 12}" y="${gy - 6}" font-family="Tahoma" font-size="12" font-weight="bold">${b.name || ''}</text>`;
+
+    (b.ssBottoms || []).forEach((d, si) => {
+      const py = yPix(b.groundElev - d);
+      body += `<line x1="${px - 5}" y1="${py}" x2="${px + 5}" y2="${py}" stroke="#c00" stroke-width="1"/>`;
+      body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1}</text>`;
+    });
+  });
+
+  // Title
+  const title = `Cross Section  Sheet ${sheetNum} of ${totalSheets}   Sta ${formatSta(sheet.start)} to ${formatSta(sheet.end)}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'`;
+  body += `<text x="20" y="24" font-family="Tahoma" font-size="14">${title}</text>`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${sheetW}in" height="${sheetH}in" viewBox="0 0 ${W} ${H}">
+  <rect width="100%" height="100%" fill="white"/>
+  ${body}
+</svg>`;
+}
+
+function formatSta(feet) {
+  const f = Math.round(feet);
+  const hundreds = Math.floor(f / 100);
+  const rem = f % 100;
+  return hundreds + '+' + String(rem).padStart(2, '0');
+}
+
+function downloadText(text, filename, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
   function exportCrossSectionCSV() {
     const cs = window.csTool;
     if (!cs.borings.length) return;
