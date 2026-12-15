@@ -335,6 +335,45 @@ function renderBoringListHTML() {
     </div>
   `).join('');
 }
+function stationToFeet(text) {
+  if (!text) return 0;
+  const parts = String(text).split('+');
+  const hundreds = parseFloat(parts[0]) || 0;
+  const remainder = parseFloat(parts[1]) || 0;
+  return hundreds * 100 + remainder;
+}
+function computeXPositions() {
+  const cs = window.csTool;
+  const borings = cs.borings;
+  if (!borings.length) return;
+
+  if (cs.mode === 'station') {
+    borings.forEach(b => {
+      b.x = stationToFeet(b.station || cs.startingStationText || '0+00');
+    });
+  } else {
+    // straight-line cumulative distance
+    let cum = parseFloat(cs.startingStation) || 0;
+    borings.forEach((b, i) => {
+      if (i === 0) {
+        b.x = cum;
+      } else {
+        let dist = 0;
+        const prev = borings[i - 1];
+        if (window.turf && prev.latlng && b.latlng) {
+          dist = turf.length(turf.lineString([
+            [prev.latlng.lng, prev.latlng.lat],
+            [b.latlng.lng, b.latlng.lat]
+          ]), { units: 'feet' });
+        } else if (window.map && prev.latlng && b.latlng) {
+          dist = window.map.distance(prev.latlng, b.latlng) * 3.28084;
+        }
+        cum += dist;
+        b.x = Math.round(cum);
+      }
+    });
+  }
+}
 
   function renderCrossSectionResults(sidebar) {
     const cs = window.csTool;
@@ -353,7 +392,7 @@ function renderBoringListHTML() {
       </div>
     `;
 
-    drawSimpleProfile();
+    drawCrossSection();
 
     const csvBtn = document.getElementById('cs-export-csv');
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
@@ -567,75 +606,123 @@ async function sampleDEM(latlng) {
   return null;
 }
   // Minimal canvas preview — reads only from csTool
-  function drawSimpleProfile() {
-    const cs = window.csTool;
-    const canvas = document.getElementById('cs-canvas');
-    const status = document.getElementById('cs-plot-status');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+function drawCrossSection() {
+  const cs = window.csTool;
+  const canvas = document.getElementById('cs-canvas');
+  const status = document.getElementById('cs-plot-status');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  computeXPositions();
+
+  if (cs.borings.length < 2) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (status) status.textContent = 'Select at least two borings.';
+    return;
+  }
 
-    if (cs.borings.length < 2) {
-      if (status) status.textContent = 'Select at least two borings to see a profile.';
-      return;
+  // Collect ranges
+  const xs = cs.borings.map(b => b.x);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+
+  const elevs = [];
+  cs.borings.forEach(b => {
+    if (b.groundElev != null) {
+      elevs.push(b.groundElev);
+      (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
     }
+  });
+  if (!elevs.length) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (status) status.textContent = 'Need at least one elevation.';
+    return;
+  }
+  const minY = Math.min(...elevs) - 5;
+  const maxY = Math.max(...elevs) + 5;
 
-    // Ensure stations exist (straight-line fallback)
-    ensureStations();
+  // True-scale sizing (1 inch = hScale / vScale feet)
+  // Use 96 px per inch for the canvas
+  const PPI = 96;
+  const hScale = cs.hScale || 20;   // 1" = hScale ft
+  const vScale = cs.vScale || 5;    // 1" = vScale ft
+  const widthIn  = (maxX - minX) / hScale;
+  const heightIn = (maxY - minY) / vScale;
 
-    const stations = cs.borings.map(b => b.station);
-    const minSta = Math.min(...stations);
-    const maxSta = Math.max(...stations);
+  // Cap the on-screen canvas so it stays usable; true scale is still in the numbers
+  const maxCanvasW = 900;
+  const maxCanvasH = 420;
+  canvas.width  = Math.min(maxCanvasW, Math.max(400, widthIn * PPI));
+  canvas.height = Math.min(maxCanvasH, Math.max(220, heightIn * PPI));
 
-    const elevs = [];
-    cs.borings.forEach(b => {
-      if (b.groundElev != null) {
-        elevs.push(b.groundElev);
-        (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
-      }
-    });
-    const minElev = elevs.length ? Math.min(...elevs) - 5 : 0;
-    const maxElev = elevs.length ? Math.max(...elevs) + 5 : 100;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const pad = { l: 40, r: 10, t: 16, b: 24 };
-    const pw = canvas.width - pad.l - pad.r;
-    const ph = canvas.height - pad.t - pad.b;
-    const x = sta => pad.l + (sta - minSta) / (maxSta - minSta || 1) * pw;
-    const y = el  => pad.t + (maxElev - el) / (maxElev - minElev || 1) * ph;
+  const pad = { l: 50, r: 20, t: 30, b: 36 };
+  const pw = canvas.width - pad.l - pad.r;
+  const ph = canvas.height - pad.t - pad.b;
 
-    // Ground surface
+  const xPix = x => pad.l + ((x - minX) / (maxX - minX || 1)) * pw;
+  const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
+
+  // Ground surface
+  ctx.beginPath();
+  cs.borings.forEach((b, i) => {
+    if (b.groundElev == null) return;
+    const px = xPix(b.x);
+    const py = yPix(b.groundElev);
+    i === 0 || ctx.lineWidth === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.strokeStyle = '#1a4a8a';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Borings + SS ticks
+  cs.borings.forEach(b => {
+    if (b.groundElev == null) return;
+    const px = xPix(b.x);
+    const gy = yPix(b.groundElev);
+
+    // vertical boring line
+    const bottomY = yPix(b.groundElev - (b.totalDepth || 0));
     ctx.beginPath();
-    cs.borings.forEach((b, i) => {
-      const px = x(b.station);
-      const py = b.groundElev != null ? y(b.groundElev) : y(maxElev);
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    });
-    ctx.strokeStyle = '#1a4a8a';
-    ctx.lineWidth = 2;
+    ctx.moveTo(px, gy);
+    ctx.lineTo(px, bottomY);
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 1;
     ctx.stroke();
 
-    // SS bottoms + labels
-    cs.borings.forEach(b => {
-      if (b.groundElev == null) return;
-      const px = x(b.station);
-      (b.ssBottoms || []).forEach((d, si) => {
-        const py = y(b.groundElev - d);
-        ctx.beginPath();
-        ctx.moveTo(px - 3, py);
-        ctx.lineTo(px + 3, py);
-        ctx.strokeStyle = '#c00';
-        ctx.stroke();
-        ctx.fillStyle = '#c00';
-        ctx.font = '9px Tahoma';
-        ctx.fillText('SS' + (si + 1), px + 5, py + 3);
-      });
-      ctx.fillStyle = '#000';
-      ctx.font = 'bold 11px Tahoma';
-      ctx.fillText(b.name || '', px - 8, y(b.groundElev) - 4);
+    // SS bottoms
+    (b.ssBottoms || []).forEach((d, si) => {
+      const py = yPix(b.groundElev - d);
+      ctx.beginPath();
+      ctx.moveTo(px - 5, py);
+      ctx.lineTo(px + 5, py);
+      ctx.strokeStyle = '#c00';
+      ctx.stroke();
+      ctx.fillStyle = '#c00';
+      ctx.font = '10px Tahoma';
+      ctx.fillText('SS' + (si + 1), px + 7, py + 3);
     });
 
-    if (status) status.textContent = 'Preview (not yet true scale). Use Export when ready.';
+    // boring label
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 12px Tahoma';
+    ctx.fillText(b.name || '', px - 10, gy - 8);
+  });
+
+  // Title / scale note
+  ctx.fillStyle = '#333';
+  ctx.font = '12px Tahoma';
+  ctx.fillText(
+    `Horiz 1" = ${hScale}'   Vert 1" = ${vScale}'   (${cs.mode})`,
+    8, 16
+  );
+
+  if (status) {
+    status.textContent = `X: ${minX.toFixed(0)}–${maxX.toFixed(0)} ft   Y: ${minY.toFixed(0)}–${maxY.toFixed(0)} ft`;
   }
+}
 
   function ensureStations() {
     const cs = window.csTool;
