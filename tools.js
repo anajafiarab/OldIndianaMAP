@@ -810,11 +810,7 @@ function exportCrossSectionSheets() {
   }
   if (!sheets.length) sheets.push({ start: minX, end: maxX });
 
-  sheets.forEach((sheet, idx) => {
-    const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
-    downloadText(svg, `cross-section-sheet-${idx + 1}.svg`, 'image/svg+xml');
-  });
-    const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
+  const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
   sheets.forEach((sheet, idx) => {
     const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
     downloadText(svg, `${base}-sheet-${idx + 1}.svg`, 'image/svg+xml');
