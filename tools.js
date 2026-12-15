@@ -663,7 +663,6 @@ function drawCrossSection() {
   const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
 
     // Elevation gridlines
-  ctx.save();
   ctx.strokeStyle = '#ddd';
   ctx.fillStyle = '#888';
   ctx.font = '10px Tahoma';
@@ -706,7 +705,7 @@ function drawCrossSection() {
     const px = xPix(b.x);
     const py = yPix(b.groundElev);
     i === 0 || ctx.lineWidth === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    
   });
   ctx.strokeStyle = '#1a4a8a';
   ctx.lineWidth = 2;
@@ -759,27 +758,7 @@ function drawCrossSection() {
   }
 }
 
-  function ensureStations() {
-    const cs = window.csTool;
-    let cum = cs.startingStation;
-    cs.borings.forEach((b, i) => {
-      if (i === 0) {
-        b.station = cum;
-      } else {
-        let dist = 0;
-        if (window.turf && b.latlng && cs.borings[i-1].latlng) {
-          dist = turf.length(turf.lineString([
-            [cs.borings[i-1].latlng.lng, cs.borings[i-1].latlng.lat],
-            [b.latlng.lng, b.latlng.lat]
-          ]), { units: 'feet' });
-        } else if (window.map && b.latlng) {
-          dist = window.map.distance(cs.borings[i-1].latlng, b.latlng) * 3.28084;
-        }
-        cum += dist;
-        if (cs.mode === 'straight' || b.station == null) b.station = Math.round(cum);
-      }
-    });
-  }
+
 function exportCrossSectionSheets() {
   const cs = window.csTool;
   computeXPositions();
@@ -860,7 +839,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${px}" y1="${H - pad.b}" x2="${px}" y2="${H - pad.b + 5}" stroke="#666" stroke-width="1"/>`;
     body += `<text x="${px}" y="${H - 12}" font-family="Tahoma" font-size="10" text-anchor="middle" fill="#333">${label}</text>`;
   }
-  
+
   // Ground line
   let ground = '';
   borings.forEach((b, i) => {
@@ -918,7 +897,7 @@ function downloadText(text, filename, mime) {
   function exportCrossSectionCSV() {
     const cs = window.csTool;
     if (!cs.borings.length) return;
-    ensureStations();
+    computeXPositions();       // optional, if you want numeric X in the CSV later
     let csv = 'Station,Boring,GroundElev,SS_Bottoms\n';
     cs.borings.forEach(b => {
       csv += `${b.station},"${b.name || ''}",${b.groundElev ?? ''},"${(b.ssBottoms || []).join(';')}"\n`;
