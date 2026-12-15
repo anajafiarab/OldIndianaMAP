@@ -662,6 +662,23 @@ function drawCrossSection() {
   const xPix = x => pad.l + ((x - minX) / (maxX - minX || 1)) * pw;
   const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
 
+    // Elevation gridlines
+  ctx.save();
+  ctx.strokeStyle = '#ddd';
+  ctx.fillStyle = '#888';
+  ctx.font = '10px Tahoma';
+  ctx.lineWidth = 1;
+  const yStep = 5;   // feet
+  for (let elev = Math.ceil(minY / yStep) * yStep; elev <= maxY; elev += yStep) {
+    const py = yPix(elev);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(canvas.width - pad.r, py);
+    ctx.stroke();
+    ctx.fillText(elev.toFixed(0), 4, py + 3);
+  }
+  ctx.restore();
+
   // Ground surface
   ctx.beginPath();
   cs.borings.forEach((b, i) => {
@@ -700,7 +717,7 @@ function drawCrossSection() {
       ctx.stroke();
       ctx.fillStyle = '#c00';
       ctx.font = '10px Tahoma';
-      ctx.fillText('SS' + (si + 1), px + 7, py + 3);
+            ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 7, py + 3);
     });
 
     // boring label
@@ -807,6 +824,14 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
 
   let body = '';
 
+  // Elevation gridlines
+  const yStep = 5;
+  for (let elev = Math.ceil(minY / yStep) * yStep; elev <= maxY; elev += yStep) {
+    const py = yPix(elev).toFixed(1);
+    body += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#ddd" stroke-width="1"/>`;
+    body += `<text x="8" y="${py}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
+  }
+
   // Ground line
   let ground = '';
   borings.forEach((b, i) => {
@@ -832,7 +857,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     (b.ssBottoms || []).forEach((d, si) => {
       const py = yPix(b.groundElev - d);
       body += `<line x1="${px - 5}" y1="${py}" x2="${px + 5}" y2="${py}" stroke="#c00" stroke-width="1"/>`;
-      body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1}</text>`;
+      body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1} (${d})</text>`;
     });
   });
 
