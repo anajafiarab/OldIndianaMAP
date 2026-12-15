@@ -173,7 +173,8 @@
     hScale: 20,             // 1" = X ft horizontal
     vScale: 5,              // 1" = X ft vertical
     mode: 'station',        // 'station' or 'straight'
-    startingStation: 0
+    startingStation: 0,            // numeric feet (used for straight-line and calculations)
+    startingStationText: '1+00',   // display text for stationing mode
   };
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
@@ -204,8 +205,11 @@ let selectionLine = null;   // the polyline that connects selected borings
         <div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
           <div>Horiz 1" = <input id="cs-hscale" type="number" value="${cs.hScale}" min="1" style="width:50px;"> ft</div>
           <div>Vert 1" = <input id="cs-vscale" type="number" value="${cs.vScale}" min="1" style="width:50px;"> ft</div>
-          <div>Start sta <input id="cs-start-sta" type="number" value="${cs.startingStation}" style="width:70px;"></div>
-        </div>
+<div>Start sta
+  <input id="cs-start-sta" type="text"
+         value="${cs.mode === 'station' ? (cs.startingStationText || '1+00') : (cs.startingStation || 0)}"
+         style="width:70px;">
+</div>
 
         <div style="margin-bottom:8px;">
           <button id="cs-select-mode">${window.csSelecting ? 'Selecting… (click markers)' : 'Click borings on map to add'}</button>
@@ -237,6 +241,13 @@ let selectionLine = null;   // the polyline that connects selected borings
 const modeSel = document.getElementById('cs-mode');
 if (modeSel) modeSel.onchange = e => {
   cs.mode = e.target.value;
+  // update the Start sta box immediately
+  const staInput = document.getElementById('cs-start-sta');
+  if (staInput) {
+    staInput.value = (cs.mode === 'station')
+      ? (cs.startingStationText || '1+00')
+      : (cs.startingStation || 0);
+  }
   const list = document.getElementById('cs-boring-list');
   if (list) {
     list.innerHTML = renderBoringListHTML();
@@ -250,8 +261,19 @@ if (modeSel) modeSel.onchange = e => {
     const vInput = document.getElementById('cs-vscale');
     if (vInput) vInput.onchange = e => cs.vScale = +e.target.value || 5;
 
-    const staInput = document.getElementById('cs-start-sta');
-    if (staInput) staInput.onchange = e => cs.startingStation = +e.target.value || 0;
+const staInput = document.getElementById('cs-start-sta');
+if (staInput) staInput.onchange = e => {
+  const val = e.target.value.trim();
+  if (cs.mode === 'station') {
+    cs.startingStationText = val || '1+00';
+    // optional: also keep a numeric version
+    const parts = (cs.startingStationText || '').split('+');
+    const sta = (parseFloat(parts[0]) || 0) * 100 + (parseFloat(parts[1]) || 0);
+    cs.startingStation = sta;
+  } else {
+    cs.startingStation = parseFloat(val) || 0;
+  }
+};
 
 const selectBtn = document.getElementById('cs-select-mode');
 if (selectBtn) {
