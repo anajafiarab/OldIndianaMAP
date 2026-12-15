@@ -160,36 +160,6 @@ window.showToolsReset = function () {
   window.showToolsMenu();
 };
 
-  // Temporary Cross Section entry point (keeps existing logic available)
-  window.showCrossSectionTool = function () {
-    window.currentToolsView = 'cross-section';
-    setToolsButtonActive('tool-list-btn'); // stay under Menu conceptually
-    if (typeof window.initCrossSectionTool === 'function') {
-      // Re-use the previous panel for now; we will split Settings/Results later
-      const old = window.initCrossSectionTool;
-      // Call a simplified version or the existing one
-      initCrossSectionPanel();
-    }
-  };
-
-  function initCrossSectionPanel() {
-    const sidebar = document.getElementById('sidebar');
-    if (!sidebar) return;
-    sidebar.innerHTML = `
-      <div style="padding:8px; font-size:13px;">
-        <h3 style="margin:0 0 8px 0;">Cross Section</h3>
-        <p style="color:#555; font-size:12px; margin-bottom:8px;">
-          Plot split-spoon bottoms against elevation. Compare borings, avoid lab tests on material that will be excavated, then sketch geology.
-        </p>
-        <button id="cs-back-to-menu" style="margin-bottom:8px;">← Back to Menu</button>
-        <div id="cs-working-area">
-          <p style="color:#666;">Working area — selection, scales, and plot will be refined here next.</p>
-          <p style="font-size:12px; color:#888;">(Previous click-to-select logic can be re-attached once the pane flow is solid.)</p>
-        </div>
-      </div>
-    `;
-    document.getElementById('cs-back-to-menu').onclick = window.showToolsMenu;
-  }
 
   function setToolsButtonActive(id) {
     document.querySelectorAll('.tool-group[data-mode="tools"] .tool').forEach(btn => {
