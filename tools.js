@@ -287,7 +287,9 @@ function renderBoringListHTML() {
     <div class="cs-boring-row">
 <strong>${i + 1}. ${b.name}</strong><br>
       Depth
-      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft<br>
+      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft
+      &nbsp; Elev
+      <input type="number" data-idx="${i}" data-field="groundElev" value="${b.groundElev ?? ''}" step="0.1" class="cs-edit" placeholder="DEM"> ft<br>
       Interval 1
       <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
       to
@@ -435,6 +437,20 @@ cs.borings.push({
 });
 
 generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
+  // Auto-fill ground elevation from DEM (user can override)
+  sampleDEM(ll).then(elev => {
+    if (elev != null) {
+      const b = cs.borings[cs.borings.length - 1];
+      if (b && b.groundElev == null) {          // don’t overwrite a manual value
+        b.groundElev = elev;
+        const list = document.getElementById('cs-boring-list');
+        if (list) {
+          list.innerHTML = renderBoringListHTML();
+          wireBoringEditors();
+        }
+      }
+    }
+  });
 
   const list = document.getElementById('cs-boring-list');
   if (list) {
@@ -474,7 +490,38 @@ function generateSSBottoms(b) {
 
   b.ssBottoms = [...new Set(bottoms)].sort((a, c) => a - c);
 }
+async function sampleDEM(latlng) {
+  const base = 'https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_2016_2020_DEM/ImageServer/identify';
+  const params = new URLSearchParams({
+    geometry: JSON.stringify({
+      x: latlng.lng,
+      y: latlng.lat,
+      spatialReference: { wkid: 4326 }
+    }),
+    geometryType: 'esriGeometryPoint',
+    returnGeometry: 'false',
+    f: 'json'
+  });
 
+  try {
+    const res = await fetch(base + '?' + params.toString());
+    const data = await res.json();
+    // ImageServer identify returns value in the first catalog item or directly
+    let elev = null;
+    if (data.value !== undefined && data.value !== 'NoData') {
+      elev = parseFloat(data.value);
+    } else if (data.catalogItems && data.catalogItems.features && data.catalogItems.features[0]) {
+      elev = parseFloat(data.catalogItems.features[0].attributes.Raster.ServicePixelValue || data.properties?.ProcessInfo);
+    }
+    // The service is in meters; convert to feet
+    if (elev != null && !isNaN(elev)) {
+      return Math.round(elev * 3.28084 * 10) / 10;   // one decimal foot
+    }
+  } catch (err) {
+    console.warn('DEM sample failed', err);
+  }
+  return null;
+}
   // Minimal canvas preview — reads only from csTool
   function drawSimpleProfile() {
     const cs = window.csTool;
