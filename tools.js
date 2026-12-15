@@ -234,8 +234,15 @@ let selectionLine = null;   // the polyline that connects selected borings
       };
     }
 
-    const modeSel = document.getElementById('cs-mode');
-    if (modeSel) modeSel.onchange = e => cs.mode = e.target.value;
+const modeSel = document.getElementById('cs-mode');
+if (modeSel) modeSel.onchange = e => {
+  cs.mode = e.target.value;
+  const list = document.getElementById('cs-boring-list');
+  if (list) {
+    list.innerHTML = renderBoringListHTML();
+    wireBoringEditors();
+  }
+};
 
     const hInput = document.getElementById('cs-hscale');
     if (hInput) hInput.onchange = e => cs.hScale = +e.target.value || 20;
@@ -283,13 +290,19 @@ function renderBoringListHTML() {
   const borings = window.csTool.borings;
   if (!borings.length) return '<em style="color:#888;">No borings selected.</em>';
 
+  const showStation = window.csTool.mode === 'station';
+
   return borings.map((b, i) => `
     <div class="cs-boring-row">
-<strong>${i + 1}. ${b.name}</strong><br>
-      Depth
-      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft
-      &nbsp; Elev
-      <input type="number" data-idx="${i}" data-field="groundElev" value="${b.groundElev ?? ''}" step="0.1" class="cs-edit" placeholder="DEM"> ft<br>
+      <strong>${i + 1}. ${b.name}</strong><br>
+      ${showStation ? `
+        Station
+        <input type="text" data-idx="${i}" data-field="station" value="${b.station || ''}" class="cs-edit" style="width:70px;" placeholder="1010+55"><br>
+      ` : ''}
+      Elev
+      <input type="number" data-idx="${i}" data-field="groundElev" value="${b.groundElev ?? ''}" step="0.1" class="cs-edit" placeholder="DEM"> ft
+      &nbsp; Depth
+      <input type="number" data-idx="${i}" data-field="totalDepth" value="${b.totalDepth}" step="0.5" class="cs-edit"> ft<br>
       Interval 1
       <input type="number" data-idx="${i}" data-field="int1Size" value="${b.int1Size}" step="0.5" class="cs-edit"> ft
       to
@@ -330,18 +343,27 @@ function renderBoringListHTML() {
    
   }
 
-  function wireBoringEditors() {
+function wireBoringEditors() {
   document.querySelectorAll('.cs-edit').forEach(input => {
     input.onchange = (e) => {
       const idx = +e.target.dataset.idx;
       const field = e.target.dataset.field;
       const boring = window.csTool.borings[idx];
       if (!boring) return;
-      boring[field] = parseFloat(e.target.value) || 0;
-      generateSSBottoms(boring);
-      // refresh just the SS text or the whole list
-      document.getElementById('cs-boring-list').innerHTML = renderBoringListHTML();
-      wireBoringEditors();   // re-bind after re-render
+
+      if (field === 'station') {
+        boring.station = e.target.value.trim();
+      } else {
+        boring[field] = parseFloat(e.target.value) || 0;
+        if (field !== 'groundElev') generateSSBottoms(boring);
+      }
+
+      // refresh the list and re-bind
+      const list = document.getElementById('cs-boring-list');
+      if (list) {
+        list.innerHTML = renderBoringListHTML();
+        wireBoringEditors();
+      }
     };
   });
 }
@@ -427,7 +449,7 @@ function addBoringFromMarker(marker) {
 cs.borings.push({
   name: name,
   latlng: ll,
-  station: null,
+  station: '',          // text like "1010+55" (only used in stationing mode)
   groundElev: null,
   totalDepth: 20,          // ft
   int1Size: 2.5,           // ft
