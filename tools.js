@@ -17,6 +17,7 @@
   // ---------- Shared state ----------
   window.currentToolsView = 'menu';   // which pane is showing
   window.activeTool = null;           // id of the chosen tool, or null
+  window.csSelecting = false;
 
   // ---------- Tool registry ----------
   // Each real tool provides:
@@ -209,7 +210,7 @@ let boundMarkers = [];   // tracks which markers we attached click handlers to
           <button id="cs-select-mode">${window.csSelecting ? 'Selecting… (click markers)' : 'Click borings on map to add'}</button>
           <button id="cs-clear" style="margin-left:6px;">Clear selection</button>
         </div>
-
+        <div id="cs-status" style="font-size:12px; color:#333; min-height:18px; margin-bottom:6px;"></div>
         <div id="cs-boring-list" style="border:1px solid #999; background:#fff; min-height:60px; max-height:180px; overflow:auto; margin-bottom:8px; padding:4px; font-size:12px;">
           ${renderBoringListHTML()}
         </div>
@@ -273,7 +274,7 @@ if (clearBtn) {
     if (status) status.textContent = 'List cleared.';
   };
 }
-<div id="cs-status" style="font-size:12px; color:#333; min-height:18px; margin-bottom:6px;"></div>
+
   }
 
 function renderBoringListHTML() {
