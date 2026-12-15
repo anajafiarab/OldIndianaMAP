@@ -175,6 +175,7 @@
     mode: 'station',        // 'station' or 'straight'
     startingStation: 0,            // numeric feet (used for straight-line and calculations)
     startingStationText: '1+00',   // display text for stationing mode
+    kmzName: '',             // optional label for the KMZ source
   };
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
@@ -231,11 +232,17 @@ let selectionLine = null;   // the polyline that connects selected borings
     const fileInput = document.getElementById('cs-kmz-file');
     if (addBtn && fileInput) {
       addBtn.onclick = () => fileInput.click();
-      fileInput.onchange = (e) => {
-        const file = e.target.files[0];
-        if (file && typeof window.loadKMZ === 'function') window.loadKMZ(file);
-        e.target.value = '';
-      };
+fileInput.onchange = (e) => {
+  const file = e.target.files[0];
+  if (file && typeof window.loadKMZ === 'function') {
+    window.loadKMZ(file);
+    // remember the name (strip extension)
+    window.csTool.kmzName = file.name.replace(/\.(kmz|kml)$/i, '');
+    const status = document.getElementById('cs-status');
+    if (status) status.textContent = 'Loaded ' + window.csTool.kmzName;
+  }
+  e.target.value = '';
+};
     }
 
 const modeSel = document.getElementById('cs-mode');
@@ -807,6 +814,11 @@ function exportCrossSectionSheets() {
     const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
     downloadText(svg, `cross-section-sheet-${idx + 1}.svg`, 'image/svg+xml');
   });
+    const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
+  sheets.forEach((sheet, idx) => {
+    const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
+    downloadText(svg, `${base}-sheet-${idx + 1}.svg`, 'image/svg+xml');
+  });
 }
 
 function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, sheetH) {
@@ -883,7 +895,8 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   });
 
   // Title
-  const title = `Cross Section  Sheet ${sheetNum} of ${totalSheets}   Sta ${formatSta(sheet.start)} to ${formatSta(sheet.end)}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'`;
+  const kmz = cs.kmzName || 'cross-section';
+  const title = `${kmz}   Sheet ${sheetNum} of ${totalSheets}   Sta ${formatSta(sheet.start)} to ${formatSta(sheet.end)}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'`;
   body += `<text x="20" y="24" font-family="Tahoma" font-size="14">${title}</text>`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
