@@ -260,18 +260,8 @@ fileInput.onchange = (e) => {
 const modeSel = document.getElementById('cs-mode');
 if (modeSel) modeSel.onchange = e => {
   cs.mode = e.target.value;
-  // update the Start sta box immediately
-  const staInput = document.getElementById('cs-start-sta');
-  if (staInput) {
-    staInput.value = (cs.mode === 'station')
-      ? (cs.startingStationText || '1+00')
-      : (cs.startingStation || 0);
-  }
-  const list = document.getElementById('cs-boring-list');
-  if (list) {
-    list.innerHTML = renderBoringListHTML();
-    wireBoringEditors();
-  }
+  cs.groundProfile = null;
+  renderCrossSectionSettings(sidebar);   // rebuild so DEM spacing appears/disappears
 };
 
 function refreshPlotIfVisible() {
