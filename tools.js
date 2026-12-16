@@ -712,6 +712,20 @@ function drawCrossSection() {
     ctx.stroke();
     ctx.fillText(elev.toFixed(0), 4, py + 3);
   }
+    // Light vertical lines at every 100 ft
+  ctx.save();
+  ctx.strokeStyle = '#eee';
+  ctx.lineWidth = 1;
+  const xGrid = 100;
+  const firstGrid = Math.ceil(minX / xGrid) * xGrid;
+  for (let x = firstGrid; x <= maxX; x += xGrid) {
+    const px = xPix(x);
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, canvas.height - pad.b);
+    ctx.stroke();
+  }
+  ctx.restore();
     // X-axis station / distance labels every 100 ft
   ctx.save();
   ctx.fillStyle = '#333';
@@ -894,6 +908,13 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     const py = yPix(elev).toFixed(1);
     body += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#ddd" stroke-width="1"/>`;
     body += `<text x="8" y="${py}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
+  }
+    // Light vertical lines at every 100 ft
+  const xGrid = 100;
+  const firstGrid = Math.ceil(sheet.start / xGrid) * xGrid;
+  for (let x = firstGrid; x <= sheet.end; x += xGrid) {
+    const px = xPix(x).toFixed(1);
+    body += `<line x1="${px}" y1="${pad.t}" x2="${px}" y2="${H - pad.b}" stroke="#eee" stroke-width="1"/>`;
   }
   // X-axis labels every 50 ft
   const xStep = 50;
