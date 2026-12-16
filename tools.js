@@ -28,7 +28,7 @@
   const tools = {
     'cross-section': {
       name: 'Cross Section',
-      description: 'Plot split-spoon bottoms by elevation so borings can be compared and geology sketched.',
+      description: 'Upload .kmz of borings, select points on the map, and plot a cross section.',
       settings: renderCrossSectionSettings,
       results:  renderCrossSectionResults,
       reset:    resetCrossSection
@@ -71,13 +71,16 @@
     // Static placeholders until they become real registry entries
     html += `
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
-          <strong>Fieldwork Planning</strong> <em>(coming soon)</em>
+          <strong>Seismic Response</strong> <em>(coming soon)</em>
         </div>
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
           <strong>Create .kmz</strong> <em>(coming soon)</em>
         </div>
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
           <strong>Overlay Plans</strong> <em>(coming soon)</em>
+        </div>
+          <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
+          <strong>Field Planning Tool</strong> <em>(coming soon)</em>
         </div>
         <p style="font-size:11px; color:#777; margin-top:16px;">
           Bottom note goes here.
