@@ -1108,18 +1108,33 @@ function downloadText(text, filename, mime) {
     a.download = 'cross-section.csv';
     a.click();
   }
-  function openPreviewModal() {
+function openPreviewModal() {
   const modal = document.getElementById('cs-modal');
   const canvas = document.getElementById('cs-modal-canvas');
   if (!modal || !canvas) return;
 
-  // size the canvas to the modal box
-  const box = canvas.parentElement;
-  canvas.width  = box.clientWidth - 24;
-  canvas.height = box.clientHeight - 40;
-
   modal.style.display = 'block';
-  drawCrossSectionTo(canvas);          // reuse the plotter on this canvas
+
+  // wait a frame so the modal has real dimensions
+  requestAnimationFrame(() => {
+    const box = canvas.parentElement;
+    const cssW = box.clientWidth - 24;
+    const cssH = box.clientHeight - 48;
+    const dpr = window.devicePixelRatio || 1;
+
+    // CSS size (how big it looks)
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+
+    // Backing-store size (actual pixels) — this is what makes it sharp
+    canvas.width  = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // draw in CSS pixels, render at full res
+
+    drawCrossSectionTo(canvas);
+  });
 }
 
 function closePreviewModal() {
