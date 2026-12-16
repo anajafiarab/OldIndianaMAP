@@ -881,7 +881,9 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
 
-  const xPix = x => pad.l + ((x - sheet.start) / (sheet.end - sheet.start || 1)) * pw;
+  // Constant horizontal scale across all sheets
+  const feetPerSheet = sheetW * hScale;          // full capacity of one sheet
+  const xPix = x => pad.l + ((x - sheet.start) / feetPerSheet) * pw;
   const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
 
   let body = '';
