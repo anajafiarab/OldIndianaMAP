@@ -898,17 +898,22 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   // Constant horizontal scale across all sheets
   const feetPerSheet = sheetW * hScale;          // full capacity of one sheet
   const xPix = x => pad.l + ((x - sheet.start) / feetPerSheet) * pw;
-  const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
+    // Constant vertical scale — top stays fixed, extra space appears at the bottom
+  const feetOfHeight = sheetH * vScale;          // how many feet the sheet height represents
+  const yPix = y => pad.t + ((maxY - y) / feetOfHeight) * ph;
 
   let body = '';
 
   // Elevation gridlines
   const yStep = 5;
-  for (let elev = Math.ceil(minY / yStep) * yStep; elev <= maxY; elev += yStep) {
-    const py = yPix(elev).toFixed(1);
-    body += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#ddd" stroke-width="1"/>`;
-    body += `<text x="8" y="${py}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
+  const bottomElev = maxY - feetOfHeight;
+  for (let elev = Math.ceil(bottomElev / yStep) * yStep; elev <= maxY; elev += yStep) {
+    const py = yPix(elev);
+    if (py < pad.t || py > H - pad.b) continue;
+    body += `<line x1="${pad.l}" y1="${py.toFixed(1)}" x2="${W - pad.r}" y2="${py.toFixed(1)}" stroke="#ddd" stroke-width="1"/>`;
+    body += `<text x="8" y="${py.toFixed(1)}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
   }
+  
     // Light vertical lines at every 100 ft
   const xGrid = 100;
   const firstGrid = Math.ceil(sheet.start / xGrid) * xGrid;
