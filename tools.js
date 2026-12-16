@@ -855,16 +855,8 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const cs = window.csTool;
   const borings = cs.borings.filter(b => b.x >= sheet.start - 1 && b.x <= sheet.end + 1);
 
-  // Y range for this sheet (or use global — here we use the borings on the sheet)
-  const elevs = [];
-  borings.forEach(b => {
-    if (b.groundElev != null) {
-      elevs.push(b.groundElev);
-      (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
-    }
-  });
-  const minY = elevs.length ? Math.min(...elevs) - 5 : 0;
-  const maxY = elevs.length ? Math.max(...elevs) + 10 : 100;
+  // Same vertical range on every sheet
+  const { minY, maxY } = computeGlobalYRange();
 
   const PPI = 96;
   const W = sheetW * PPI;
@@ -885,8 +877,8 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#ddd" stroke-width="1"/>`;
     body += `<text x="8" y="${py}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
   }
-  // X-axis labels every 100 ft
-  const xStep = 100;
+  // X-axis labels every 50 ft
+  const xStep = 50;
   const firstTick = Math.ceil(sheet.start / xStep) * xStep;
   for (let x = firstTick; x <= sheet.end; x += xStep) {
     const px = xPix(x).toFixed(1);
@@ -894,7 +886,6 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${px}" y1="${H - pad.b}" x2="${px}" y2="${H - pad.b + 5}" stroke="#666" stroke-width="1"/>`;
     body += `<text x="${px}" y="${H - 12}" font-family="Tahoma" font-size="10" text-anchor="middle" fill="#333">${label}</text>`;
   }
-
   // Ground line
   let ground = '';
   borings.forEach((b, i) => {
