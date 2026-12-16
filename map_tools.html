@@ -5417,5 +5417,12 @@ document.getElementById('reset-tools-btn').addEventListener('click', () => {
   s.src = 'tools.js?v=' + Date.now();
   document.body.appendChild(s);
 </script>
+//Canvas clicker for tools
+<div id="cs-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999;">
+  <div style="position:absolute; top:4%; left:4%; right:4%; bottom:4%; background:#fff; border:1px solid #666; border-radius:6px; padding:12px; box-shadow:0 4px 24px rgba(0,0,0,0.3);">
+    <button id="cs-modal-close" style="position:absolute; top:8px; right:10px; font-size:18px; border:none; background:none; cursor:pointer;">✕</button>
+    <canvas id="cs-modal-canvas" style="width:100%; height:calc(100% - 10px);"></canvas>
+  </div>
+</div>
 </body>
 </html>

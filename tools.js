@@ -200,7 +200,7 @@ let selectionLine = null;   // the polyline that connects selected borings
         <div style="margin-bottom:8px;">
           <label>Mode:</label>
           <select id="cs-mode" style="margin-left:6px;">
-            <option value="station" ${cs.mode === 'station' ? 'selected' : ''}>Stationing (engineering)</option>
+            <option value="station" ${cs.mode === 'station' ? 'selected' : ''}>Stationing</option>
             <option value="straight" ${cs.mode === 'straight' ? 'selected' : ''}>Straight-line distance</option>
           </select>
         </div>
@@ -213,7 +213,7 @@ let selectionLine = null;   // the polyline that connects selected borings
               <input id="cs-dem-spacing" type="number" min="1" max="50" value="${cs.demSpacing}" style="width:50px;"> ft
             </div>
           ` : ''}
-          <div>Start sta
+          <div>Start Sta.
   <input id="cs-start-sta" type="text"
          value="${cs.mode === 'station' ? (cs.startingStationText || '1+00') : (cs.startingStation || 0)}"
          style="width:70px;">
@@ -425,20 +425,30 @@ function computeGlobalYRange() {
         </p>
         <button id="cs-export-csv" style="margin:8px 6px 8px 0;">Export CSV</button>
         <button id="cs-export-svg">Export 11×17 SVG</button>
+        <button id="cs-preview-btn">Full preview</button>
         <canvas id="cs-canvas" width="760" height="280" style="width:100%; height:auto; border:1px solid #ccc; background:#f8f8f8; margin-top:8px;"></canvas>
         <div id="cs-plot-status" style="font-size:11px; color:#666; margin-top:4px;"></div>
       </div>
     `;
 
-    buildGroundProfile().then(() => {
-    drawCrossSection();
-  });
+  buildGroundProfile()
+    .then(() => drawCrossSection())
+    .catch(err => {
+      console.warn('Profile build failed', err);
+      drawCrossSection();   // still show boring-to-boring
+    });
 
     const csvBtn = document.getElementById('cs-export-csv');
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
 
     const svgBtn = document.getElementById('cs-export-svg');
 if (svgBtn) svgBtn.onclick = exportCrossSectionSheets;
+const preview = document.getElementById('cs-canvas');
+if (preview) {
+  preview.style.cursor = 'zoom-in';
+  preview.onclick = openPreviewModal;
+  document.getElementById('cs-preview-btn').onclick = openPreviewModal;
+}
    
   }
 
@@ -738,9 +748,13 @@ async function buildGroundProfile() {
 
   // Draw Cross Section
 function drawCrossSection() {
-  const cs = window.csTool;
   const canvas = document.getElementById('cs-canvas');
-  const status = document.getElementById('cs-plot-status');
+  if (canvas) drawCrossSectionTo(canvas);
+}
+
+function drawCrossSectionTo(canvas) {
+  const cs = window.csTool;
+  const status = document.getElementById('cs-plot-status'); // may be null in the modal
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
 
@@ -752,55 +766,48 @@ function drawCrossSection() {
     return;
   }
 
-  // Collect ranges
-  computeXPositions();
-
   const xs = cs.borings.map(b => b.x);
   let minX = Math.min(...xs);
   let maxX = Math.max(...xs);
-
-  // Stationing mode: honor the Start sta as the true origin
   if (cs.mode === 'station') {
     const origin = stationToFeet(cs.startingStationText || '0+00');
     if (origin < minX) minX = origin;
   }
 
   const { minY, maxY } = computeGlobalYRange();
-  if (minY === 0 && maxY === 100 && !cs.borings.some(b => b.groundElev != null)) {
+  if (!cs.borings.some(b => b.groundElev != null)) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (status) status.textContent = 'Need at least one elevation.';
     return;
   }
 
-  // True-scale sizing (1 inch = hScale / vScale feet)
-  // Use 96 px per inch for the canvas
   const PPI = 96;
-  const hScale = cs.hScale || 20;   // 1" = hScale ft
-  const vScale = cs.vScale || 5;    // 1" = vScale ft
-  const widthIn  = (maxX - minX) / hScale;
-  const heightIn = (maxY - minY) / vScale;
+  const hScale = cs.hScale || 20;
+  const vScale = cs.vScale || 5;
 
-  // Cap the on-screen canvas so it stays usable; true scale is still in the numbers
-  const maxCanvasW = 900;
-  const maxCanvasH = 420;
-  canvas.width  = Math.min(maxCanvasW, Math.max(400, widthIn * PPI));
-  canvas.height = Math.min(maxCanvasH, Math.max(220, heightIn * PPI));
+  // If the canvas was not pre-sized (modal sets its own), size the small preview
+  if (canvas.id === 'cs-canvas') {
+    const widthIn  = (maxX - minX) / hScale;
+    const heightIn = (maxY - minY) / vScale;
+    canvas.width  = Math.min(900, Math.max(400, widthIn * PPI));
+    canvas.height = Math.min(420, Math.max(220, heightIn * PPI));
+  }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const pad = { l: 50, r: 70, t: 30, b: 36 };   // r was 20
+  const pad = { l: 50, r: 70, t: 30, b: 36 };
   const pw = canvas.width - pad.l - pad.r;
   const ph = canvas.height - pad.t - pad.b;
 
   const xPix = x => pad.l + ((x - minX) / (maxX - minX || 1)) * pw;
   const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
 
-    // Elevation gridlines
+  // Elevation grid
   ctx.strokeStyle = '#ddd';
   ctx.fillStyle = '#888';
   ctx.font = '10px Tahoma';
   ctx.lineWidth = 1;
-  const yStep = 5;   // feet
+  const yStep = 5;
   for (let elev = Math.ceil(minY / yStep) * yStep; elev <= maxY; elev += yStep) {
     const py = yPix(elev);
     ctx.beginPath();
@@ -809,13 +816,12 @@ function drawCrossSection() {
     ctx.stroke();
     ctx.fillText(elev.toFixed(0), 4, py + 3);
   }
-    // Light vertical lines at every 100 ft
+
+  // 100 ft vertical grid
   ctx.save();
   ctx.strokeStyle = '#eee';
-  ctx.lineWidth = 1;
   const xGrid = 100;
-  const firstGrid = Math.ceil(minX / xGrid) * xGrid;
-  for (let x = firstGrid; x <= maxX; x += xGrid) {
+  for (let x = Math.ceil(minX / xGrid) * xGrid; x <= maxX; x += xGrid) {
     const px = xPix(x);
     ctx.beginPath();
     ctx.moveTo(px, pad.t);
@@ -823,41 +829,37 @@ function drawCrossSection() {
     ctx.stroke();
   }
   ctx.restore();
-    // X-axis station / distance labels every 100 ft
+
+  // X labels every 50 ft
   ctx.save();
   ctx.fillStyle = '#333';
   ctx.font = '10px Tahoma';
   ctx.textAlign = 'center';
-  const xStep = 100;
-  const firstTick = Math.ceil(minX / xStep) * xStep;
-  for (let x = firstTick; x <= maxX; x += xStep) {
+  const xStep = 50;
+  for (let x = Math.ceil(minX / xStep) * xStep; x <= maxX; x += xStep) {
     const px = xPix(x);
-    // small tick
     ctx.beginPath();
     ctx.moveTo(px, canvas.height - pad.b);
     ctx.lineTo(px, canvas.height - pad.b + 5);
     ctx.strokeStyle = '#666';
     ctx.stroke();
-    // label
     const label = (cs.mode === 'station') ? formatSta(x) : x.toFixed(0);
     ctx.fillText(label, px, canvas.height - 8);
   }
   ctx.restore();
- 
-  // Sheet match lines (same break logic as the 11×17 exporter)
-  const sheetW = 15.5;                       // usable inches
-  const feetPerSheet = sheetW * hScale;
+
+  // Match lines
+  const feetPerSheet = 15.5 * hScale;
   ctx.save();
   ctx.strokeStyle = '#c60';
   ctx.setLineDash([6, 4]);
-  ctx.lineWidth = 1;
   ctx.font = '10px Tahoma';
   ctx.fillStyle = '#c60';
   let sheetStart = minX;
   let sheetNum = 1;
   while (sheetStart < maxX - 1) {
     const sheetEnd = Math.min(sheetStart + feetPerSheet, maxX);
-    if (sheetEnd < maxX - 1) {               // draw a match line if another sheet follows
+    if (sheetEnd < maxX - 1) {
       const px = xPix(sheetEnd);
       ctx.beginPath();
       ctx.moveTo(px, pad.t);
@@ -870,32 +872,28 @@ function drawCrossSection() {
   }
   ctx.restore();
 
-  // Ground surface — DEM profile when available, otherwise boring-to-boring
+  // Ground surface
   const surface = (cs.groundProfile && cs.groundProfile.length > 1)
     ? cs.groundProfile
     : cs.borings.filter(b => b.groundElev != null).map(b => ({ x: b.x, elev: b.groundElev }));
 
   ctx.beginPath();
   if (surface.length) {
-    // extend to the left and right edges of the plot
     ctx.moveTo(xPix(minX), yPix(surface[0].elev));
-    surface.forEach(p => {
-      ctx.lineTo(xPix(p.x), yPix(p.elev));
-    });
+    surface.forEach(p => ctx.lineTo(xPix(p.x), yPix(p.elev)));
     ctx.lineTo(xPix(maxX), yPix(surface[surface.length - 1].elev));
   }
   ctx.strokeStyle = '#1a4a8a';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Borings + SS ticks
+  // Borings + SS
   cs.borings.forEach(b => {
     if (b.groundElev == null) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
-
-    // vertical boring line
     const bottomY = yPix(b.groundElev - (b.totalDepth || 0));
+
     ctx.beginPath();
     ctx.moveTo(px, gy);
     ctx.lineTo(px, bottomY);
@@ -903,7 +901,6 @@ function drawCrossSection() {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // SS bottoms
     (b.ssBottoms || []).forEach((d, si) => {
       const py = yPix(b.groundElev - d);
       ctx.beginPath();
@@ -913,24 +910,20 @@ function drawCrossSection() {
       ctx.stroke();
       ctx.fillStyle = '#c00';
       ctx.font = '10px Tahoma';
-            ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 7, py + 3);
+      ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 7, py + 3);
     });
 
-    // boring label
     ctx.fillStyle = '#000';
     ctx.font = 'bold 12px Tahoma';
     ctx.fillText(b.name || '', px - 10, gy - 8);
   });
 
-  // Title / scale note
   ctx.fillStyle = '#333';
   ctx.font = '12px Tahoma';
-  ctx.fillText(
-    `Horiz 1" = ${hScale}'   Vert 1" = ${vScale}'   (${cs.mode})`,
-    8, 16
-  );
+  ctx.textAlign = 'left';
+  ctx.fillText(`Horiz 1" = ${hScale}'   Vert 1" = ${vScale}'   (${cs.mode})`, 8, 16);
 
-  if (status) {
+  if (status && canvas.id === 'cs-canvas') {
     status.textContent = `X: ${minX.toFixed(0)}–${maxX.toFixed(0)} ft   Y: ${minY.toFixed(0)}–${maxY.toFixed(0)} ft`;
   }
 }
@@ -1115,6 +1108,29 @@ function downloadText(text, filename, mime) {
     a.download = 'cross-section.csv';
     a.click();
   }
+  function openPreviewModal() {
+  const modal = document.getElementById('cs-modal');
+  const canvas = document.getElementById('cs-modal-canvas');
+  if (!modal || !canvas) return;
+
+  // size the canvas to the modal box
+  const box = canvas.parentElement;
+  canvas.width  = box.clientWidth - 24;
+  canvas.height = box.clientHeight - 40;
+
+  modal.style.display = 'block';
+  drawCrossSectionTo(canvas);          // reuse the plotter on this canvas
+}
+
+function closePreviewModal() {
+  const modal = document.getElementById('cs-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('click', e => {
+  if (e.target && e.target.id === 'cs-modal-close') closePreviewModal();
+  if (e.target && e.target.id === 'cs-modal') closePreviewModal(); // click backdrop
+});
 
 function resetCrossSection() {
   window.csTool.borings = [];
