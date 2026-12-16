@@ -683,7 +683,7 @@ function drawCrossSection() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const pad = { l: 50, r: 20, t: 30, b: 36 };
+  const pad = { l: 50, r: 70, t: 30, b: 36 };   // r was 20
   const pw = canvas.width - pad.l - pad.r;
   const ph = canvas.height - pad.t - pad.b;
 
@@ -861,7 +861,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const PPI = 96;
   const W = sheetW * PPI;
   const H = sheetH * PPI;
-  const pad = { l: 60, r: 30, t: 40, b: 40 };
+  const pad = { l: 60, r: 80, t: 40, b: 40 };   // r was 30
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
 
@@ -886,15 +886,25 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${px}" y1="${H - pad.b}" x2="${px}" y2="${H - pad.b + 5}" stroke="#666" stroke-width="1"/>`;
     body += `<text x="${px}" y="${H - 12}" font-family="Tahoma" font-size="10" text-anchor="middle" fill="#333">${label}</text>`;
   }
-  // Ground line
+    // Match lines at the left and right edges of this sheet
+  const leftX  = xPix(sheet.start);
+  const rightX = xPix(sheet.end);
+  body += `<line x1="${leftX}" y1="${pad.t}" x2="${leftX}" y2="${H - pad.b}" stroke="#c60" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  body += `<line x1="${rightX}" y1="${pad.t}" x2="${rightX}" y2="${H - pad.b}" stroke="#c60" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  body += `<text x="${leftX + 4}" y="${pad.t + 14}" font-family="Tahoma" font-size="10" fill="#c60">Match</text>`;
+  body += `<text x="${rightX - 36}" y="${pad.t + 14}" font-family="Tahoma" font-size="10" fill="#c60">Match</text>`;
+
+  // Ground line — start on left match line, end on right match line
   let ground = '';
-  borings.forEach((b, i) => {
-    if (b.groundElev == null) return;
-    const px = xPix(b.x).toFixed(1);
-    const py = yPix(b.groundElev).toFixed(1);
-    ground += (i === 0 ? 'M' : 'L') + px + ' ' + py + ' ';
-  });
-  if (ground) {
+  const valid = borings.filter(b => b.groundElev != null);
+  if (valid.length) {
+    // left edge (match line) at the elevation of the first boring on this sheet
+    ground += `M${xPix(sheet.start).toFixed(1)} ${yPix(valid[0].groundElev).toFixed(1)} `;
+    valid.forEach(b => {
+      ground += `L${xPix(b.x).toFixed(1)} ${yPix(b.groundElev).toFixed(1)} `;
+    });
+    // right edge (match line) at the elevation of the last boring on this sheet
+    ground += `L${xPix(sheet.end).toFixed(1)} ${yPix(valid[valid.length - 1].groundElev).toFixed(1)} `;
     body += `<path d="${ground}" fill="none" stroke="#1a4a8a" stroke-width="2"/>`;
   }
 
