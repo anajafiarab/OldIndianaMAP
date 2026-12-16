@@ -895,11 +895,14 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
 
-  // Constant horizontal scale across all sheets
-  const feetPerSheet = sheetW * hScale;          // full capacity of one sheet
+  // Constant horizontal scale across all sheets and inside plot area
+  const plotWidthIn  = pw / PPI;
+  const plotHeightIn = ph / PPI;
+
+  const feetPerSheet = plotWidthIn  * hScale;
+  const feetOfHeight = plotHeightIn * vScale;
+
   const xPix = x => pad.l + ((x - sheet.start) / feetPerSheet) * pw;
-    // Constant vertical scale — top stays fixed, extra space appears at the bottom
-  const feetOfHeight = sheetH * vScale;          // how many feet the sheet height represents
   const yPix = y => pad.t + ((maxY - y) / feetOfHeight) * ph;
 
   let body = '';
@@ -913,7 +916,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     body += `<line x1="${pad.l}" y1="${py.toFixed(1)}" x2="${W - pad.r}" y2="${py.toFixed(1)}" stroke="#ddd" stroke-width="1"/>`;
     body += `<text x="8" y="${py.toFixed(1)}" font-family="Tahoma" font-size="10" fill="#888">${elev}</text>`;
   }
-  
+
     // Light vertical lines at every 100 ft
   const xGrid = 100;
   const firstGrid = Math.ceil(sheet.start / xGrid) * xGrid;
