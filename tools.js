@@ -80,7 +80,7 @@
           <strong>Overlay Plans</strong> <em>(coming soon)</em>
         </div>
         <p style="font-size:11px; color:#777; margin-top:16px;">
-          Map Viewer is the geology powerhouse. Tools is where planning starts to turn into field work and sketches.
+          Bottom note goes here.
         </p>
       </div>
     `;
@@ -656,9 +656,17 @@ function drawCrossSection() {
   }
 
   // Collect ranges
+  computeXPositions();
+
   const xs = cs.borings.map(b => b.x);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
+  let minX = Math.min(...xs);
+  let maxX = Math.max(...xs);
+
+  // Stationing mode: honor the Start sta as the true origin
+  if (cs.mode === 'station') {
+    const origin = stationToFeet(cs.startingStationText || '0+00');
+    if (origin < minX) minX = origin;
+  }
 
   const { minY, maxY } = computeGlobalYRange();
   if (minY === 0 && maxY === 100 && !cs.borings.some(b => b.groundElev != null)) {
@@ -830,9 +838,17 @@ function exportCrossSectionSheets() {
   const sheetH = 9.5;    // inches
   const feetPerSheet = sheetW * hScale;
 
+  computeXPositions();
+
   const xs = cs.borings.map(b => b.x);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
+  let minX = Math.min(...xs);
+  let maxX = Math.max(...xs);
+
+  // Stationing mode: honor the Start sta as the true origin
+  if (cs.mode === 'station') {
+    const origin = stationToFeet(cs.startingStationText || '0+00');
+    if (origin < minX) minX = origin;
+  }
 
   // Build sheet ranges
   const sheets = [];
