@@ -176,6 +176,8 @@
     startingStation: 0,            // numeric feet (used for straight-line and calculations)
     startingStationText: '1+00',   // display text for stationing mode
     kmzName: '',             // optional label for the KMZ source
+    demSpacing: 10,          // ft, straight-line DEM sampling
+    groundProfile: null      // [{x, elev}] once built
   };
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
@@ -206,7 +208,12 @@ let selectionLine = null;   // the polyline that connects selected borings
         <div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
           <div>Horiz 1" = <input id="cs-hscale" type="number" value="${cs.hScale}" min="1" style="width:50px;"> ft</div>
           <div>Vert 1" = <input id="cs-vscale" type="number" value="${cs.vScale}" min="1" style="width:50px;"> ft</div>
-<div>Start sta
+          ${cs.mode === 'straight' ? `
+            <div>DEM spacing
+              <input id="cs-dem-spacing" type="number" min="1" max="50" value="${cs.demSpacing}" style="width:50px;"> ft
+            </div>
+          ` : ''}
+          <div>Start sta
   <input id="cs-start-sta" type="text"
          value="${cs.mode === 'station' ? (cs.startingStationText || '1+00') : (cs.startingStation || 0)}"
          style="width:70px;">
@@ -228,6 +235,11 @@ let selectionLine = null;   // the polyline that connects selected borings
     `;
 
     // Wire controls — they write into csTool
+    const spacingInput = document.getElementById('cs-dem-spacing');
+if (spacingInput) spacingInput.onchange = e => {
+  cs.demSpacing = Math.max(1, Math.min(50, +e.target.value || 10));
+  cs.groundProfile = null;
+};
     const addBtn = document.getElementById('cs-add-kmz');
     const fileInput = document.getElementById('cs-kmz-file');
     if (addBtn && fileInput) {
@@ -428,7 +440,9 @@ function computeGlobalYRange() {
       </div>
     `;
 
+    buildGroundProfile().then(() => {
     drawCrossSection();
+  });
 
     const csvBtn = document.getElementById('cs-export-csv');
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
@@ -446,7 +460,12 @@ function wireBoringEditors() {
       const boring = window.csTool.borings[idx];
       if (!boring) return;
 
-      if (field === 'station') {
+
+      if (field === 'groundElev') {
+        boring.groundElev = parseFloat(e.target.value);
+        boring.elevSource = 'manual';
+        window.csTool.groundProfile = null;   // force rebuild
+      } else if (field === 'station') {
         boring.station = e.target.value.trim();
       } else {
         boring[field] = parseFloat(e.target.value) || 0;
@@ -550,7 +569,8 @@ cs.borings.push({
   int1Size: 2.5,           // ft
   int1To: 15,              // ft (Interval 1 stops here)
   int2Size: 5,             // ft (Interval 2 runs from int1To to totalDepth)
-  ssBottoms: []            // filled by the generator
+  ssBottoms: [],            // filled by the generator
+  elevSource: 'dem'        // 'dem' or 'manual'
 });
 
 generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
@@ -558,8 +578,9 @@ generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
   sampleDEM(ll).then(elev => {
     if (elev != null) {
       const b = cs.borings[cs.borings.length - 1];
-      if (b && b.groundElev == null) {          // don’t overwrite a manual value
+      if (b && b.elevSource !== 'manual' && b.groundElev == null) {
         b.groundElev = elev;
+        b.elevSource = 'dem';
         const list = document.getElementById('cs-boring-list');
         if (list) {
           list.innerHTML = renderBoringListHTML();
@@ -639,7 +660,91 @@ async function sampleDEM(latlng) {
   }
   return null;
 }
-  // Minimal canvas preview — reads only from csTool
+async function sampleSegmentDEM(ll1, ll2, spacingFt) {
+  if (!window.map) return null;
+  const distFt = window.map.distance(ll1, ll2) * 3.28084;
+  if (distFt < spacingFt) return [];
+
+  const n = Math.max(1, Math.floor(distFt / spacingFt));
+  const points = [];
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    points.push([
+      ll1.lng + (ll2.lng - ll1.lng) * t,
+      ll1.lat + (ll2.lat - ll1.lat) * t
+    ]);
+  }
+  if (!points.length) return [];
+
+  const base = 'https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_2016_2020_DEM/ImageServer/getSamples';
+  const params = new URLSearchParams({
+    geometry: JSON.stringify({
+      points: points,
+      spatialReference: { wkid: 4326 }
+    }),
+    geometryType: 'esriGeometryMultipoint',
+    returnFirstValueOnly: 'true',
+    f: 'json'
+  });
+
+  try {
+    const res = await fetch(base + '?' + params.toString());
+    const data = await res.json();
+    if (!data.samples) return null;
+    return data.samples.map((s, i) => ({
+      t: (i + 1) / n,
+      elev: (s.value != null && s.value !== 'NoData') ? Math.round(parseFloat(s.value) * 10) / 10 : null
+    })).filter(p => p.elev != null);
+  } catch (err) {
+    console.warn('getSamples failed', err);
+    return null;
+  }
+}
+//Build Ground Profile
+async function buildGroundProfile() {
+  const cs = window.csTool;
+  computeXPositions();
+  const borings = cs.borings.filter(b => b.groundElev != null && b.latlng);
+  if (borings.length < 2) {
+    cs.groundProfile = null;
+    return;
+  }
+
+  // Stationing, or we only need boring-to-boring
+  if (cs.mode !== 'straight') {
+    cs.groundProfile = borings.map(b => ({ x: b.x, elev: b.groundElev }));
+    return;
+  }
+
+  const profile = [];
+  for (let i = 0; i < borings.length - 1; i++) {
+    const a = borings[i];
+    const b = borings[i + 1];
+
+    // always start the segment at boring A (authoritative)
+    if (i === 0) profile.push({ x: a.x, elev: a.groundElev });
+
+    const bothAuto = a.elevSource !== 'manual' && b.elevSource !== 'manual';
+    let samples = null;
+    if (bothAuto) {
+      samples = await sampleSegmentDEM(a.latlng, b.latlng, cs.demSpacing || 10);
+    }
+
+    if (samples && samples.length) {
+      const dx = b.x - a.x;
+      samples.forEach(s => {
+        profile.push({ x: a.x + dx * s.t, elev: s.elev });
+      });
+    }
+    // if samples is null/empty, we just connect A to B (straight)
+
+    profile.push({ x: b.x, elev: b.groundElev });
+  }
+
+  cs.groundProfile = profile;
+}
+
+  // Draw Cross Section
 function drawCrossSection() {
   const cs = window.csTool;
   const canvas = document.getElementById('cs-canvas');
@@ -773,15 +878,19 @@ function drawCrossSection() {
   }
   ctx.restore();
 
-  // Ground surface — extend to the left and right edges
+  // Ground surface — DEM profile when available, otherwise boring-to-boring
+  const surface = (cs.groundProfile && cs.groundProfile.length > 1)
+    ? cs.groundProfile
+    : cs.borings.filter(b => b.groundElev != null).map(b => ({ x: b.x, elev: b.groundElev }));
+
   ctx.beginPath();
-  const valid = cs.borings.filter(b => b.groundElev != null);
-  if (valid.length) {
-    ctx.moveTo(xPix(minX), yPix(valid[0].groundElev));
-    valid.forEach(b => {
-      ctx.lineTo(xPix(b.x), yPix(b.groundElev));
+  if (surface.length) {
+    // extend to the left and right edges of the plot
+    ctx.moveTo(xPix(minX), yPix(surface[0].elev));
+    surface.forEach(p => {
+      ctx.lineTo(xPix(p.x), yPix(p.elev));
     });
-    ctx.lineTo(xPix(maxX), yPix(valid[valid.length - 1].groundElev));
+    ctx.lineTo(xPix(maxX), yPix(surface[surface.length - 1].elev));
   }
   ctx.strokeStyle = '#1a4a8a';
   ctx.lineWidth = 2;
@@ -941,17 +1050,20 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   body += `<text x="${leftX + 4}" y="${pad.t + 14}" font-family="Tahoma" font-size="10" fill="#c60">Match</text>`;
   body += `<text x="${rightX - 36}" y="${pad.t + 14}" font-family="Tahoma" font-size="10" fill="#c60">Match</text>`;
 
-  // Ground line — start on left match line, end on right match line
-  let ground = '';
-  const valid = borings.filter(b => b.groundElev != null);
-  if (valid.length) {
-    // left edge (match line) at the elevation of the first boring on this sheet
-    ground += `M${xPix(sheet.start).toFixed(1)} ${yPix(valid[0].groundElev).toFixed(1)} `;
-    valid.forEach(b => {
-      ground += `L${xPix(b.x).toFixed(1)} ${yPix(b.groundElev).toFixed(1)} `;
+  // Ground line — DEM profile if present, still starts/ends on the match lines
+  const surface = (cs.groundProfile && cs.groundProfile.length > 1)
+    ? cs.groundProfile.filter(p => p.x >= sheet.start - 1 && p.x <= sheet.end + 1)
+    : borings.filter(b => b.groundElev != null).map(b => ({ x: b.x, elev: b.groundElev }));
+
+  if (surface.length) {
+    let ground = '';
+    // start on the left match line
+    ground += `M${xPix(sheet.start).toFixed(1)} ${yPix(surface[0].elev).toFixed(1)} `;
+    surface.forEach(p => {
+      ground += `L${xPix(p.x).toFixed(1)} ${yPix(p.elev).toFixed(1)} `;
     });
-    // right edge (match line) at the elevation of the last boring on this sheet
-    ground += `L${xPix(sheet.end).toFixed(1)} ${yPix(valid[valid.length - 1].groundElev).toFixed(1)} `;
+    // end on the right match line
+    ground += `L${xPix(sheet.end).toFixed(1)} ${yPix(surface[surface.length - 1].elev).toFixed(1)} `;
     body += `<path d="${ground}" fill="none" stroke="#1a4a8a" stroke-width="2"/>`;
   }
 
