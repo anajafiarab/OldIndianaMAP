@@ -1095,19 +1095,37 @@ function downloadText(text, filename, mime) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
-  function exportCrossSectionCSV() {
-    const cs = window.csTool;
-    if (!cs.borings.length) return;
-    computeXPositions();       // optional, if you want numeric X in the CSV later
-    let csv = 'Station,Boring,GroundElev,SS_Bottoms\n';
-    cs.borings.forEach(b => {
-      csv += `${b.station},"${b.name || ''}",${b.groundElev ?? ''},"${(b.ssBottoms || []).join(';')}"\n`;
+function exportCrossSectionCSV() {
+  const cs = window.csTool;
+  if (!cs.borings.length) return;
+  computeXPositions();
+
+  const xHeader = (cs.mode === 'station') ? 'Station_ft' : 'Distance_ft';
+  let csv = `Boring,GroundElev_ft,${xHeader},SS,SS_Depth_ft\n`;
+
+  cs.borings.forEach(b => {
+    const x = (b.x != null) ? b.x : '';
+    const elev = (b.groundElev != null) ? b.groundElev : '';
+    const spoons = b.ssBottoms || [];
+
+    if (!spoons.length) {
+      // still emit one row so the boring isn't lost
+      csv += `"${b.name || ''}",${elev},${x},,\n`;
+      return;
+    }
+
+    spoons.forEach((d, i) => {
+      csv += `"${b.name || ''}",${elev},${x},SS${i + 1},${d}\n`;
     });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'cross-section.csv';
-    a.click();
-  }
+  });
+
+  const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = base + '-ss.csv';
+  a.click();
+}
+
 function openPreviewModal() {
   const modal = document.getElementById('cs-modal');
   const canvas = document.getElementById('cs-modal-canvas');
