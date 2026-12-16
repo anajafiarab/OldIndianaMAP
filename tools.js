@@ -362,6 +362,7 @@ function stationToFeet(text) {
   const remainder = parseFloat(parts[1]) || 0;
   return hundreds * 100 + remainder;
 }
+
 function computeXPositions() {
   const cs = window.csTool;
   const borings = cs.borings;
@@ -393,6 +394,21 @@ function computeXPositions() {
       }
     });
   }
+}
+
+function computeGlobalYRange() {
+  const elevs = [];
+  window.csTool.borings.forEach(b => {
+    if (b.groundElev != null) {
+      elevs.push(b.groundElev);
+      (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
+    }
+  });
+  if (!elevs.length) return { minY: 0, maxY: 100 };
+  return {
+    minY: Math.min(...elevs) - 5,
+    maxY: Math.max(...elevs) + 10
+  };
 }
 
   function renderCrossSectionResults(sidebar) {
@@ -644,20 +660,12 @@ function drawCrossSection() {
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
 
-  const elevs = [];
-  cs.borings.forEach(b => {
-    if (b.groundElev != null) {
-      elevs.push(b.groundElev);
-      (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
-    }
-  });
-  if (!elevs.length) {
+  const { minY, maxY } = computeGlobalYRange();
+  if (minY === 0 && maxY === 100 && !cs.borings.some(b => b.groundElev != null)) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (status) status.textContent = 'Need at least one elevation.';
     return;
   }
-  const minY = Math.min(...elevs) - 5;
-  const maxY = Math.max(...elevs) + 5;
 
   // True-scale sizing (1 inch = hScale / vScale feet)
   // Use 96 px per inch for the canvas
@@ -742,16 +750,17 @@ function drawCrossSection() {
     sheetNum++;
   }
   ctx.restore();
-  
-  // Ground surface
+
+  // Ground surface — extend to the left and right edges
   ctx.beginPath();
-  cs.borings.forEach((b, i) => {
-    if (b.groundElev == null) return;
-    const px = xPix(b.x);
-    const py = yPix(b.groundElev);
-    i === 0 || ctx.lineWidth === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-    
-  });
+  const valid = cs.borings.filter(b => b.groundElev != null);
+  if (valid.length) {
+    ctx.moveTo(xPix(minX), yPix(valid[0].groundElev));
+    valid.forEach(b => {
+      ctx.lineTo(xPix(b.x), yPix(b.groundElev));
+    });
+    ctx.lineTo(xPix(maxX), yPix(valid[valid.length - 1].groundElev));
+  }
   ctx.strokeStyle = '#1a4a8a';
   ctx.lineWidth = 2;
   ctx.stroke();
