@@ -571,20 +571,22 @@ generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
       if (b && b.elevSource !== 'manual' && b.groundElev == null) {
         b.groundElev = elev;
         b.elevSource = 'dem';
-        const list = document.getElementById('cs-boring-list');
-        if (list) {
-          list.innerHTML = renderBoringListHTML();
-          wireBoringEditors();
-        }
+  const list = document.getElementById('cs-boring-list');
+  if (list) {
+    list.innerHTML = renderBoringListHTML();
+    wireBoringEditors();
+    list.scrollTop = list.scrollHeight;   // jump to the newest boring
+  }
       }
     }
   });
 
   const list = document.getElementById('cs-boring-list');
-  if (list) {
-    list.innerHTML = renderBoringListHTML();
-    wireBoringEditors();
-  }
+        if (list) {
+          list.innerHTML = renderBoringListHTML();
+          wireBoringEditors();
+          list.scrollTop = list.scrollHeight;
+        }
   const status = document.getElementById('cs-status');
   if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
 
