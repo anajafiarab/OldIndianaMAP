@@ -1206,7 +1206,8 @@ function resetCrossSection() {
     pin: null,
     placing: false,
     result: null,      // { D: {...}, E: {...} } or { D: {...} }
-    error: null
+    error: null,
+    specRef: '--'   // '--' or 'lrfd-bridge-10'
   };
 
     function renderSeismicSettings(sidebar) {
@@ -1236,6 +1237,15 @@ function resetCrossSection() {
           ).join('')}
           </select>
         </div>
+        <div style="margin-bottom:8px;">
+        <label>Specifications reference:</label><br>
+        <select id="seis-spec" style="margin-top:4px;">
+          <option value="--" ${s.specRef === '--' ? 'selected' : ''}>--</option>
+          <option value="lrfd-bridge-10" ${s.specRef === 'lrfd-bridge-10' ? 'selected' : ''}>
+            AASHTO LRFD Bridge 10th
+          </option>
+        </select>
+      </div>
 
         <div style="margin-bottom:8px;">
           <label>Design standard</label><br>
@@ -1269,6 +1279,9 @@ function resetCrossSection() {
     document.getElementById('seis-class').onchange = e => s.siteClass = e.target.value;
     document.getElementById('seis-edition').onchange = e => s.edition = e.target.value;
     document.getElementById('seis-run').onclick = () => runSeismic();
+    document.getElementById('seis-spec').onchange = e => {
+    window.seisTool.specRef = e.target.value;
+};
   }
   if (window.map && !window._seisClickBound) {
     window._seisClickBound = true;
@@ -1359,6 +1372,21 @@ function renderSeismicResults(sidebar) {
   const r = s.result[c];
   const z = aashtoSeismicZone(r.SD1);
 
+// Build the zone block only when a spec is selected
+let zoneHtml = '';
+if (s.specRef === 'lrfd-bridge-10') {
+  const z = aashtoSeismicZone(r.SD1);
+  zoneHtml = `
+    <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
+    <p style="margin:0; font-size:12px; color:#555;">
+      AASHTO LRFD Bridge Design Specifications, 10th Edition, Table 3.10.6-1, based on SD1.<br>
+      Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
+      Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.<br>
+      This site falls in Zone ${z.zone} (${z.rule}).
+    </p>
+  `;
+}
+
   const rows = r.xs.map((x, i) =>
     `<tr><td>${x}</td><td>${r.ys[i].toFixed(4)}</td></tr>`
   ).join('');
@@ -1384,13 +1412,7 @@ function renderSeismicResults(sidebar) {
           Reported with the site class for bridge and LRFD site classification.
           Longer-period motion; often controls taller or more flexible structures.
         </p>
-        <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
-        <p style="margin:0; font-size:12px; color:#555;">
-          AASHTO LRFD Bridge Table 3.10.6-1, based on SD1.
-          Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
-          Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.
-          This site falls in Zone ${z.zone} (${z.rule}).
-        </p>
+        ${zoneHtml}
       </div>
 
       <h4 style="margin:10px 0 4px 0;">Full spectrum</h4>
