@@ -3212,7 +3212,7 @@ async function loadCoreAttachments(p, container) {
     msg.textContent = 'Could not check for attachments.';
     container.appendChild(msg);
   }
-  if (whenDone) whenDone();
+  
 }//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
@@ -4816,11 +4816,6 @@ if (h.contractDocuments) {
   html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
 }
 
-if (h.layerName === 'INDOT Pavement Cores' && h.layer && h.layer.feature) {
-  const p = h.layer.feature.properties;
-  // container is the sidebar element (or a specific div you target)
-  loadCoreAttachments(p, sb);
-}
 
 //Princeton and washjasper Bedrock source link    
     if (h.sourceText) {
@@ -4914,7 +4909,8 @@ if (h.source) {
 // Attachments + Google Maps ordering
 // in show()
 if (h.layerName === 'INDOT Pavement Cores' && h.layer && h.layer.feature) {
-  loadCoreAttachments(h.layer.feature.properties, sb, () => appendGoogleMaps(e.latlng));
+  loadCoreAttachments(h.layer.feature.properties, sb)
+    .finally(() => appendGoogleMaps(e.latlng));
 } else {
   appendGoogleMaps(e.latlng);
 }
