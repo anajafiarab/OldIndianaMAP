@@ -3212,6 +3212,7 @@ async function loadCoreAttachments(p, container) {
     msg.textContent = 'Could not check for attachments.';
     container.appendChild(msg);
   }
+  if (latlng) appendGoogleMaps(latlng);
 }//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
@@ -4910,7 +4911,12 @@ if (h.source) {
   }
 }
 // Google Maps — every result page, below the source
-appendGoogleMaps(e.latlng);
+// Attachments + Google Maps ordering
+if (h.layerName === 'INDOT Pavement Cores' && h.layer && h.layer.feature) {
+  loadCoreAttachments(h.layer.feature.properties, sb, e.latlng);
+} else {
+  appendGoogleMaps(e.latlng);
+}
   }   // closes show()
 
   show(0);
