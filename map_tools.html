@@ -4051,7 +4051,7 @@ function pointInLayer(latlng, layer) {
 
 // CLICK HANDLER
 map.on('click', function (e) { // CLICK HANDLER
-if (window.currentMode === 'tools' || window.csSelecting) return;// don't identify when in tools mode or selecting a cross-section
+if (window.currentMode === 'tools' || window.csSelecting || window.seisPlacing) return;// don't identify when in tools mode or selecting a cross-section
     clearHighlight();
   const hits = [];
 

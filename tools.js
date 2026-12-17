@@ -32,6 +32,13 @@
       settings: renderCrossSectionSettings,
       results:  renderCrossSectionResults,
       reset:    resetCrossSection
+    },
+        'seismic': {
+      name: 'Seismic Response',
+      description: 'Site class and location → plain-language AASHTO spectrum (As, SD1) for LRFD.',
+      settings: renderSeismicSettings,
+      results:  renderSeismicResults,
+      reset:    resetSeismic
     }
     // Future tools are added here:
     // 'fieldwork': { name: '...', description: '...', settings: ..., results: ..., reset: ... },
@@ -1189,5 +1196,205 @@ function resetCrossSection() {
     });
   }
 }
+  // ---------- SEISMIC TOOL ----------
+  // All state and rendering for this tool lives below.
+  // Settings writes into seisTool; Results only reads it.
+
+    window.seisTool = window.seisTool || {
+    lat: null,
+    lng: null,
+    siteClass: 'D',
+    edition: 'aashto-2023',
+    pin: null,
+    placing: false,
+    result: null,      // { D: {...}, E: {...} } or { D: {...} }
+    error: null
+  };
+
+    function renderSeismicSettings(sidebar) {
+    const s = window.seisTool;
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3 style="margin:0 0 8px 0;">Seismic Response — Settings</h3>
+        <p style="color:#555; font-size:12px; margin-bottom:8px;">
+          Drop a pin at the site, choose the site class for the upper 100 ft, then get the spectrum.
+        </p>
+
+        <div style="margin-bottom:8px;">
+          <button id="seis-drop-pin">${s.placing ? 'Click map to place pin…' : 'Drop pin on map'}</button>
+          <button id="seis-clear-pin" style="margin-left:6px;">Clear pin</button>
+        </div>
+        <div style="font-size:12px; margin-bottom:8px;">
+          ${s.lat != null
+            ? `Pin: ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`
+            : 'No pin yet.'}
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label>Site class</label><br>
+          <select id="seis-class" style="margin-top:4px;">
+            ${['A','B','C','D','D/E','E'].map(c =>
+              `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
+            ).join('')}
+          </select>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label>Design standard</label><br>
+          <select id="seis-edition" style="margin-top:4px;">
+            <option value="aashto-2023" ${s.edition === 'aashto-2023' ? 'selected' : ''}>AASHTO 2023</option>
+            <option value="aashto-2017" ${s.edition === 'aashto-2017' ? 'selected' : ''}>AASHTO 2017</option>
+            <option value="aashto-2015" ${s.edition === 'aashto-2015' ? 'selected' : ''}>AASHTO 2015</option>
+          </select>
+        </div>
+
+        <button id="seis-run" style="width:100%; padding:6px;">Get spectrum</button>
+        <div id="seis-status" style="font-size:12px; color:#555; margin-top:6px;"></div>
+      </div>
+    `;
+
+    document.getElementById('seis-drop-pin').onclick = () => {
+      s.placing = !s.placing;
+      window.seisPlacing = s.placing;
+      renderSeismicSettings(sidebar);
+    };
+    document.getElementById('seis-clear-pin').onclick = () => {
+      if (s.pin && window.map) window.map.removeLayer(s.pin);
+      s.pin = null;
+      s.lat = s.lng = null;
+      s.placing = false;
+      window.seisPlacing = false;
+      s.result = null;
+      renderSeismicSettings(sidebar);
+    };
+    document.getElementById('seis-class').onchange = e => s.siteClass = e.target.value;
+    document.getElementById('seis-edition').onchange = e => s.edition = e.target.value;
+    document.getElementById('seis-run').onclick = () => runSeismic();
+  }
+  if (window.map && !window._seisClickBound) {
+    window._seisClickBound = true;
+    window.map.on('click', function (e) {
+      if (!window.seisPlacing) return;
+      const s = window.seisTool;
+      s.lat = e.latlng.lat;
+      s.lng = e.latlng.lng;
+      if (s.pin) window.map.removeLayer(s.pin);
+      s.pin = L.circleMarker(e.latlng, {
+        radius: 7, color: '#000', weight: 1, fillColor: '#fc0', fillOpacity: 1
+      }).addTo(window.map);
+      s.pin.bindTooltip('Seismic site', { permanent: true, direction: 'top', offset: [0, -8] });
+      s.placing = false;
+      window.seisPlacing = false;
+      if (window.currentToolsView === 'settings' && window.activeTool === 'seismic') {
+        renderSeismicSettings(document.getElementById('sidebar'));
+      }
+    });
+  }
+    async function fetchSpectrum(lat, lng, siteClass, edition) {
+    const url = `https://earthquake.usgs.gov/ws/building-codes/${edition}/spectra`
+      + `?latitude=${lat}&longitude=${lng}&siteClass=${siteClass}&title=oldindianamap`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('USGS ' + res.status);
+    const data = await res.json();
+    const xs = data.response.data.xs;
+    const ys = data.response.data.ys;
+    const at = (t) => {
+      let i = 0, best = Infinity;
+      xs.forEach((x, idx) => { const d = Math.abs(x - t); if (d < best) { best = d; i = idx; } });
+      return ys[i];
+    };
+    return {
+      siteClass,
+      As: at(0),
+      SD1: at(1.0),
+      xs, ys,
+      url
+    };
+  }
+
+  async function runSeismic() {
+    const s = window.seisTool;
+    const status = document.getElementById('seis-status');
+    if (s.lat == null) {
+      if (status) status.textContent = 'Drop a pin first.';
+      return;
+    }
+    if (status) status.textContent = 'Contacting USGS…';
+    s.error = null;
+    s.result = null;
+
+    try {
+      const classes = (s.siteClass === 'D/E') ? ['D', 'E'] : [s.siteClass];
+      const out = {};
+      for (const c of classes) {
+        out[c] = await fetchSpectrum(s.lat, s.lng, c, s.edition);
+      }
+      s.result = out;
+      if (status) status.textContent = 'Done. Open Results.';
+      window.showToolsResults();
+    } catch (err) {
+      s.error = err.message || String(err);
+      if (status) status.textContent = 'USGS request failed.';
+    }
+  }
+
+    function renderSeismicResults(sidebar) {
+    const s = window.seisTool;
+    if (!s.result) {
+      sidebar.innerHTML = `
+        <div style="padding:10px; font-size:13px;">
+          <h3>Seismic Response — Results</h3>
+          <p style="color:#555;">${s.error || 'Run a spectrum from Settings first.'}</p>
+        </div>`;
+      return;
+    }
+
+    const classes = Object.keys(s.result);
+    const blocks = classes.map(c => {
+      const r = s.result[c];
+      return `
+        <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
+          <strong>Site Class ${c}</strong>
+          <p style="margin:6px 0 2px 0;"><strong>As (PGA, T = 0 s):</strong> ${r.As.toFixed(3)} g</p>
+          <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+            Peak ground acceleration. Used for many LRFD seismic checks. This is the spectrum value at zero period.
+          </p>
+          <p style="margin:6px 0 2px 0;"><strong>SD1 (T = 1.0 s):</strong> ${r.SD1.toFixed(3)} g</p>
+          <p style="margin:0; font-size:12px; color:#555;">
+            Spectral acceleration at 1 second. Commonly reported with the site class for bridge and LRFD site classification.
+          </p>
+        </div>`;
+    }).join('');
+
+    const any = s.result[classes[0]];
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
+        <p style="font-size:12px; color:#555; margin-bottom:8px;">
+          ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
+          ${s.edition.toUpperCase()} · Site class ${s.siteClass}
+          ${s.siteClass === 'D/E' ? '(both D and E shown)' : ''}
+        </p>
+        ${blocks}
+        <p style="font-size:11px; color:#777;">
+          Source: USGS Design Maps. Values are spectral acceleration in g.
+          <a href="${any.url}" target="_blank" rel="noopener">View USGS request</a>
+        </p>
+        <p style="font-size:11px; color:#999;">Printable report summary comes later.</p>
+      </div>
+    `;
+  }
+
+  function resetSeismic() {
+    const s = window.seisTool;
+    if (s.pin && window.map) window.map.removeLayer(s.pin);
+    s.pin = null;
+    s.lat = s.lng = null;
+    s.placing = false;
+    window.seisPlacing = false;
+    s.result = null;
+    s.error = null;
+  }
+
 
 })();
