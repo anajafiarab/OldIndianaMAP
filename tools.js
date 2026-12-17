@@ -1336,6 +1336,13 @@ function resetCrossSection() {
       if (status) status.textContent = 'USGS request failed.';
     }
   }
+  // AASHTO LRFD Table 3.10.6-1, based on SD1
+function aashtoSeismicZone(sd1) {
+  if (sd1 <= 0.15) return { zone: 1, rule: 'SD1 ≤ 0.15' };
+  if (sd1 <= 0.30) return { zone: 2, rule: '0.15 < SD1 ≤ 0.30' };
+  if (sd1 <= 0.50) return { zone: 3, rule: '0.30 < SD1 ≤ 0.50' };
+  return { zone: 4, rule: 'SD1 > 0.50' };
+}
 
 function renderSeismicResults(sidebar) {
   const s = window.seisTool;
@@ -1350,6 +1357,7 @@ function renderSeismicResults(sidebar) {
 
   const c = Object.keys(s.result)[0];
   const r = s.result[c];
+  const z = aashtoSeismicZone(r.SD1);
 
   const rows = r.xs.map((x, i) =>
     `<tr><td>${x}</td><td>${r.ys[i].toFixed(4)}</td></tr>`
@@ -1375,6 +1383,13 @@ function renderSeismicResults(sidebar) {
           Spectral acceleration at a 1-second period, also in g.
           Reported with the site class for bridge and LRFD site classification.
           Longer-period motion; often controls taller or more flexible structures.
+        </p>
+        <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
+        <p style="margin:0; font-size:12px; color:#555;">
+          AASHTO LRFD Bridge Table 3.10.6-1, based on SD1.
+          Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
+          Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.
+          This site falls in Zone ${z.zone} (${z.rule}).
         </p>
       </div>
 
