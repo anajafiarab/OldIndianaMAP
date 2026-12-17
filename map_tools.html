@@ -3077,6 +3077,8 @@ function buildCoreDetail(p) {
   const groups = p._coreLayer === 'Core New'
     ? [
         ['Record', [
+          ['Object ID', p.OBJECTID],
+          ['Global ID', p.GLOBALID],
           ['Family', p._family],
           ['Record set', p._coreLayer],
           ['Core Label', p.CORE_LABEL],
@@ -3109,15 +3111,16 @@ function buildCoreDetail(p) {
         ]],
         ['Notes', [['Notes', p.NOTES]]],
         ['Audit', [
-          ['Created By', p.CREATED_BY],
-          ['Created', p.CREATED_DATE],
-          ['Edited By', p.EDITED_BY],
-          ['Edited', p.EDITED_DATE],
-          ['Retired', p.RETIRED_DATE]
+          ['Date Obtained', p.DATE_],
+          ['Created', p.DATE_CREATED],
+          ['Edited', p.DATE_EDITED]
         ]]
       ]
     : [
         ['Record', [
+          ['Object ID', p.OBJECTID],
+          ['GIS ID', p.GIS_ID],
+          ['Global ID', p.GLOBALID],
           ['Family', p._family],
           ['Record set', p._coreLayer],
           ['Label', p.LABEL],
@@ -3146,14 +3149,11 @@ function buildCoreDetail(p) {
           ['Layer 4', [p.LYR4TYPE, p.LYR4COMP, p.LYR4THICK != null ? p.LYR4THICK + ' in' : ''].filter(Boolean).join(', ')],
           ['Layer 5', [p.LYR5TYPE, p.LYR5COMP, p.LYR5THICK != null ? p.LYR5THICK + ' in' : ''].filter(Boolean).join(', ')]
         ]],
-        ['Notes', [['Notes', p.NOTES]]],
-        ['Audit', [
-          ['Date Obtained', p.DATE_],
-          ['Created By', p.CREATED_BY],
-          ['Created', p.DATE_CREATED],
-          ['Edited By', p.EDITED_BY],
-          ['Edited', p.DATE_EDITED]
-        ]]
+      ['Audit', [
+        ['Created', p.CREATED_DATE],
+        ['Edited', p.EDITED_DATE],
+        ['Retired', p.RETIRED_DATE]
+      ]]
       ];
 
   let html = '';
@@ -3167,6 +3167,51 @@ function buildCoreDetail(p) {
   });
   html += buildCoreSection(coreLayersFrom(p));
   return html;
+}
+//Cores PDF helper
+async function loadCoreAttachments(p, container) {
+  const layerId = p._coreLayer === 'Core New' ? 0 : 1;
+  const oid = p.OBJECTID || p.objectid;
+  if (!oid || !container) return;
+
+  // Placeholder while we fetch
+  const placeholder = document.createElement('div');
+  placeholder.style.cssText = 'margin-top:10px; font-size:13px; color:#666;';
+  placeholder.textContent = 'Checking for attachments…';
+  container.appendChild(placeholder);
+
+  try {
+    const url = `https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer/${layerId}/${oid}/attachments?f=json`;
+    const data = await fetchWithTimeout(url, 8000);
+    const infos = data.attachmentInfos || [];
+
+    placeholder.remove();
+
+    if (!infos.length) {
+      const msg = document.createElement('div');
+      msg.style.cssText = 'margin-top:10px; font-size:13px; color:#777;';
+      msg.textContent = 'No attachments found for this core.';
+      container.appendChild(msg);
+      return;
+    }
+
+    let html = `<div style="margin-top:10px;"><strong>Attachments</strong>`;
+    infos.forEach(att => {
+      const fileUrl = `https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer/${layerId}/${oid}/attachments/${att.id}`;
+      const isPdf = (att.contentType || '').includes('pdf') || (att.name || '').toLowerCase().endsWith('.pdf');
+      const label = isPdf ? 'View Core Log (PDF)' : (att.name || 'View Attachment');
+      html += `<div style="margin:4px 0 4px 8px;"><a href="${fileUrl}" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">${label}</a></div>`;
+    });
+    html += `</div>`;
+    container.insertAdjacentHTML('beforeend', html);
+
+  } catch (e) {
+    placeholder.remove();
+    const msg = document.createElement('div');
+    msg.style.cssText = 'margin-top:10px; font-size:13px; color:#a00;';
+    msg.textContent = 'Could not check for attachments.';
+    container.appendChild(msg);
+  }
 }//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
@@ -4768,6 +4813,12 @@ if (h.geotechReport) {
 // Contract Documents link for SPMS / Active Letting (contract number, digits only)
 if (h.contractDocuments) {
   html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
+}
+
+if (h.layerName === 'INDOT Pavement Cores' && h.layer && h.layer.feature) {
+  const p = h.layer.feature.properties;
+  // container is the sidebar element (or a specific div you target)
+  loadCoreAttachments(p, sb);
 }
 
 //Princeton and washjasper Bedrock source link    
