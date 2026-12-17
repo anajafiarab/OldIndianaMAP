@@ -35,7 +35,7 @@
     },
         'seismic': {
       name: 'Seismic Response',
-      description: 'Site class and location → plain-language AASHTO spectrum (As, SD1) for LRFD.',
+      description: 'Location and site class for seismic design values.',
       settings: renderSeismicSettings,
       results:  renderSeismicResults,
       reset:    resetSeismic
@@ -77,9 +77,7 @@
 
     // Static placeholders until they become real registry entries
     html += `
-        <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
-          <strong>Seismic Response</strong> <em>(coming soon)</em>
-        </div>
+
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
           <strong>Create .kmz</strong> <em>(coming soon)</em>
         </div>
@@ -1233,19 +1231,20 @@ function resetCrossSection() {
         <div style="margin-bottom:8px;">
           <label>Site class</label><br>
           <select id="seis-class" style="margin-top:4px;">
-            ${['A','B','C','D','D/E','E'].map(c =>
-              `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
-            ).join('')}
+          ${['A','B','BC','C','CD','D','DE','E'].map(c =>
+            `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
+          ).join('')}
           </select>
         </div>
 
         <div style="margin-bottom:8px;">
           <label>Design standard</label><br>
-          <select id="seis-edition" style="margin-top:4px;">
-            <option value="aashto-2023" ${s.edition === 'aashto-2023' ? 'selected' : ''}>AASHTO 2023</option>
-            <option value="aashto-2017" ${s.edition === 'aashto-2017' ? 'selected' : ''}>AASHTO 2017</option>
-            <option value="aashto-2015" ${s.edition === 'aashto-2015' ? 'selected' : ''}>AASHTO 2015</option>
-          </select>
+<select id="seis-edition" style="margin-top:4px;">
+          <option value="aashto-2023" ${s.edition === 'aashto-2023' ? 'selected' : ''}>AASHTO 2023</option>
+          <option value="aashto-2026" ${s.edition === 'aashto-2026' ? 'selected' : ''}>AASHTO 2026 (beta)</option>
+          <option value="aashto-2017" ${s.edition === 'aashto-2017' ? 'selected' : ''}>AASHTO 2017</option>
+          <option value="aashto-2015" ${s.edition === 'aashto-2015' ? 'selected' : ''}>AASHTO 2015</option>
+        </select>
         </div>
 
         <button id="seis-run" style="width:100%; padding:6px;">Get spectrum</button>
@@ -1324,7 +1323,7 @@ function resetCrossSection() {
     s.result = null;
 
     try {
-      const classes = (s.siteClass === 'D/E') ? ['D', 'E'] : [s.siteClass];
+      const classes = [s.siteClass];   // A, B, BC, C, CD, D, DE, or E
       const out = {};
       for (const c of classes) {
         out[c] = await fetchSpectrum(s.lat, s.lng, c, s.edition);
@@ -1338,52 +1337,70 @@ function resetCrossSection() {
     }
   }
 
-    function renderSeismicResults(sidebar) {
-    const s = window.seisTool;
-    if (!s.result) {
-      sidebar.innerHTML = `
-        <div style="padding:10px; font-size:13px;">
-          <h3>Seismic Response — Results</h3>
-          <p style="color:#555;">${s.error || 'Run a spectrum from Settings first.'}</p>
-        </div>`;
-      return;
-    }
-
-    const classes = Object.keys(s.result);
-    const blocks = classes.map(c => {
-      const r = s.result[c];
-      return `
-        <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
-          <strong>Site Class ${c}</strong>
-          <p style="margin:6px 0 2px 0;"><strong>As (PGA, T = 0 s):</strong> ${r.As.toFixed(3)} g</p>
-          <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-            Peak ground acceleration. Used for many LRFD seismic checks. This is the spectrum value at zero period.
-          </p>
-          <p style="margin:6px 0 2px 0;"><strong>SD1 (T = 1.0 s):</strong> ${r.SD1.toFixed(3)} g</p>
-          <p style="margin:0; font-size:12px; color:#555;">
-            Spectral acceleration at 1 second. Commonly reported with the site class for bridge and LRFD site classification.
-          </p>
-        </div>`;
-    }).join('');
-
-    const any = s.result[classes[0]];
+function renderSeismicResults(sidebar) {
+  const s = window.seisTool;
+  if (!s.result) {
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
-        <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
-        <p style="font-size:12px; color:#555; margin-bottom:8px;">
-          ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
-          ${s.edition.toUpperCase()} · Site class ${s.siteClass}
-          ${s.siteClass === 'D/E' ? '(both D and E shown)' : ''}
-        </p>
-        ${blocks}
-        <p style="font-size:11px; color:#777;">
-          Source: USGS Design Maps. Values are spectral acceleration in g.
-          <a href="${any.url}" target="_blank" rel="noopener">View USGS request</a>
-        </p>
-        <p style="font-size:11px; color:#999;">Printable report summary comes later.</p>
-      </div>
-    `;
+        <h3>Seismic Response — Results</h3>
+        <p style="color:#555;">${s.error || 'Run a spectrum from Settings first.'}</p>
+      </div>`;
+    return;
   }
+
+  const c = Object.keys(s.result)[0];
+  const r = s.result[c];
+
+  const rows = r.xs.map((x, i) =>
+    `<tr><td>${x}</td><td>${r.ys[i].toFixed(4)}</td></tr>`
+  ).join('');
+
+  sidebar.innerHTML = `
+    <div style="padding:10px; font-size:13px;">
+      <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
+      <p style="font-size:12px; color:#555; margin-bottom:8px;">
+        ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
+        ${s.edition.toUpperCase()} · Site class ${s.siteClass}
+      </p>
+
+      <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
+        <p style="margin:0 0 2px 0;"><strong>As (PGA, T = 0 s):</strong> ${r.As.toFixed(3)} g</p>
+        <p style="margin:0 0 8px 0; font-size:12px; color:#555;">
+          Peak ground acceleration — the spectrum at zero period.
+          Units are g (fraction of gravity). 0.10 g means 10% of gravity.
+          Used for many LRFD seismic checks.
+        </p>
+        <p style="margin:0 0 2px 0;"><strong>SD1 (T = 1.0 s):</strong> ${r.SD1.toFixed(3)} g</p>
+        <p style="margin:0; font-size:12px; color:#555;">
+          Spectral acceleration at a 1-second period, also in g.
+          Reported with the site class for bridge and LRFD site classification.
+          Longer-period motion; often controls taller or more flexible structures.
+        </p>
+      </div>
+
+      <h4 style="margin:10px 0 4px 0;">Full spectrum</h4>
+      <p style="font-size:11px; color:#777; margin:0 0 4px 0;">
+        Period (s) and spectral acceleration (g). As is the first row; SD1 is the row at 1.0 s.
+      </p>
+      <div style="max-height:220px; overflow:auto; border:1px solid #ddd;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="background:#f0f0f0;">
+              <th style="text-align:left; padding:3px 6px;">T (s)</th>
+              <th style="text-align:left; padding:3px 6px;">Sa (g)</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+
+      <p style="font-size:11px; color:#777; margin-top:8px;">
+        Source: USGS Design Maps. All accelerations are in g.
+        <a href="${r.url}" target="_blank" rel="noopener">View USGS request</a>
+      </p>
+    </div>
+  `;
+}
 
   function resetSeismic() {
     const s = window.seisTool;
