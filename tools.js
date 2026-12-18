@@ -1292,7 +1292,7 @@ function resetCrossSection() {
       s.lng = e.latlng.lng;
       if (s.pin) window.map.removeLayer(s.pin);
 const pinIcon = L.divIcon({
-  className: 'seis-pin',
+  className: 'old-marker',
   html: `
     <div style="position:relative; width:20px; height:28px;">
       <div style="
@@ -1313,6 +1313,7 @@ const pinIcon = L.divIcon({
   iconAnchor: [10, 28]
 });
 
+if (s.pin) window.map.removeLayer(s.pin);
 s.pin = L.marker(e.latlng, { icon: pinIcon }).addTo(window.map);
 s.pin.bindTooltip('Seismic site', { permanent: true, direction: 'top', offset: [0, -8] });
       s.placing = false;
