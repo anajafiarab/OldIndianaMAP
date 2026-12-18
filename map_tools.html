@@ -4179,9 +4179,14 @@ if (id === 'counties') {
     FIPS: p.county_fips || '—'
   }));
 } else if (id === 'roadLife') {
-  checkLayer(def, 'Road Life History Logs', p => {
-    // Normalize: "White County" → "White"
-    let county = (p.name || '').replace(/\s+County$/i, '').trim();
+  checkLayer(def, 'Road Life History Logs', p => ({
+    County: (p.name || '').replace(/\s+County$/i, '').trim()
+  }));
+
+  // Decorate the hit that checkLayer just added
+  if (hits.length) {
+    const h = hits[hits.length - 1];
+    const county = h.attrs.County;
     const entries = (roadLifeIndex && roadLifeIndex[county]) || [];
 
     let html = `<div><strong>${county} County</strong></div>`;
@@ -4196,8 +4201,8 @@ if (id === 'counties') {
         });
       });
     }
-    return { detailHtml: html };
-  });
+    h.detailHtml = html;
+  }
 } else if (id === 'plss') {
       checkLayer(def, 'PLSS Townships', p => ({
         'Principal Meridian': p.meridian || '—',
