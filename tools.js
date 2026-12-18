@@ -1504,7 +1504,8 @@ window.kmzTool = window.kmzTool || {
   mode: 'point',         // 'point' or 'line'
   iconId: 'red-circle',
   draftLayer: null,
-  placing: false
+  placing: false,
+  editingIndex: null    // index in features while editing a saved point, otherwise null
 };
 
 function renderCreateKmzSettings(sidebar) {
@@ -1543,14 +1544,21 @@ function renderCreateKmzSettings(sidebar) {
     </div>
   `;
 
-  document.getElementById('kmz-add-point').onclick = () => {
+document.getElementById('kmz-add-point').onclick = () => {
   if (window.kmzTool.placing && window.kmzTool.mode === 'point') {
     window.kmzTool.placing = false;
     window.kmzPlacing = false;
+
     if (window.kmzTool.editing && window.kmzTool.editing.marker) {
-      window.map.removeLayer(window.kmzTool.editing.marker);
+      if (window.kmzTool.editingIndex == null) {
+        window.map.removeLayer(window.kmzTool.editing.marker);
+      } else {
+        window.kmzTool.editing.marker.dragging.disable();
+      }
       window.kmzTool.editing = null;
+      window.kmzTool.editingIndex = null;
     }
+
     renderCreateKmzSettings(sidebar);
   } else {
     startKmzPoint();
@@ -1590,7 +1598,12 @@ function kmzMarkerIcon(iconId) {
 function placeKmzPoint(latlng) {
   const k = window.kmzTool;
   if (k.editing && k.editing.marker) {
-    window.map.removeLayer(k.editing.marker);
+    if (k.editingIndex == null) {
+      window.map.removeLayer(k.editing.marker);
+    } else {
+      k.editing.marker.dragging.disable();
+      k.editingIndex = null;
+    }
   }
 
   const nextNum = k.features.length + 1;
@@ -1730,33 +1743,151 @@ function saveKmzPoint() {
   const k = window.kmzTool;
   if (!k.editing) return;
   const ed = k.editing;
+
   const nameInput = document.getElementById('kmz-name');
   if (nameInput) ed.name = nameInput.value.trim();
 
+  const latInput = document.getElementById('kmz-lat');
+  const lngInput = document.getElementById('kmz-lng');
+  if (latInput && lngInput) {
+    const lat = parseFloat(latInput.value);
+    const lng = parseFloat(lngInput.value);
+    if (!isNaN(lat) && !isNaN(lng)) {
+      ed.latlng = L.latLng(lat, lng);
+      ed.marker.setLatLng(ed.latlng);
+    }
+  }
+
   ed.marker.dragging.disable();
-  k.features.push({
+
+  const saved = {
     type: 'point',
     name: ed.name || ('Point ' + (k.features.length + 1)),
     latlng: ed.latlng,
     iconId: ed.iconId,
     marker: ed.marker
-  });
+  };
+
+  const wasEdit = k.editingIndex != null;
+  if (wasEdit) {
+    k.features[k.editingIndex] = saved;
+  } else {
+    k.features.push(saved);
+  }
+
   k.editing = null;
+  k.editingIndex = null;
+
+  if (wasEdit) {
+    k.placing = false;
+    window.kmzPlacing = false;
+    const btn = document.getElementById('kmz-add-point');
+    if (btn) btn.textContent = 'Add point';
+  }
 
   const list = document.getElementById('kmz-feature-list');
-  if (list) list.innerHTML = renderKmzFeatureList();
+  if (list) {
+    list.innerHTML = renderKmzFeatureList();
+    wireKmzFeatureList();
+  }
+
   const panel = document.getElementById('kmz-edit-panel');
-  if (panel) panel.textContent = 'Saved. Click the map for the next point, or Done.';
+  if (panel) {
+    panel.textContent = wasEdit
+      ? 'Saved.'
+      : 'Saved. Click the map for the next point, or Done.';
+  }
 }
 
 function renderKmzFeatureList() {
   const feats = window.kmzTool.features;
-  if (!feats.length) return '<span style="color:#888;">None yet.</span>';
-  return feats.map((f, i) =>
-    `<div style="padding:2px 0; border-bottom:1px solid #eee;">
-       ${i + 1}. ${f.name || '(unnamed)'} <em>(${f.type})</em>
-     </div>`
-  ).join('');
+  if (!feats.length) return '<div style="color:#888;">None yet.</div>';
+  return feats.map((f, i) => `
+    <div style="display:flex; align-items:center; gap:6px; padding:2px 0; border-bottom:1px solid #eee;">
+      <span style="flex:1;">${i + 1}. ${escKmz(f.name)}</span>
+      <button type="button" class="kmz-edit" data-idx="${i}">Edit</button>
+      <button type="button" class="kmz-del" data-idx="${i}">Delete</button>
+    </div>
+  `).join('');
+}
+
+function escKmz(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+}
+
+function wireKmzFeatureList() {
+  document.querySelectorAll('.kmz-edit').forEach(btn => {
+    btn.onclick = () => editKmzFeature(+btn.dataset.idx);
+  });
+  document.querySelectorAll('.kmz-del').forEach(btn => {
+    btn.onclick = () => deleteKmzFeature(+btn.dataset.idx);
+  });
+}
+
+function editKmzFeature(idx) {
+  const k = window.kmzTool;
+  const f = k.features[idx];
+  if (!f || f.type !== 'point') return;
+
+  // drop an unsaved draft, but do not remove a saved marker
+  if (k.editing && k.editing.marker && k.editingIndex == null) {
+    window.map.removeLayer(k.editing.marker);
+  }
+  if (k.editingIndex != null && k.features[k.editingIndex]) {
+    k.features[k.editingIndex].marker.dragging.disable();
+  }
+
+  k.placing = false;
+  window.kmzPlacing = false;
+  k.mode = 'point';
+  k.editingIndex = idx;
+  k.iconId = f.iconId || k.iconId;
+
+  f.marker.dragging.enable();
+  k.editing = {
+    type: 'point',
+    name: f.name,
+    latlng: f.latlng,
+    iconId: f.iconId,
+    marker: f.marker
+  };
+  f.marker.off('dragend');
+  f.marker.on('dragend', () => {
+    if (!k.editing) return;
+    k.editing.latlng = f.marker.getLatLng();
+    refreshKmzEditPanel();
+  });
+
+  const btn = document.getElementById('kmz-add-point');
+  if (btn) btn.textContent = 'Add point';
+  refreshKmzEditPanel();
+}
+
+function deleteKmzFeature(idx) {
+  const k = window.kmzTool;
+  const f = k.features[idx];
+  if (!f) return;
+
+  if (f.marker && window.map) window.map.removeLayer(f.marker);
+  if (f.line && window.map) window.map.removeLayer(f.line);
+
+  if (k.editingIndex === idx) {
+    k.editing = null;
+    k.editingIndex = null;
+    const panel = document.getElementById('kmz-edit-panel');
+    if (panel) panel.textContent = 'Deleted.';
+  } else if (k.editingIndex != null && idx < k.editingIndex) {
+    k.editingIndex -= 1;
+  }
+
+  k.features.splice(idx, 1);
+  const list = document.getElementById('kmz-feature-list');
+  if (list) {
+    list.innerHTML = renderKmzFeatureList();
+    wireKmzFeatureList();
+  }
 }
 
 function renderCreateKmzResults(sidebar) {
@@ -1777,6 +1908,7 @@ window.map.on('click', function (e) {
     addKmzLineVertex(e.latlng);
   }
 });
+wireKmzFeatureList();
   }
 
 
