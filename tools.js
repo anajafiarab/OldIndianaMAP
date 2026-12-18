@@ -958,10 +958,10 @@ function drawCrossSectionTo(canvas) {
   ctx.fillStyle = '#c60';
   ctx.font = '10px Tahoma';
   ctx.textAlign = 'left';
-  ctx.fillText('Sheet 1', plotL + 4, plotT + 12);
-  if (sheetCount > 1) {
+  ctx.fillText('Sheet ' + (sheetIndex + 1), plotL + 4, plotT + 12);
+  if (sheetIndex < sheetCount - 1) {
     ctx.textAlign = 'right';
-    ctx.fillText('Sheet 2', plotL + plotW - 4, plotT + 12);
+    ctx.fillText('Sheet ' + (sheetIndex + 2), plotL + plotW - 4, plotT + 12);
   }
 
   const surface = (cs.groundProfile && cs.groundProfile.length > 1)
@@ -1041,7 +1041,7 @@ function drawCrossSectionTo(canvas) {
   if (status && canvas.id === 'cs-canvas') {
     const xStart = (cs.mode === 'station') ? formatSta(x0) : Math.round(x0);
     const xEnd = (cs.mode === 'station') ? formatSta(x1) : Math.round(x1);
-    status.textContent = `Sheet 1 of ${sheetCount}   X: ${xStart}–${xEnd}   Y: ${bottomElev.toFixed(0)}–${maxY.toFixed(0)} ft`;
+        status.textContent = `Sheet ${sheetIndex + 1} of ${sheetCount}   X: ${xStart}–${xEnd}   Y: ${bottomElev.toFixed(0)}–${maxY.toFixed(0)} ft`;
   }
 }
 
