@@ -680,6 +680,9 @@ async function sampleDEM(latlng) {
 }
 async function sampleSegmentDEM(ll1, ll2, spacingFt) {
   if (!window.map) return null;
+
+  // Leaflet distance is meters. Feet are required here so the
+  // spacing matches the stationing and the plot scale.
   const distFt = window.map.distance(ll1, ll2) * 3.28084;
   if (distFt < spacingFt) return [];
 
@@ -694,29 +697,46 @@ async function sampleSegmentDEM(ll1, ll2, spacingFt) {
   }
   if (!points.length) return [];
 
+  // One request cannot carry a mile of points. 40 keeps the URL short.
   const base = 'https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_2016_2020_DEM/ImageServer/getSamples';
-  const params = new URLSearchParams({
-    geometry: JSON.stringify({
-      points: points,
-      spatialReference: { wkid: 4326 }
-    }),
-    geometryType: 'esriGeometryMultipoint',
-    returnFirstValueOnly: 'true',
-    f: 'json'
-  });
+  const CHUNK = 40;
+  const out = [];
 
-  try {
-    const res = await fetch(base + '?' + params.toString());
-    const data = await res.json();
-    if (!data.samples) return null;
-    return data.samples.map((s, i) => ({
-      t: (i + 1) / n,
-      elev: (s.value != null && s.value !== 'NoData') ? Math.round(parseFloat(s.value) * 10) / 10 : null
-    })).filter(p => p.elev != null);
-  } catch (err) {
-    console.warn('getSamples failed', err);
-    return null;
+  for (let start = 0; start < points.length; start += CHUNK) {
+    const chunk = points.slice(start, start + CHUNK);
+    const params = new URLSearchParams({
+      geometry: JSON.stringify({
+        points: chunk,
+        spatialReference: { wkid: 4326 }
+      }),
+      geometryType: 'esriGeometryMultipoint',
+      returnFirstValueOnly: 'true',
+      f: 'json'
+    });
+
+    try {
+      const res = await fetch(base + '?' + params.toString());
+      const data = await res.json();
+      if (!data.samples) {
+        console.warn('getSamples', data.error || data);
+        continue;
+      }
+      data.samples.forEach((s, i) => {
+        if (s.value == null || s.value === 'NoData') return;
+        const elev = parseFloat(s.value);
+        if (isNaN(elev)) return;
+        // Service value is already feet. Do not convert.
+        out.push({
+          t: (start + i + 1) / n,
+          elev: Math.round(elev * 10) / 10
+        });
+      });
+    } catch (err) {
+      console.warn('getSamples failed', err);
+    }
   }
+
+  return out;
 }
 //Build Ground Profile
 async function buildGroundProfile() {
