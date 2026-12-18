@@ -85,9 +85,7 @@
     // Static placeholders until they become real registry entries
     html += `
 
-        <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
-          <strong>Create .kmz</strong> <em>(coming soon)</em>
-        </div>
+
         <div class="tool-menu-item" style="padding:8px 10px; margin-bottom:6px; background:#eee; border:1px solid #ccc; border-radius:4px; color:#888;">
           <strong>Overlay Plans</strong> <em>(coming soon)</em>
         </div>
@@ -104,10 +102,13 @@
 
     // Clicking any real tool sets it active and opens Settings
     sidebar.querySelectorAll('[data-tool]').forEach(el => {
-      el.onclick = () => {
-        window.activeTool = el.dataset.tool;
-        window.showToolsSettings();
-      };
+el.onclick = () => {
+  if (window.activeTool === 'create-kmz' && el.dataset.tool !== 'create-kmz') {
+    pauseKmzPlacing();
+  }
+  window.activeTool = el.dataset.tool;
+  window.showToolsSettings();
+};
     });
   };
 
@@ -1768,7 +1769,7 @@ function saveKmzLine() {
 
   const latlngs = ed.latlngs.map(ll => L.latLng(ll.lat, ll.lng));
   if (ed.line) ed.line.setLatLngs(latlngs);
-
+  if (ed.line) kmzCreatedLayer().addLayer(ed.line);
   const saved = {
     type: 'line',
     name: ed.name || ('Line ' + (k.features.length + 1)),
@@ -1920,6 +1921,10 @@ function saveKmzPoint() {
   }
 
   ed.marker.dragging.disable();
+  const pointName = ed.name || ('Point ' + (k.features.length + 1));
+  ed.name = pointName;
+  labelKmzMarker(ed.marker, pointName, ed.iconId);
+  kmzCreatedLayer().addLayer(ed.marker);
 
   const saved = {
     type: 'point',
@@ -2085,6 +2090,118 @@ if (window.map && !window._kmzClickBound) {
   });
 }
 
+function pauseKmzPlacing() {
+  if (!window.kmzTool) return;
+  discardKmzDraft();
+  window.kmzTool.placing = false;
+  window.kmzTool.mode = null;
+  window.kmzPlacing = false;
+  if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.enable();
+}
+
+// One layer group, registered the same way an imported .kmz is.
+// Cross Section's binder looks for layer ids that start with "kmz-".
+function kmzCreatedLayer() {
+  const k = window.kmzTool;
+  if (!k.layer) {
+    k.layer = L.layerGroup();
+    if (window.layerDefs) {
+      window.layerDefs['kmz-created'] = {
+        name: 'Created KMZ',
+        group: 'User',
+        layer: k.layer,
+        opacity: 1,
+        source: { label: 'Created in Tools', url: '' }
+      };
+    }
+    if (window.csTool && !window.csTool.kmzName) window.csTool.kmzName = 'Created KMZ';
+  }
+  if (window.map && !window.map.hasLayer(k.layer)) k.layer.addTo(window.map);
+  return k.layer;
+}
+
+function labelKmzMarker(marker, name, iconId) {
+  const offset = iconId === 'red-circle' ? [0, -10] : [0, -36];
+  if (marker.getTooltip && marker.getTooltip()) marker.unbindTooltip();
+  marker.bindTooltip(name, {
+    permanent: true,
+    direction: 'top',
+    offset: offset,
+    className: 'kmz-label'
+  });
+}
+
+function xmlEscape(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]
+  ));
+}
+
+function buildKmzKml() {
+  const feats = window.kmzTool.features;
+  const styles = KMZ_ICONS.map(ic => `
+    <Style id="${ic.id}">
+      <IconStyle>
+        <Icon><href>${xmlEscape(ic.url)}</href></Icon>
+      </IconStyle>
+    </Style>`).join('');
+
+  const marks = feats.map(f => {
+    if (f.type === 'point' && f.latlng) {
+      return `
+      <Placemark>
+        <name>${xmlEscape(f.name)}</name>
+        <styleUrl>#${f.iconId || 'red-circle'}</styleUrl>
+        <Point><coordinates>${f.latlng.lng.toFixed(6)},${f.latlng.lat.toFixed(6)},0</coordinates></Point>
+      </Placemark>`;
+    }
+    if (f.type === 'line' && f.latlngs && f.latlngs.length) {
+      const coords = f.latlngs.map(ll =>
+        ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6) + ',0'
+      ).join(' ');
+      return `
+      <Placemark>
+        <name>${xmlEscape(f.name)}</name>
+        <Style><LineStyle><color>ff8a4a1a</color><width>3</width></LineStyle></Style>
+        <LineString><tessellate>1</tessellate><coordinates>${coords}</coordinates></LineString>
+      </Placemark>`;
+    }
+    return '';
+  }).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Created KMZ</name>
+    ${styles}
+    ${marks}
+  </Document>
+</kml>`;
+}
+
+async function exportKmz() {
+  const feats = window.kmzTool.features;
+  if (!feats.length) {
+    alert('Save at least one point or line first.');
+    return;
+  }
+  const kml = buildKmzKml();
+  let blob;
+  let filename = 'borings.kmz';
+  if (typeof JSZip === 'function') {
+    const zip = new JSZip();
+    zip.file('doc.kml', kml);
+    blob = await zip.generateAsync({ type: 'blob' });
+  } else {
+    blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+    filename = 'borings.kml';
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 function resetCreateKmz() {
   const k = window.kmzTool;
@@ -2110,6 +2227,9 @@ function resetCreateKmz() {
   k.mode = null;
   window.kmzPlacing = false;
   if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.enable();
+    if (k.layer && window.map) window.map.removeLayer(k.layer);
+  k.layer = null;
+  if (window.layerDefs) delete window.layerDefs['kmz-created'];
 }
 
 
