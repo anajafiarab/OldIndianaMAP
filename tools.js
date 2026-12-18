@@ -1291,10 +1291,30 @@ function resetCrossSection() {
       s.lat = e.latlng.lat;
       s.lng = e.latlng.lng;
       if (s.pin) window.map.removeLayer(s.pin);
-      s.pin = L.circleMarker(e.latlng, {
-        radius: 7, color: '#000', weight: 1, fillColor: '#fc0', fillOpacity: 1
-      }).addTo(window.map);
-      s.pin.bindTooltip('Seismic site', { permanent: true, direction: 'top', offset: [0, -8] });
+const pinIcon = L.divIcon({
+  className: 'old-marker',
+  html: `
+    <div style="position:relative; width:20px; height:28px;">
+      <div style="
+        width:16px; height:16px;
+        background:#ffcc00;
+        border:2px solid #333;
+        border-radius:50%;
+        position:absolute; top:0; left:2px;
+        box-shadow:1px 1px 2px rgba(0,0,0,0.4);
+      "></div>
+      <div style="
+        width:2px; height:20px;
+        background:#333;
+        position:absolute; top:14px; left:9px;
+      "></div>
+    </div>`,
+  iconSize: [20, 28],
+  iconAnchor: [10, 28]
+});
+
+s.pin = L.marker(e.latlng, { icon: pinIcon }).addTo(window.map);
+s.pin.bindTooltip('Seismic site', { permanent: true, direction: 'top', offset: [0, -8] });
       s.placing = false;
       window.seisPlacing = false;
       if (window.currentToolsView === 'settings' && window.activeTool === 'seismic') {
