@@ -1517,7 +1517,7 @@ function renderCreateKmzSettings(sidebar) {
 
       <div style="margin:8px 0;">
         <button id="kmz-add-point">${k.placing && k.mode === 'point' ? 'Done' : 'Add point'}</button>
-        <button id="kmz-add-line" style="margin-left:6px;">Add line</button>
+        <button id="kmz-add-line" style="margin-left:6px;">${k.placing && k.mode === 'line' ? 'Done' : 'Add line'}</button>
       </div>
 
       <div style="margin-bottom:8px;">
@@ -1530,9 +1530,11 @@ function renderCreateKmzSettings(sidebar) {
       </div>
 
       <div id="kmz-edit-panel" style="margin-bottom:8px; font-size:12px; color:#555;">
-        ${k.placing && k.mode === 'point'
-          ? 'Click the map to place a point. Save it, then click again. Done when finished.'
-          : 'Click Add point, then click the map.'}
+  ${k.placing && k.mode === 'point'
+  ? 'Click the map to place a point. Save it, then click again. Done when finished.'
+  : k.placing && k.mode === 'line'
+    ? 'Click the map to add vertices. Save line when finished.'
+    : 'Click Add point or Add line.'}
       </div>
 
       <h4 style="margin:10px 0 4px 0;">Saved</h4>
@@ -1565,11 +1567,23 @@ document.getElementById('kmz-add-point').onclick = () => {
     renderCreateKmzSettings(sidebar);
   }
 };
-  document.getElementById('kmz-add-line').onclick = () => startKmzLine();
+  document.getElementById('kmz-add-line').onclick = () => {
+    if (window.kmzTool.placing && window.kmzTool.mode === 'line') {
+      finishKmzLineMode();
+      renderCreateKmzSettings(sidebar);
+    } else {
+      startKmzLine();
+      renderCreateKmzSettings(sidebar);
+    }
+  };
   document.getElementById('kmz-icon').onchange = e => { k.iconId = e.target.value; };
   document.getElementById('kmz-export').onclick = exportKmz;
+
+  wireKmzFeatureList();
+  if (window.kmzTool.editing) refreshKmzEditPanel();
 }
 function startKmzPoint() {
+  discardKmzDraft();
   const k = window.kmzTool;
   k.mode = 'point';
   k.placing = true;
@@ -1629,37 +1643,210 @@ function placeKmzPoint(latlng) {
   refreshKmzEditPanel();
 }
 
-function startKmzLine() {
+function kmzVertexIcon() {
+  return L.divIcon({
+    className: '',
+    html: '<div style="width:10px;height:10px;border-radius:50%;background:#1a4a8a;border:2px solid #fff;box-sizing:border-box;"></div>',
+    iconSize: [10, 10],
+    iconAnchor: [5, 5]
+  });
+}
+
+function discardKmzDraft() {
   const k = window.kmzTool;
+  const ed = k.editing;
+  if (!ed) {
+    k.editingIndex = null;
+    return;
+  }
+
+  if (ed.type === 'line') {
+    (ed.vertices || []).forEach(v => window.map.removeLayer(v));
+    if (k.editingIndex == null) {
+      if (ed.line) window.map.removeLayer(ed.line);
+    } else {
+      const f = k.features[k.editingIndex];
+      if (f && f.line) f.line.setLatLngs(f.latlngs);
+    }
+  } else if (ed.marker) {
+    if (k.editingIndex == null) window.map.removeLayer(ed.marker);
+    else ed.marker.dragging.disable();
+  }
+
+  k.editing = null;
+  k.editingIndex = null;
+}
+
+function finishKmzLineMode() {
+  discardKmzDraft();
+  window.kmzTool.placing = false;
+  window.kmzTool.mode = null;
+  window.kmzPlacing = false;
+  if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.enable();
+}
+
+function startKmzLine() {
+  discardKmzDraft();
+  const k = window.kmzTool;
+  const n = k.features.filter(f => f.type === 'line').length + 1;
   k.mode = 'line';
   k.placing = true;
   window.kmzPlacing = true;
+  k.editingIndex = null;
+  k.editing = {
+    type: 'line',
+    name: 'Line ' + n,
+    latlngs: [],
+    line: null,
+    vertices: []
+  };
+  if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.disable();
+}
 
-  // drop any unsaved point edit
-  if (k.editing && k.editing.marker && k.editing.type === 'point') {
-    window.map.removeLayer(k.editing.marker);
-    k.editing = null;
+function syncKmzLine() {
+  const ed = window.kmzTool.editing;
+  if (!ed || ed.type !== 'line') return;
+  if (ed.latlngs.length < 2) {
+    if (ed.line) {
+      window.map.removeLayer(ed.line);
+      ed.line = null;
+    }
+    return;
   }
+  if (!ed.line) {
+    ed.line = L.polyline(ed.latlngs, { color: '#1a4a8a', weight: 3 }).addTo(window.map);
+  } else {
+    ed.line.setLatLngs(ed.latlngs);
+  }
+}
+
+function addKmzLineVertex(latlng) {
+  const k = window.kmzTool;
+  if (!k.placing || k.mode !== 'line') return;
+  if (!k.editing || k.editing.type !== 'line') startKmzLine();
+
+  const ed = k.editing;
+  const index = ed.latlngs.length;
+  ed.latlngs.push(L.latLng(latlng.lat, latlng.lng));
+
+  const handle = L.marker(latlng, { draggable: true, icon: kmzVertexIcon() }).addTo(window.map);
+  handle.on('click', (e) => L.DomEvent.stopPropagation(e));
+  handle.on('dragend', () => {
+    if (!k.editing || k.editing.type !== 'line') return;
+    k.editing.latlngs[index] = handle.getLatLng();
+    syncKmzLine();
+  });
+  ed.vertices.push(handle);
+  syncKmzLine();
+  refreshKmzEditPanel();
+}
+
+function undoKmzLineVertex() {
+  const ed = window.kmzTool.editing;
+  if (!ed || ed.type !== 'line' || !ed.latlngs.length) return;
+  ed.latlngs.pop();
+  const handle = ed.vertices.pop();
+  if (handle) window.map.removeLayer(handle);
+  syncKmzLine();
+  refreshKmzEditPanel();
+}
+
+function saveKmzLine() {
+  const k = window.kmzTool;
+  const ed = k.editing;
+  if (!ed || ed.type !== 'line') return;
+  if (ed.latlngs.length < 2) {
+    alert('A line needs at least two points.');
+    return;
+  }
+
+  const nameInput = document.getElementById('kmz-name');
+  if (nameInput) ed.name = nameInput.value.trim();
+
+  ed.vertices.forEach(v => window.map.removeLayer(v));
+  ed.vertices = [];
+
+  const latlngs = ed.latlngs.map(ll => L.latLng(ll.lat, ll.lng));
+  if (ed.line) ed.line.setLatLngs(latlngs);
+
+  const saved = {
+    type: 'line',
+    name: ed.name || ('Line ' + (k.features.length + 1)),
+    latlngs: latlngs,
+    line: ed.line
+  };
+
+  const wasEdit = k.editingIndex != null;
+  if (wasEdit) k.features[k.editingIndex] = saved;
+  else k.features.push(saved);
+
+  k.editing = null;
+  k.editingIndex = null;
+
+  const list = document.getElementById('kmz-feature-list');
+  if (list) {
+    list.innerHTML = renderKmzFeatureList();
+    wireKmzFeatureList();
+  }
+
+  const lineBtn = document.getElementById('kmz-add-line');
+  if (wasEdit) {
+    k.placing = false;
+    window.kmzPlacing = false;
+    k.mode = null;
+    if (lineBtn) lineBtn.textContent = 'Add line';
+    if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.enable();
+    const panel = document.getElementById('kmz-edit-panel');
+    if (panel) panel.textContent = 'Saved.';
+  } else {
+    startKmzLine();
+    if (lineBtn) lineBtn.textContent = 'Done';
+    refreshKmzEditPanel();
+  }
+}
+
+function editKmzLine(idx) {
+  const k = window.kmzTool;
+  discardKmzDraft();
+  const f = k.features[idx];
+  if (!f || f.type !== 'line') return;
+
+  k.mode = 'line';
+  k.placing = true;
+  window.kmzPlacing = true;
+  k.editingIndex = idx;
+  if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.disable();
+
+  const latlngs = f.latlngs.map(ll => L.latLng(ll.lat, ll.lng));
+  const vertices = latlngs.map((ll, i) => {
+    const handle = L.marker(ll, { draggable: true, icon: kmzVertexIcon() }).addTo(window.map);
+    handle.on('click', (e) => L.DomEvent.stopPropagation(e));
+    handle.on('dragend', () => {
+      const ed = k.editing;
+      if (!ed || ed.type !== 'line') return;
+      ed.latlngs[i] = handle.getLatLng();
+      syncKmzLine();
+    });
+    return handle;
+  });
 
   k.editing = {
     type: 'line',
-    name: 'Point ' + nextNum,
-    latlngs: [],
-    iconId: k.iconId,
-    line: null,
-    verts: []          // temporary vertex markers
+    name: f.name,
+    latlngs: latlngs,
+    line: f.line,
+    vertices: vertices
   };
+  syncKmzLine();
 
-  const panel = document.getElementById('kmz-edit-panel');
-  if (panel) {
-    panel.innerHTML = `
-      <div>Click the map to add vertices. Double-click or Save to finish.</div>
-      <div style="margin-top:4px;">Name <input id="kmz-line-name" style="width:120px;"></div>
-      <button id="kmz-save-line" style="margin-top:6px;">Save line</button>
-    `;
-    document.getElementById('kmz-save-line').onclick = saveKmzLine;
-  }
+  const lineBtn = document.getElementById('kmz-add-line');
+  if (lineBtn) lineBtn.textContent = 'Done';
+  const ptBtn = document.getElementById('kmz-add-point');
+  if (ptBtn) ptBtn.textContent = 'Add point';
+  refreshKmzEditPanel();
 }
+
+window.addKmzLineVertex = addKmzLineVertex;
 
 function addKmzLineVertex(latlng) {
   const k = window.kmzTool;
@@ -1713,30 +1900,51 @@ function saveKmzLine() {
 }
 
 function refreshKmzEditPanel() {
-  const k = window.kmzTool;
   const panel = document.getElementById('kmz-edit-panel');
-  if (!panel || !k.editing) return;
-  const ll = k.editing.latlng;
+  if (!panel) return;
+  const ed = window.kmzTool.editing;
+
+  if (!ed) {
+    panel.textContent = 'Click Add point or Add line.';
+    return;
+  }
+
+  if (ed.type === 'line') {
+    panel.innerHTML = `
+      <div>Name <input id="kmz-name" value="${escKmz(ed.name || '')}" style="width:140px;"></div>
+      <div style="margin-top:4px;">Vertices: ${ed.latlngs.length}</div>
+      <div style="margin-top:6px;">
+        <button type="button" id="kmz-undo-vertex">Undo last</button>
+        <button type="button" id="kmz-save-line" style="margin-left:6px;">Save line</button>
+      </div>
+      <div style="margin-top:4px; color:#555;">Click the map to add a vertex. Drag a dot to move it.</div>
+    `;
+    document.getElementById('kmz-name').onchange = (e) => { ed.name = e.target.value; };
+    document.getElementById('kmz-undo-vertex').onclick = undoKmzLineVertex;
+    document.getElementById('kmz-save-line').onclick = saveKmzLine;
+    return;
+  }
+
+  const ll = ed.latlng;
   panel.innerHTML = `
-    <div>Name <input id="kmz-name" value="${k.editing.name || ''}" style="width:120px;"></div>
-    <div style="margin-top:4px;">Lat<br>
-      <input id="kmz-lat" value="${ll.lat.toFixed(6)}" style="width:110px;">
+    <div>Name <input id="kmz-name" value="${escKmz(ed.name || '')}" style="width:140px;"></div>
+    <div style="margin-top:4px;">
+      Lat <input id="kmz-lat" value="${ll.lat.toFixed(6)}" style="width:90px;">
+      Lon <input id="kmz-lng" value="${ll.lng.toFixed(6)}" style="width:90px;">
     </div>
-    <div style="margin-top:4px;">Lon<br>
-      <input id="kmz-lng" value="${ll.lng.toFixed(6)}" style="width:110px;">
-    </div>
-    <button id="kmz-save" style="margin-top:6px;">Save point</button>
+    <button type="button" id="kmz-save-point" style="margin-top:6px;">Save point</button>
   `;
-  document.getElementById('kmz-name').onchange = e => k.editing.name = e.target.value;
-  document.getElementById('kmz-lat').onchange = e => {
-    k.editing.latlng = L.latLng(+e.target.value, k.editing.latlng.lng);
-    k.editing.marker.setLatLng(k.editing.latlng);
+  document.getElementById('kmz-name').onchange = (e) => { ed.name = e.target.value; };
+  const move = () => {
+    const lat = parseFloat(document.getElementById('kmz-lat').value);
+    const lng = parseFloat(document.getElementById('kmz-lng').value);
+    if (isNaN(lat) || isNaN(lng)) return;
+    ed.latlng = L.latLng(lat, lng);
+    ed.marker.setLatLng(ed.latlng);
   };
-  document.getElementById('kmz-lng').onchange = e => {
-    k.editing.latlng = L.latLng(k.editing.latlng.lat, +e.target.value);
-    k.editing.marker.setLatLng(k.editing.latlng);
-  };
-  document.getElementById('kmz-save').onclick = saveKmzPoint;
+  document.getElementById('kmz-lat').onchange = move;
+  document.getElementById('kmz-lng').onchange = move;
+  document.getElementById('kmz-save-point').onclick = saveKmzPoint;
 }
 
 function saveKmzPoint() {
@@ -1804,7 +2012,7 @@ function renderKmzFeatureList() {
   if (!feats.length) return '<div style="color:#888;">None yet.</div>';
   return feats.map((f, i) => `
     <div style="display:flex; align-items:center; gap:6px; padding:2px 0; border-bottom:1px solid #eee;">
-      <span style="flex:1;">${i + 1}. ${escKmz(f.name)}</span>
+      <span style="flex:1;">${i + 1}. ${escKmz(f.name)} <em style="color:#777;">(${f.type})</em></span>
       <button type="button" class="kmz-edit" data-idx="${i}">Edit</button>
       <button type="button" class="kmz-del" data-idx="${i}">Delete</button>
     </div>
@@ -1826,9 +2034,16 @@ function wireKmzFeatureList() {
   });
 }
 
+
 function editKmzFeature(idx) {
   const k = window.kmzTool;
-  const f = k.features[idx];
+    const f = k.features[idx];
+  if (!f) return;
+  if (f.type === 'line') {
+    editKmzLine(idx);
+    return;
+  }
+  
   if (!f || f.type !== 'point') return;
 
   // drop an unsaved draft, but do not remove a saved marker
@@ -1869,7 +2084,11 @@ function deleteKmzFeature(idx) {
   const k = window.kmzTool;
   const f = k.features[idx];
   if (!f) return;
-
+  if (k.editingIndex === idx && k.editing && k.editing.vertices) {
+    k.editing.vertices.forEach(v => window.map.removeLayer(v));
+    k.editing = null;
+    k.editingIndex = null;
+  }
   if (f.marker && window.map) window.map.removeLayer(f.marker);
   if (f.line && window.map) window.map.removeLayer(f.line);
 
@@ -1897,19 +2116,20 @@ function renderCreateKmzResults(sidebar) {
       <p style="color:#555;">Export from Settings. Saved points are already on the map for Cross Section.</p>
     </div>`;
 }
-  // Create .kmz owns this click handler
-  if (window.map && !window._kmzClickBound) {
-    window._kmzClickBound = true;
-window.map.on('click', function (e) {
-  if (!window.kmzPlacing) return;
-  if (window.kmzTool.mode === 'point') {
-    placeKmzPoint(e.latlng);
-  } else if (window.kmzTool.mode === 'line') {
-    addKmzLineVertex(e.latlng);
-  }
-});
-wireKmzFeatureList();
-  }
+// Create .kmz owns this click handler
+if (window.map && !window._kmzClickBound) {
+  window._kmzClickBound = true;
+  window.map.on('click', function (e) {
+    if (window.currentMode !== 'tools') return;
+    if (!window.kmzPlacing || !window.kmzTool) return;
+
+    if (window.kmzTool.mode === 'point') {
+      placeKmzPoint(e.latlng);
+    } else if (window.kmzTool.mode === 'line') {
+      addKmzLineVertex(e.latlng);
+    }
+  });
+}
 
 
 function resetCreateKmz() {
