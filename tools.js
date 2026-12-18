@@ -879,7 +879,7 @@ function drawCrossSectionTo(canvas) {
 
   // Same slice the SVG uses: one full sheet is 15.5 in × horizontal scale.
   const sliceFeet = 15.5 * hScale;
-
+ const sheetCount = Math.max(1, Math.ceil((maxX - minX) / (15.5 * hScale) - 1e-9));
   let sheetIndex = cs.previewSheet || 0;
   if (sheetIndex > sheetCount - 1) sheetIndex = sheetCount - 1;
   if (sheetIndex < 0) sheetIndex = 0;
@@ -892,7 +892,7 @@ function drawCrossSectionTo(canvas) {
   const xPix = x => plotL + ((x - x0) / feetAcross) * plotW;
   const yPix = y => plotT + ((maxY - y) / feetOfHeight) * plotH;
 
-  const sheetCount = Math.max(1, Math.ceil((maxX - minX) / (15.5 * hScale) - 1e-9));
+ 
 
     const prevBtn = document.getElementById('cs-sheet-prev');
   const nextBtn = document.getElementById('cs-sheet-next');
