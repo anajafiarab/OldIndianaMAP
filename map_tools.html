@@ -3468,7 +3468,6 @@ async function loadRoadLife() {
   startLoad('Road Life History Logs');
 
   try {
-    // Re-use the same county polygons
     const [counties, index] = await Promise.all([
       fetch('counties.geojson').then(r => r.json()),
       fetch('road_life.json').then(r => r.json())
@@ -3479,13 +3478,24 @@ async function loadRoadLife() {
       style: { color: '#8B4513', weight: 1.5, fillColor: '#D2B48C', fillOpacity: 0.12 },
       onEachFeature: (f, l) => {
         const name = f.properties.name || '';
-        if (name) l.bindTooltip(name, { permanent: false, direction: 'center', className: 'county-label' });
+        if (name) l.bindTooltip(name, { permanent: true, direction: 'center', className: 'county-label' });
       }
     });
+
+    updateRoadLifeLabels();
   } finally {
     finishLoad();
   }
 }
+
+function updateRoadLifeLabels() {
+  const lyr = layerDefs.roadLife.layer;
+  if (!lyr) return;
+  const show = map.getZoom() >= 8;
+  lyr.eachLayer(l => l.getTooltip() && (show ? l.openTooltip() : l.closeTooltip()));
+}
+map.on('zoomend', updateRoadLifeLabels);
+
 // Counties
 async function loadCounties() {
   if (layerDefs.counties.layer) return;
@@ -4170,8 +4180,10 @@ if (id === 'counties') {
   }));
 } else if (id === 'roadLife') {
   checkLayer(def, 'Road Life History Logs', p => {
-    const county = p.name || '';
+    // Normalize: "White County" → "White"
+    let county = (p.name || '').replace(/\s+County$/i, '').trim();
     const entries = (roadLifeIndex && roadLifeIndex[county]) || [];
+
     let html = `<div><strong>${county} County</strong></div>`;
     if (!entries.length) {
       html += `<div style="margin-top:6px; color:#666;">No road life scans for this county.</div>`;
