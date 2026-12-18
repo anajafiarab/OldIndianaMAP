@@ -1488,7 +1488,7 @@ if (s.specRef === 'lrfd-bridge-10') {
   // ---------- CREATE KMZ TOOL ----------
 const KMZ_ICONS = [
     { id: 'red-circle', label: 'Red circle',
-      url: 'http://maps.google.com/mapfiles/kml/paddle/red-circle.png' },
+      url: 'http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png' },
     { id: 'wht-square', label: 'White square',
       url: 'http://maps.google.com/mapfiles/kml/shapes/placemark_square.png' },
     { id: 'triangle', label: 'Triangle',
@@ -1571,14 +1571,22 @@ function startKmzPoint() {
 }
 //marker helper
 function kmzMarkerIcon(iconId) {
+  if (iconId === 'red-circle') {
+    return L.divIcon({
+      className: '',
+      html: '<div style="width:14px;height:14px;border-radius:50%;background:#e00;border:2px solid #000;box-sizing:border-box;"></div>',
+      iconSize: [14, 14],
+      iconAnchor: [7, 7]
+    });
+  }
   const ic = KMZ_ICONS.find(i => i.id === iconId) || KMZ_ICONS[0];
   return L.icon({
     iconUrl: ic.url,
     iconSize: [32, 32],
-    iconAnchor: [16, 32],
-    popupAnchor: [0, -28]
+    iconAnchor: [16, 32]
   });
 }
+
 function placeKmzPoint(latlng) {
   const k = window.kmzTool;
   // clear any previous unsaved edit marker
