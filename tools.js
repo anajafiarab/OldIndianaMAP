@@ -2019,6 +2019,7 @@ function renderKmzFeatureList() {
   `).join('');
 }
 
+
 function escKmz(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
