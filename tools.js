@@ -1292,7 +1292,7 @@ function resetCrossSection() {
       s.lng = e.latlng.lng;
       if (s.pin) window.map.removeLayer(s.pin);
 const pinIcon = L.divIcon({
-  className: 'old-marker',
+  className: '',
   html: `
     <div style="position:relative; width:20px; height:28px;">
       <div style="
