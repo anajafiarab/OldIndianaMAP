@@ -1848,56 +1848,9 @@ function editKmzLine(idx) {
 
 window.addKmzLineVertex = addKmzLineVertex;
 
-function addKmzLineVertex(latlng) {
-  const k = window.kmzTool;
-  if (!k.editing || k.editing.type !== 'line') return;
 
-  k.editing.latlngs.push(latlng);
 
-  const vert = L.circleMarker(latlng, {
-    radius: 4, color: '#333', weight: 1, fillColor: '#ffcc00', fillOpacity: 1
-  }).addTo(window.map);
-  k.editing.verts.push(vert);
 
-  if (k.editing.line) window.map.removeLayer(k.editing.line);
-  if (k.editing.latlngs.length >= 2) {
-    k.editing.line = L.polyline(k.editing.latlngs, {
-      color: '#c00', weight: 2
-    }).addTo(window.map);
-  }
-}
-
-function saveKmzLine() {
-  const k = window.kmzTool;
-  if (!k.editing || k.editing.type !== 'line') return;
-  const ed = k.editing;
-  if (ed.latlngs.length < 2) {
-    alert('Need at least two points for a line.');
-    return;
-  }
-
-  const nameInput = document.getElementById('kmz-line-name');
-  const name = (nameInput && nameInput.value.trim()) || ('Line ' + (k.features.length + 1));
-
-  // freeze: remove vertex dots, keep the polyline
-  ed.verts.forEach(v => window.map.removeLayer(v));
-
-  k.features.push({
-    type: 'line',
-    name: name,
-    latlngs: ed.latlngs.slice(),
-    line: ed.line
-  });
-
-  k.editing = null;
-  k.placing = false;
-  window.kmzPlacing = false;
-
-  const list = document.getElementById('kmz-feature-list');
-  if (list) list.innerHTML = renderKmzFeatureList();
-  const panel = document.getElementById('kmz-edit-panel');
-  if (panel) panel.textContent = 'Line saved.';
-}
 
 function refreshKmzEditPanel() {
   const panel = document.getElementById('kmz-edit-panel');
@@ -2135,18 +2088,28 @@ if (window.map && !window._kmzClickBound) {
 
 function resetCreateKmz() {
   const k = window.kmzTool;
-  if (k.editing && k.editing.marker && window.map) {
-    window.map.removeLayer(k.editing.marker);
+
+  if (k.editing) {
+    if (k.editing.marker && window.map) window.map.removeLayer(k.editing.marker);
+    (k.editing.vertices || []).forEach(v => window.map && window.map.removeLayer(v));
+    if (k.editing.line && window.map) window.map.removeLayer(k.editing.line);
   }
+
   k.features.forEach(f => {
     if (f.marker && window.map) window.map.removeLayer(f.marker);
+    if (f.line && window.map) window.map.removeLayer(f.line);
   });
+
   if (k.draftLayer && window.map) window.map.removeLayer(k.draftLayer);
+
   k.features = [];
   k.editing = null;
+  k.editingIndex = null;
   k.draftLayer = null;
   k.placing = false;
+  k.mode = null;
   window.kmzPlacing = false;
+  if (window.map && window.map.doubleClickZoom) window.map.doubleClickZoom.enable();
 }
 
 
