@@ -39,7 +39,14 @@
       settings: renderSeismicSettings,
       results:  renderSeismicResults,
       reset:    resetSeismic
-    }
+    },
+    'create-kmz': {
+  name: 'Create .kmz',
+  description: 'Build points and lines on the map, then export a .kmz. Cross Section can select the points immediately.',
+  settings: renderCreateKmzSettings,
+  results:  renderCreateKmzResults,
+  reset:    resetCreateKmz
+}
     // Future tools are added here:
     // 'fieldwork': { name: '...', description: '...', settings: ..., results: ..., reset: ... },
     // 'create-kmz': { ... },
@@ -1477,6 +1484,95 @@ if (s.specRef === 'lrfd-bridge-10') {
     s.result = null;
     s.error = null;
   }
+
+  // ---------- CREATE KMZ TOOL ----------
+const KMZ_ICONS = [
+    { id: 'red-circle', label: 'Red circle',
+      url: 'http://maps.google.com/mapfiles/kml/paddle/red-circle.png' },
+    { id: 'wht-square', label: 'White square',
+      url: 'http://maps.google.com/mapfiles/kml/shapes/placemark_square.png' },
+    { id: 'triangle', label: 'Triangle',
+      url: 'http://maps.google.com/mapfiles/kml/shapes/triangle.png' },
+    { id: 'ylw-pushpin', label: 'Yellow pushpin',
+      url: 'http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png' }
+  ];
+
+
+window.kmzTool = window.kmzTool || {
+  features: [],          // saved { id, type:'point'|'line', name, latlng|latlngs, iconId }
+  editing: null,         // the feature currently being edited (draggable)
+  mode: 'point',         // 'point' or 'line'
+  iconId: 'red-circle',
+  draftLayer: null,
+  placing: false
+};
+
+function renderCreateKmzSettings(sidebar) {
+  const k = window.kmzTool;
+  sidebar.innerHTML = `
+    <div style="padding:10px; font-size:13px;">
+      <h3 style="margin:0 0 8px 0;">Create .kmz — Settings</h3>
+      <p style="color:#555; font-size:12px;">Add points or a freehand line. Only the current feature is draggable.</p>
+
+      <div style="margin:8px 0;">
+        <button id="kmz-add-point">Add point</button>
+        <button id="kmz-add-line" style="margin-left:6px;">Add line</button>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label>Pin style</label><br>
+        <select id="kmz-icon" style="margin-top:4px;">
+          ${KMZ_ICONS.map(ic =>
+            `<option value="${ic.id}" ${k.iconId === ic.id ? 'selected' : ''}>${ic.label}</option>`
+          ).join('')}
+        </select>
+      </div>
+
+      <div id="kmz-edit-panel" style="margin-bottom:8px; font-size:12px; color:#555;">
+        Click Add point, then click the map.
+      </div>
+
+      <h4 style="margin:10px 0 4px 0;">Saved</h4>
+      <div id="kmz-feature-list" style="border:1px solid #ccc; min-height:40px; max-height:160px; overflow:auto; padding:4px; background:#fff;">
+        ${renderKmzFeatureList()}
+      </div>
+
+      <button id="kmz-export" style="width:100%; margin-top:8px; padding:6px;">Export .kmz</button>
+    </div>
+  `;
+
+  document.getElementById('kmz-add-point').onclick = () => startKmzPoint();
+  document.getElementById('kmz-add-line').onclick = () => startKmzLine();
+  document.getElementById('kmz-icon').onchange = e => { k.iconId = e.target.value; };
+  document.getElementById('kmz-export').onclick = exportKmz;
+}
+
+function renderKmzFeatureList() {
+  const feats = window.kmzTool.features;
+  if (!feats.length) return '<span style="color:#888;">None yet.</span>';
+  return feats.map((f, i) =>
+    `<div style="padding:2px 0; border-bottom:1px solid #eee;">
+       ${i + 1}. ${f.name || '(unnamed)'} <em>(${f.type})</em>
+     </div>`
+  ).join('');
+}
+
+function renderCreateKmzResults(sidebar) {
+  sidebar.innerHTML = `
+    <div style="padding:10px; font-size:13px;">
+      <h3>Create .kmz — Results</h3>
+      <p style="color:#555;">Export from Settings. Saved points are already on the map for Cross Section.</p>
+    </div>`;
+}
+
+function resetCreateKmz() {
+  const k = window.kmzTool;
+  if (k.draftLayer && window.map) window.map.removeLayer(k.draftLayer);
+  k.features = [];
+  k.editing = null;
+  k.draftLayer = null;
+  k.placing = false;
+}
 
 
 })();
