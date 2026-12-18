@@ -442,6 +442,10 @@ function computeGlobalYRange() {
         <button id="cs-export-csv" style="margin:8px 6px 8px 0;">Export CSV</button>
         <button id="cs-export-svg">Export 11×17 SVG</button>
         <button id="cs-preview-btn">Full preview</button>
+        <div style="margin:4px 0 6px 0;">
+        <button id="cs-sheet-prev" type="button">Prev sheet</button>
+        <button id="cs-sheet-next" type="button" style="margin-left:6px;">Next sheet</button>
+        </div>
         <canvas id="cs-canvas" width="760" height="280" style="width:100%; height:auto; border:1px solid #ccc; background:#f8f8f8; margin-top:8px;"></canvas>
         <div id="cs-plot-status" style="font-size:11px; color:#666; margin-top:4px;"></div>
       </div>
@@ -453,7 +457,16 @@ function computeGlobalYRange() {
       console.warn('Profile build failed', err);
       drawCrossSection();   // still show boring-to-boring
     });
-
+const prevSheet = document.getElementById('cs-sheet-prev');
+const nextSheet = document.getElementById('cs-sheet-next');
+if (prevSheet) prevSheet.onclick = () => {
+  cs.previewSheet = Math.max(0, (cs.previewSheet || 0) - 1);
+  drawCrossSection();
+};
+if (nextSheet) nextSheet.onclick = () => {
+  cs.previewSheet = (cs.previewSheet || 0) + 1;
+  drawCrossSection();
+};
     const csvBtn = document.getElementById('cs-export-csv');
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
 
@@ -863,7 +876,16 @@ function drawCrossSectionTo(canvas) {
 
   const feetAcross = (plotW / dw) * 15.5 * hScale;
   const feetOfHeight = (plotH / dh) * 9.5 * vScale;
-  const x0 = minX;
+
+  // Same slice the SVG uses: one full sheet is 15.5 in × horizontal scale.
+  const sliceFeet = 15.5 * hScale;
+
+  let sheetIndex = cs.previewSheet || 0;
+  if (sheetIndex > sheetCount - 1) sheetIndex = sheetCount - 1;
+  if (sheetIndex < 0) sheetIndex = 0;
+  cs.previewSheet = sheetIndex;
+
+  const x0 = minX + sheetIndex * sliceFeet;
   const x1 = x0 + feetAcross;
   const bottomElev = maxY - feetOfHeight;
 
@@ -871,6 +893,11 @@ function drawCrossSectionTo(canvas) {
   const yPix = y => plotT + ((maxY - y) / feetOfHeight) * plotH;
 
   const sheetCount = Math.max(1, Math.ceil((maxX - minX) / (15.5 * hScale) - 1e-9));
+
+    const prevBtn = document.getElementById('cs-sheet-prev');
+  const nextBtn = document.getElementById('cs-sheet-next');
+  if (prevBtn) prevBtn.disabled = sheetIndex <= 0;
+  if (nextBtn) nextBtn.disabled = sheetIndex >= sheetCount - 1;
 
   // Elevation grid
   ctx.font = '10px Tahoma';
