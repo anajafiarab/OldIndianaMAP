@@ -1589,24 +1589,24 @@ function kmzMarkerIcon(iconId) {
 
 function placeKmzPoint(latlng) {
   const k = window.kmzTool;
-  // clear any previous unsaved edit marker
   if (k.editing && k.editing.marker) {
     window.map.removeLayer(k.editing.marker);
   }
 
+  const nextNum = k.features.length + 1;
   const marker = L.marker(latlng, {
     draggable: true,
     icon: kmzMarkerIcon(k.iconId)
   }).addTo(window.map);
+
   k.editing = {
     type: 'point',
-    name: '',
+    name: 'Point ' + nextNum,
     latlng: latlng,
     iconId: k.iconId,
     marker: marker
   };
-  k.placing = false;
-  window.kmzPlacing = false;
+  // leave k.placing and window.kmzPlacing true
 
   marker.on('dragend', () => {
     k.editing.latlng = marker.getLatLng();
@@ -1615,6 +1615,7 @@ function placeKmzPoint(latlng) {
 
   refreshKmzEditPanel();
 }
+
 function startKmzLine() {
   const k = window.kmzTool;
   k.mode = 'line';
@@ -1735,13 +1736,13 @@ function saveKmzPoint() {
   ed.marker.dragging.disable();
   k.features.push({
     type: 'point',
-    name: ed.name || 'Point ' + (k.features.length + 1),
+    name: ed.name || ('Point ' + (k.features.length + 1)),
     latlng: ed.latlng,
     iconId: ed.iconId,
     marker: ed.marker
   });
   k.editing = null;
-  // do NOT set k.placing = false
+
   const list = document.getElementById('kmz-feature-list');
   if (list) list.innerHTML = renderKmzFeatureList();
   const panel = document.getElementById('kmz-edit-panel');
