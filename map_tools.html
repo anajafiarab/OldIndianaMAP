@@ -1292,6 +1292,18 @@ cores: {
   opacity: 1,
   source: { label: 'IDNR Water Wells', url: 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer' }
 },
+roadLife: {
+  name: 'Road Life History Logs',
+  lazy: true,
+  load: loadRoadLife,
+  group: 'Engineering',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'INDOT Roadway Inventory / Pavement Management',
+    url: 'https://www.in.gov/indot/about-indot/central-office/asset-data-collection/roadway-assets/'
+  }
+},
     // Boundaries
 counties: {
   name: 'Indiana Counties',
@@ -3447,7 +3459,33 @@ async function loadBedrock250() {
     finishLoad();
   }
 }
+let roadLifeIndex = null;
 
+// Road Life History Logs (lazy)
+async function loadRoadLife() {
+  if (layerDefs.roadLife.layer) return;
+
+  startLoad('Road Life History Logs');
+
+  try {
+    // Re-use the same county polygons
+    const [counties, index] = await Promise.all([
+      fetch('counties.geojson').then(r => r.json()),
+      fetch('road_life.json').then(r => r.json())
+    ]);
+    roadLifeIndex = index;
+
+    layerDefs.roadLife.layer = L.geoJSON(counties, {
+      style: { color: '#8B4513', weight: 1.5, fillColor: '#D2B48C', fillOpacity: 0.12 },
+      onEachFeature: (f, l) => {
+        const name = f.properties.name || '';
+        if (name) l.bindTooltip(name, { permanent: false, direction: 'center', className: 'county-label' });
+      }
+    });
+  } finally {
+    finishLoad();
+  }
+}
 // Counties
 async function loadCounties() {
   if (layerDefs.counties.layer) return;
@@ -3966,6 +4004,7 @@ async function addLayer(id) {
   if (id === 'jasperTellCity') await loadJasperTellCity();
   if (id === 'daviessLoess') await loadDaviessLoess();
   if (id === 'daviessEng') await loadDaviessEng();
+  if (id === 'roadLife') await loadRoadLife();
 
 
   const def = layerDefs[id];
@@ -4129,6 +4168,24 @@ if (id === 'counties') {
     'County Number': p.county_id ?? '—',
     FIPS: p.county_fips || '—'
   }));
+} else if (id === 'roadLife') {
+  checkLayer(def, 'Road Life History Logs', p => {
+    const county = p.name || '';
+    const entries = (roadLifeIndex && roadLifeIndex[county]) || [];
+    let html = `<div><strong>${county} County</strong></div>`;
+    if (!entries.length) {
+      html += `<div style="margin-top:6px; color:#666;">No road life scans for this county.</div>`;
+    } else {
+      entries.forEach(entry => {
+        html += `<div style="margin-top:8px;"><strong>${entry.route}</strong></div>`;
+        entry.files.forEach(file => {
+          const url = `Road Life History Logs/${county}/${file}`;
+          html += `<div style="margin:2px 0 2px 8px;"><a href="${url}" target="_blank" rel="noopener" style="color:#113d43;">${file}</a></div>`;
+        });
+      });
+    }
+    return { detailHtml: html };
+  });
 } else if (id === 'plss') {
       checkLayer(def, 'PLSS Townships', p => ({
         'Principal Meridian': p.meridian || '—',
@@ -5009,7 +5066,8 @@ if (map.hasLayer(lidarHS)) {
       <div class="basemap-item" data-add="spmsActive">INDOT PROJECTS (Current FY)</div>
       <div class="basemap-item" data-add="liq">Liquefaction Potential</div>
       <div class="basemap-item" data-add="nbi">National Bridge Inventory</div>
-        <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
+      <div class="basemap-item" data-add="roadLife">Road Life History Logs</div>
+      <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
 
