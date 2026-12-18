@@ -1294,7 +1294,7 @@ function resetCrossSection() {
 const pinIcon = L.divIcon({
   className: 'old-marker',
   html: `
-    <div style="position:relative; width:20px; height:28px;">
+    <div style="position:relative; width:20px; height:28px; background:transparent;">
       <div style="
         width:16px; height:16px;
         background:#ffcc00;
@@ -1313,9 +1313,16 @@ const pinIcon = L.divIcon({
   iconAnchor: [10, 28]
 });
 
-if (s.pin) window.map.removeLayer(s.pin);
 s.pin = L.marker(e.latlng, { icon: pinIcon }).addTo(window.map);
-s.pin.bindTooltip('Seismic site', { permanent: true, direction: 'top', offset: [0, -8] });
+
+// kill any default marker background Leaflet paints on top
+const el = s.pin.getElement();
+if (el) {
+  el.style.background = 'none';
+  el.style.backgroundImage = 'none';
+  el.style.border = 'none';
+}
+
       s.placing = false;
       window.seisPlacing = false;
       if (window.currentToolsView === 'settings' && window.activeTool === 'seismic') {
