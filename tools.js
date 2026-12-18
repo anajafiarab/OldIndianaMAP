@@ -790,15 +790,25 @@ function drawCrossSection() {
 
 function drawCrossSectionTo(canvas) {
   const cs = window.csTool;
-  const status = document.getElementById('cs-plot-status'); // may be null in the modal
+  const status = document.getElementById('cs-plot-status');
   if (!canvas) return;
+
+  // Sidebar canvas is one sheet: 15.5 in wide by 9.5 in tall.
+  if (canvas.id === 'cs-canvas') {
+    const parentW = canvas.parentElement ? canvas.parentElement.clientWidth - 16 : 360;
+    const w = Math.max(300, Math.min(900, parentW));
+    canvas.width = Math.round(w);
+    canvas.height = Math.round(w * (9.5 / 15.5));
+  }
+
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   computeXPositions();
 
   if (cs.borings.length < 2) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (status) status.textContent = 'Select at least two borings.';
+    if (status && canvas.id === 'cs-canvas') status.textContent = 'Select at least two borings.';
     return;
   }
 
@@ -810,122 +820,148 @@ function drawCrossSectionTo(canvas) {
     if (origin < minX) minX = origin;
   }
 
-  const { minY, maxY } = computeGlobalYRange();
+  const { maxY } = computeGlobalYRange();
   if (!cs.borings.some(b => b.groundElev != null)) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (status) status.textContent = 'Need at least one elevation.';
+    if (status && canvas.id === 'cs-canvas') status.textContent = 'Need at least one elevation.';
     return;
   }
 
-  const PPI = 96;
   const hScale = cs.hScale || 20;
   const vScale = cs.vScale || 5;
 
-  // If the canvas was not pre-sized (modal sets its own), size the small preview
-  if (canvas.id === 'cs-canvas') {
-    const widthIn  = (maxX - minX) / hScale;
-    const heightIn = (maxY - minY) / vScale;
-    canvas.width  = Math.min(900, Math.max(400, widthIn * PPI));
-    canvas.height = Math.min(420, Math.max(220, heightIn * PPI));
+  // Fit one sheet in the canvas. The full-preview box is letterboxed to this ratio.
+  const sheetAspect = 15.5 / 9.5;
+  let dw = canvas.width;
+  let dh = Math.round(dw / sheetAspect);
+  let ox = 0;
+  let oy = 0;
+  if (dh > canvas.height) {
+    dh = canvas.height;
+    dw = Math.round(dh * sheetAspect);
+    ox = Math.round((canvas.width - dw) / 2);
+  } else {
+    oy = Math.round((canvas.height - dh) / 2);
   }
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#f8f8f8';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(ox, oy, dw, dh);
+  ctx.strokeStyle = '#ccc';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
 
-  const pad = { l: 50, r: 70, t: 30, b: 36 };
-  const pw = canvas.width - pad.l - pad.r;
-  const ph = canvas.height - pad.t - pad.b;
+  // Same pad fraction as the SVG (60, 80, 40, 40 on a 1488×912 page).
+  const padL = dw * (60 / 1488);
+  const padR = dw * (80 / 1488);
+  const padT = dh * (40 / 912);
+  const padB = dh * (40 / 912);
+  const plotL = ox + padL;
+  const plotT = oy + padT;
+  const plotW = dw - padL - padR;
+  const plotH = dh - padT - padB;
 
-  const xPix = x => pad.l + ((x - minX) / (maxX - minX || 1)) * pw;
-  const yPix = y => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
+  const feetAcross = (plotW / dw) * 15.5 * hScale;
+  const feetOfHeight = (plotH / dh) * 9.5 * vScale;
+  const x0 = minX;
+  const x1 = x0 + feetAcross;
+  const bottomElev = maxY - feetOfHeight;
+
+  const xPix = x => plotL + ((x - x0) / feetAcross) * plotW;
+  const yPix = y => plotT + ((maxY - y) / feetOfHeight) * plotH;
+
+  const sheetCount = Math.max(1, Math.ceil((maxX - minX) / (15.5 * hScale) - 1e-9));
 
   // Elevation grid
-  ctx.strokeStyle = '#ddd';
+  ctx.font = '10px Tahoma';
   ctx.fillStyle = '#888';
-  ctx.font = '10px Tahoma';
-  ctx.lineWidth = 1;
-  const yStep = 5;
-  for (let elev = Math.ceil(minY / yStep) * yStep; elev <= maxY; elev += yStep) {
+  ctx.textAlign = 'left';
+  let yStep = 5;
+  if (feetOfHeight / yStep > 16) yStep = 10;
+  if (feetOfHeight / yStep > 16) yStep = 20;
+  if (feetOfHeight / yStep > 16) yStep = 50;
+  for (let elev = Math.ceil(bottomElev / yStep) * yStep; elev <= maxY; elev += yStep) {
     const py = yPix(elev);
+    if (py < plotT - 1 || py > plotT + plotH + 1) continue;
+    ctx.strokeStyle = '#ddd';
     ctx.beginPath();
-    ctx.moveTo(pad.l, py);
-    ctx.lineTo(canvas.width - pad.r, py);
+    ctx.moveTo(plotL, py);
+    ctx.lineTo(plotL + plotW, py);
     ctx.stroke();
-    ctx.fillText(elev.toFixed(0), 4, py + 3);
+    ctx.fillText(String(Math.round(elev)), plotL + 3, py - 2);
   }
 
-  // 100 ft vertical grid
-  ctx.save();
+  // 100 ft lines across this sheet only
   ctx.strokeStyle = '#eee';
-  const xGrid = 100;
-  for (let x = Math.ceil(minX / xGrid) * xGrid; x <= maxX; x += xGrid) {
+  for (let x = Math.ceil(x0 / 100) * 100; x <= x1; x += 100) {
     const px = xPix(x);
     ctx.beginPath();
-    ctx.moveTo(px, pad.t);
-    ctx.lineTo(px, canvas.height - pad.b);
+    ctx.moveTo(px, plotT);
+    ctx.lineTo(px, plotT + plotH);
     ctx.stroke();
   }
-  ctx.restore();
 
-  // X labels every 50 ft
-  ctx.save();
+  // Station labels. Step up if 50 ft would pile up on a small sheet.
+  let xStep = 50;
+  while (xStep < feetAcross && feetAcross / xStep > 8) xStep *= 2;
   ctx.fillStyle = '#333';
-  ctx.font = '10px Tahoma';
   ctx.textAlign = 'center';
-  const xStep = 50;
-  for (let x = Math.ceil(minX / xStep) * xStep; x <= maxX; x += xStep) {
+  ctx.strokeStyle = '#666';
+  for (let x = Math.ceil(x0 / xStep) * xStep; x <= x1; x += xStep) {
     const px = xPix(x);
     ctx.beginPath();
-    ctx.moveTo(px, canvas.height - pad.b);
-    ctx.lineTo(px, canvas.height - pad.b + 5);
-    ctx.strokeStyle = '#666';
+    ctx.moveTo(px, plotT + plotH);
+    ctx.lineTo(px, plotT + plotH - 4);
     ctx.stroke();
-    const label = (cs.mode === 'station') ? formatSta(x) : x.toFixed(0);
-    ctx.fillText(label, px, canvas.height - 8);
+    const label = (cs.mode === 'station') ? formatSta(x) : String(Math.round(x));
+    ctx.fillText(label, px, plotT + plotH - 6);
   }
-  ctx.restore();
 
   // Match lines
-  const feetPerSheet = 15.5 * hScale;
   ctx.save();
   ctx.strokeStyle = '#c60';
   ctx.setLineDash([6, 4]);
-  ctx.font = '10px Tahoma';
-  ctx.fillStyle = '#c60';
-  let sheetStart = minX;
-  let sheetNum = 1;
-  while (sheetStart < maxX - 1) {
-    const sheetEnd = Math.min(sheetStart + feetPerSheet, maxX);
-    if (sheetEnd < maxX - 1) {
-      const px = xPix(sheetEnd);
-      ctx.beginPath();
-      ctx.moveTo(px, pad.t);
-      ctx.lineTo(px, canvas.height - pad.b);
-      ctx.stroke();
-      ctx.fillText('Sheet ' + sheetNum + ' | ' + (sheetNum + 1), px + 4, pad.t + 12);
-    }
-    sheetStart = sheetEnd;
-    sheetNum++;
-  }
+  ctx.beginPath();
+  ctx.moveTo(plotL, plotT);
+  ctx.lineTo(plotL, plotT + plotH);
+  ctx.moveTo(plotL + plotW, plotT);
+  ctx.lineTo(plotL + plotW, plotT + plotH);
+  ctx.stroke();
   ctx.restore();
+  ctx.fillStyle = '#c60';
+  ctx.font = '10px Tahoma';
+  ctx.textAlign = 'left';
+  ctx.fillText('Sheet 1', plotL + 4, plotT + 12);
+  if (sheetCount > 1) {
+    ctx.textAlign = 'right';
+    ctx.fillText('Sheet 2', plotL + plotW - 4, plotT + 12);
+  }
 
-  // Ground surface
   const surface = (cs.groundProfile && cs.groundProfile.length > 1)
     ? cs.groundProfile
     : cs.borings.filter(b => b.groundElev != null).map(b => ({ x: b.x, elev: b.groundElev }));
 
+  ctx.save();
   ctx.beginPath();
-  if (surface.length) {
-    ctx.moveTo(xPix(minX), yPix(surface[0].elev));
-    surface.forEach(p => ctx.lineTo(xPix(p.x), yPix(p.elev)));
-    ctx.lineTo(xPix(maxX), yPix(surface[surface.length - 1].elev));
-  }
-  ctx.strokeStyle = '#1a4a8a';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.rect(plotL, plotT, plotW, plotH);
+  ctx.clip();
 
-  // Borings + SS
+  if (surface.length) {
+    ctx.beginPath();
+    surface.forEach((p, i) => {
+      const px = xPix(p.x);
+      const py = yPix(p.elev);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#1a4a8a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   cs.borings.forEach(b => {
     if (b.groundElev == null) return;
+    if (b.x < x0 - 1 || b.x > x1 + 1) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
     const bottomY = yPix(b.groundElev - (b.totalDepth || 0));
@@ -937,30 +973,48 @@ function drawCrossSectionTo(canvas) {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    (b.ssBottoms || []).forEach((d, si) => {
+    (b.ssBottoms || []).forEach(d => {
       const py = yPix(b.groundElev - d);
       ctx.beginPath();
       ctx.moveTo(px - 5, py);
       ctx.lineTo(px + 5, py);
       ctx.strokeStyle = '#c00';
       ctx.stroke();
-      ctx.fillStyle = '#c00';
-      ctx.font = '10px Tahoma';
-      ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 7, py + 3);
     });
+  });
+  ctx.restore();
+
+  cs.borings.forEach(b => {
+    if (b.groundElev == null) return;
+    if (b.x < x0 - 1 || b.x > x1 + 1) return;
+    const px = xPix(b.x);
+    const gy = yPix(b.groundElev);
 
     ctx.fillStyle = '#000';
-    ctx.font = 'bold 12px Tahoma';
-    ctx.fillText(b.name || '', px - 10, gy - 8);
+    ctx.font = 'bold 11px Tahoma';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.name || '', px, gy - 6);
+
+    ctx.fillStyle = '#c00';
+    ctx.font = '9px Tahoma';
+    ctx.textAlign = 'left';
+    (b.ssBottoms || []).forEach((d, si) => {
+      const py = yPix(b.groundElev - d);
+      ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 6, py + 3);
+    });
   });
 
-  ctx.fillStyle = '#333';
-  ctx.font = '12px Tahoma';
-  ctx.textAlign = 'left';
-  ctx.fillText(`Horiz 1" = ${hScale}'   Vert 1" = ${vScale}'   (${cs.mode})`, 8, 16);
+  if (padT >= 14) {
+    ctx.fillStyle = '#333';
+    ctx.font = '12px Tahoma';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Horiz 1" = ${hScale}'   Vert 1" = ${vScale}'   (${cs.mode})`, ox + 8, oy + padT - 4);
+  }
 
   if (status && canvas.id === 'cs-canvas') {
-    status.textContent = `X: ${minX.toFixed(0)}–${maxX.toFixed(0)} ft   Y: ${minY.toFixed(0)}–${maxY.toFixed(0)} ft`;
+    const xStart = (cs.mode === 'station') ? formatSta(x0) : Math.round(x0);
+    const xEnd = (cs.mode === 'station') ? formatSta(x1) : Math.round(x1);
+    status.textContent = `Sheet 1 of ${sheetCount}   X: ${xStart}–${xEnd}   Y: ${bottomElev.toFixed(0)}–${maxY.toFixed(0)} ft`;
   }
 }
 
