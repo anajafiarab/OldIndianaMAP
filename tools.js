@@ -1546,6 +1546,169 @@ function renderCreateKmzSettings(sidebar) {
   document.getElementById('kmz-icon').onchange = e => { k.iconId = e.target.value; };
   document.getElementById('kmz-export').onclick = exportKmz;
 }
+function startKmzPoint() {
+  const k = window.kmzTool;
+  k.mode = 'point';
+  k.placing = true;
+  window.kmzPlacing = true;
+  const panel = document.getElementById('kmz-edit-panel');
+  if (panel) panel.textContent = 'Click the map to place a point.';
+}
+function placeKmzPoint(latlng) {
+  const k = window.kmzTool;
+  // clear any previous unsaved edit marker
+  if (k.editing && k.editing.marker) {
+    window.map.removeLayer(k.editing.marker);
+  }
+
+  const marker = L.marker(latlng, { draggable: true }).addTo(window.map);
+  k.editing = {
+    type: 'point',
+    name: '',
+    latlng: latlng,
+    iconId: k.iconId,
+    marker: marker
+  };
+  k.placing = false;
+  window.kmzPlacing = false;
+
+  marker.on('dragend', () => {
+    k.editing.latlng = marker.getLatLng();
+    refreshKmzEditPanel();
+  });
+
+  refreshKmzEditPanel();
+}
+function startKmzLine() {
+  const k = window.kmzTool;
+  k.mode = 'line';
+  k.placing = true;
+  window.kmzPlacing = true;
+
+  // drop any unsaved point edit
+  if (k.editing && k.editing.marker && k.editing.type === 'point') {
+    window.map.removeLayer(k.editing.marker);
+    k.editing = null;
+  }
+
+  k.editing = {
+    type: 'line',
+    name: '',
+    latlngs: [],
+    iconId: k.iconId,
+    line: null,
+    verts: []          // temporary vertex markers
+  };
+
+  const panel = document.getElementById('kmz-edit-panel');
+  if (panel) {
+    panel.innerHTML = `
+      <div>Click the map to add vertices. Double-click or Save to finish.</div>
+      <div style="margin-top:4px;">Name <input id="kmz-line-name" style="width:120px;"></div>
+      <button id="kmz-save-line" style="margin-top:6px;">Save line</button>
+    `;
+    document.getElementById('kmz-save-line').onclick = saveKmzLine;
+  }
+}
+
+function addKmzLineVertex(latlng) {
+  const k = window.kmzTool;
+  if (!k.editing || k.editing.type !== 'line') return;
+
+  k.editing.latlngs.push(latlng);
+
+  const vert = L.circleMarker(latlng, {
+    radius: 4, color: '#333', weight: 1, fillColor: '#ffcc00', fillOpacity: 1
+  }).addTo(window.map);
+  k.editing.verts.push(vert);
+
+  if (k.editing.line) window.map.removeLayer(k.editing.line);
+  if (k.editing.latlngs.length >= 2) {
+    k.editing.line = L.polyline(k.editing.latlngs, {
+      color: '#c00', weight: 2
+    }).addTo(window.map);
+  }
+}
+
+function saveKmzLine() {
+  const k = window.kmzTool;
+  if (!k.editing || k.editing.type !== 'line') return;
+  const ed = k.editing;
+  if (ed.latlngs.length < 2) {
+    alert('Need at least two points for a line.');
+    return;
+  }
+
+  const nameInput = document.getElementById('kmz-line-name');
+  const name = (nameInput && nameInput.value.trim()) || ('Line ' + (k.features.length + 1));
+
+  // freeze: remove vertex dots, keep the polyline
+  ed.verts.forEach(v => window.map.removeLayer(v));
+
+  k.features.push({
+    type: 'line',
+    name: name,
+    latlngs: ed.latlngs.slice(),
+    line: ed.line
+  });
+
+  k.editing = null;
+  k.placing = false;
+  window.kmzPlacing = false;
+
+  const list = document.getElementById('kmz-feature-list');
+  if (list) list.innerHTML = renderKmzFeatureList();
+  const panel = document.getElementById('kmz-edit-panel');
+  if (panel) panel.textContent = 'Line saved.';
+}
+
+function refreshKmzEditPanel() {
+  const k = window.kmzTool;
+  const panel = document.getElementById('kmz-edit-panel');
+  if (!panel || !k.editing) return;
+  const ll = k.editing.latlng;
+  panel.innerHTML = `
+    <div>Name <input id="kmz-name" value="${k.editing.name || ''}" style="width:120px;"></div>
+    <div style="margin-top:4px;">
+      Lat <input id="kmz-lat" value="${ll.lat.toFixed(6)}" style="width:90px;">
+      Lon <input id="kmz-lng" value="${ll.lng.toFixed(6)}" style="width:90px;">
+    </div>
+    <button id="kmz-save" style="margin-top:6px;">Save point</button>
+  `;
+  document.getElementById('kmz-name').onchange = e => k.editing.name = e.target.value;
+  document.getElementById('kmz-lat').onchange = e => {
+    k.editing.latlng = L.latLng(+e.target.value, k.editing.latlng.lng);
+    k.editing.marker.setLatLng(k.editing.latlng);
+  };
+  document.getElementById('kmz-lng').onchange = e => {
+    k.editing.latlng = L.latLng(k.editing.latlng.lat, +e.target.value);
+    k.editing.marker.setLatLng(k.editing.latlng);
+  };
+  document.getElementById('kmz-save').onclick = saveKmzPoint;
+}
+
+function saveKmzPoint() {
+  const k = window.kmzTool;
+  if (!k.editing) return;
+  const ed = k.editing;
+  const nameInput = document.getElementById('kmz-name');
+  if (nameInput) ed.name = nameInput.value.trim();
+
+  ed.marker.dragging.disable();
+  k.features.push({
+    type: 'point',
+    name: ed.name || 'Point ' + (k.features.length + 1),
+    latlng: ed.latlng,
+    iconId: ed.iconId,
+    marker: ed.marker
+  });
+  k.editing = null;
+
+  const list = document.getElementById('kmz-feature-list');
+  if (list) list.innerHTML = renderKmzFeatureList();
+  const panel = document.getElementById('kmz-edit-panel');
+  if (panel) panel.textContent = 'Saved. Add another point or a line.';
+}
 
 function renderKmzFeatureList() {
   const feats = window.kmzTool.features;
@@ -1564,14 +1727,32 @@ function renderCreateKmzResults(sidebar) {
       <p style="color:#555;">Export from Settings. Saved points are already on the map for Cross Section.</p>
     </div>`;
 }
-
+  // Create .kmz owns this click handler
+  if (window.map && !window._kmzClickBound) {
+    window._kmzClickBound = true;
+window.map.on('click', function (e) {
+  if (!window.kmzPlacing) return;
+  if (window.kmzTool.mode === 'point') {
+    placeKmzPoint(e.latlng);
+  } else if (window.kmzTool.mode === 'line') {
+    addKmzLineVertex(e.latlng);
+  }
+});
+  }
 function resetCreateKmz() {
   const k = window.kmzTool;
+  if (k.editing && k.editing.marker && window.map) {
+    window.map.removeLayer(k.editing.marker);
+  }
+  k.features.forEach(f => {
+    if (f.marker && window.map) window.map.removeLayer(f.marker);
+  });
   if (k.draftLayer && window.map) window.map.removeLayer(k.draftLayer);
   k.features = [];
   k.editing = null;
   k.draftLayer = null;
   k.placing = false;
+  window.kmzPlacing = false;
 }
 
 
