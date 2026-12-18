@@ -1515,7 +1515,7 @@ function renderCreateKmzSettings(sidebar) {
       <p style="color:#555; font-size:12px;">Add points or a freehand line. Only the current feature is draggable.</p>
 
       <div style="margin:8px 0;">
-        <button id="kmz-add-point">Add point</button>
+        <button id="kmz-add-point">${k.placing && k.mode === 'point' ? 'Done' : 'Add point'}</button>
         <button id="kmz-add-line" style="margin-left:6px;">Add line</button>
       </div>
 
@@ -1529,7 +1529,9 @@ function renderCreateKmzSettings(sidebar) {
       </div>
 
       <div id="kmz-edit-panel" style="margin-bottom:8px; font-size:12px; color:#555;">
-        Click Add point, then click the map.
+        ${k.placing && k.mode === 'point'
+          ? 'Click the map to place a point. Save it, then click again. Done when finished.'
+          : 'Click Add point, then click the map.'}
       </div>
 
       <h4 style="margin:10px 0 4px 0;">Saved</h4>
@@ -1541,7 +1543,20 @@ function renderCreateKmzSettings(sidebar) {
     </div>
   `;
 
-  document.getElementById('kmz-add-point').onclick = () => startKmzPoint();
+  document.getElementById('kmz-add-point').onclick = () => {
+  if (window.kmzTool.placing && window.kmzTool.mode === 'point') {
+    window.kmzTool.placing = false;
+    window.kmzPlacing = false;
+    if (window.kmzTool.editing && window.kmzTool.editing.marker) {
+      window.map.removeLayer(window.kmzTool.editing.marker);
+      window.kmzTool.editing = null;
+    }
+    renderCreateKmzSettings(sidebar);
+  } else {
+    startKmzPoint();
+    renderCreateKmzSettings(sidebar);
+  }
+};
   document.getElementById('kmz-add-line').onclick = () => startKmzLine();
   document.getElementById('kmz-icon').onchange = e => { k.iconId = e.target.value; };
   document.getElementById('kmz-export').onclick = exportKmz;
@@ -1554,6 +1569,16 @@ function startKmzPoint() {
   const panel = document.getElementById('kmz-edit-panel');
   if (panel) panel.textContent = 'Click the map to place a point.';
 }
+//marker helper
+function kmzMarkerIcon(iconId) {
+  const ic = KMZ_ICONS.find(i => i.id === iconId) || KMZ_ICONS[0];
+  return L.icon({
+    iconUrl: ic.url,
+    iconSize: [32, 32],
+    iconAnchor: [16, 32],
+    popupAnchor: [0, -28]
+  });
+}
 function placeKmzPoint(latlng) {
   const k = window.kmzTool;
   // clear any previous unsaved edit marker
@@ -1561,7 +1586,10 @@ function placeKmzPoint(latlng) {
     window.map.removeLayer(k.editing.marker);
   }
 
-  const marker = L.marker(latlng, { draggable: true }).addTo(window.map);
+  const marker = L.marker(latlng, {
+    draggable: true,
+    icon: kmzMarkerIcon(k.iconId)
+  }).addTo(window.map);
   k.editing = {
     type: 'point',
     name: '',
@@ -1593,7 +1621,7 @@ function startKmzLine() {
 
   k.editing = {
     type: 'line',
-    name: '',
+    name: 'Point ' + nextNum,
     latlngs: [],
     iconId: k.iconId,
     line: null,
@@ -1669,9 +1697,11 @@ function refreshKmzEditPanel() {
   const ll = k.editing.latlng;
   panel.innerHTML = `
     <div>Name <input id="kmz-name" value="${k.editing.name || ''}" style="width:120px;"></div>
-    <div style="margin-top:4px;">
-      Lat <input id="kmz-lat" value="${ll.lat.toFixed(6)}" style="width:90px;">
-      Lon <input id="kmz-lng" value="${ll.lng.toFixed(6)}" style="width:90px;">
+    <div style="margin-top:4px;">Lat<br>
+      <input id="kmz-lat" value="${ll.lat.toFixed(6)}" style="width:110px;">
+    </div>
+    <div style="margin-top:4px;">Lon<br>
+      <input id="kmz-lng" value="${ll.lng.toFixed(6)}" style="width:110px;">
     </div>
     <button id="kmz-save" style="margin-top:6px;">Save point</button>
   `;
@@ -1703,11 +1733,11 @@ function saveKmzPoint() {
     marker: ed.marker
   });
   k.editing = null;
-
+  // do NOT set k.placing = false
   const list = document.getElementById('kmz-feature-list');
   if (list) list.innerHTML = renderKmzFeatureList();
   const panel = document.getElementById('kmz-edit-panel');
-  if (panel) panel.textContent = 'Saved. Add another point or a line.';
+  if (panel) panel.textContent = 'Saved. Click the map for the next point, or Done.';
 }
 
 function renderKmzFeatureList() {
@@ -1739,6 +1769,8 @@ window.map.on('click', function (e) {
   }
 });
   }
+
+
 function resetCreateKmz() {
   const k = window.kmzTool;
   if (k.editing && k.editing.marker && window.map) {
