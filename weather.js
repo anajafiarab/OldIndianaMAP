@@ -10,8 +10,9 @@
 // No other edit is required. The Weather tab, Options, Results, and Reset
 // buttons are already in the page. This file binds them.
 //
-// Radar is an overlay on the same map. It stays up when you go back to
-// Map Viewer. Reset here does not touch geology or engineering layers.
+// Radar draws above Map Viewer layers (polygons, lines, images, and
+// markers). Tooltips and popups stay above it. The pane ignores the
+// mouse, so a click still identifies whatever is underneath.
 //
 // Source order: NWS nowCOAST MRMS mosaic, then the Iowa Environmental
 // Mesonet NEXRAD composite if NWS does not answer. The user can pin either.
@@ -247,8 +248,13 @@
     var map = window.map;
     if (map.getPane('radarPane')) return;
     var pane = map.createPane('radarPane');
-    pane.style.zIndex = '350';
+    // overlayPane is 400, markerPane is 600, tooltipPane is 650, popupPane is 700.
+    pane.style.zIndex = '620';
     pane.style.pointerEvents = 'none';
+    if (!map.getPane('wxHitPane')) {
+      var hit = map.createPane('wxHitPane');
+      hit.style.zIndex = '680';
+    }
   }
 
   function makeLayer() {
@@ -582,6 +588,7 @@
       + '<label class="layer-item"><input type="checkbox" id="wx-on"' + checked + '>'
       + '<span>Base reflectivity</span></label>'
       + '<p class="wx-help">Quality-controlled mosaic, about 1 km, lowest tilt. '
+      + 'Draws on top of Map Viewer layers. '
       + 'Stays on the map when you return to Map Viewer.</p>'
 
       + '<div class="wx-sec">Source</div>'
@@ -783,7 +790,7 @@
       weight: 2,
       fillColor: '#ffcc00',
       fillOpacity: 0.95,
-      pane: 'markerPane'
+      pane: 'wxHitPane'
     }).addTo(map);
     state.view = 'results';
     renderResults();
