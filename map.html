@@ -1040,19 +1040,23 @@ function applyOpacity(layer, opacity, fillScale) {
     opacity: 0.9
   });
   
-  const lidarHS = L.layerGroup();
+const lidarHS = L.layerGroup();
 
-  let hsSettings = {
-    type: 1,        // 1 = multidirectional, 0 = traditional
-    azimuth: 315,
-    altitude: 45,
-    zFactor: 1,
-    opacity: 0.65
-  };
+let hsSettings = {
+  type: 1,        // 1 = multidirectional, 0 = traditional
+  azimuth: 315,
+  altitude: 45,
+  zFactor: 1,
+  opacity: 0.65
+};
+let hsToken = 0;
+let hsUrl = null;
 
 function refreshLidarHS() {
   if (!map.hasLayer(lidarHS)) return;
   lidarHS.clearLayers();
+  if (hsUrl) { URL.revokeObjectURL(hsUrl); hsUrl = null; }
+  const token = ++hsToken;
   const b = map.getBounds();
   const size = map.getSize();
   const rule = encodeURIComponent(JSON.stringify({
@@ -1064,70 +1068,81 @@ function refreshLidarHS() {
       ZFactor: hsSettings.zFactor
     }
   }));
-  const url = 'https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_2016_2020_DEM/ImageServer/exportImage' +
-    '?bbox=' + b.toBBoxString() +
-    '&bboxSR=4326' +
-    '&imageSR=3857' +
-    '&size=' + size.x + ',' + size.y +
-    '&format=png' +
-    '&renderingRule=' + rule +
-    '&f=image';
-
   const currentOpacity = layerDefs.lidarhs.opacity ?? 0.65;
 
-  const img = L.imageOverlay(url, b, { opacity: currentOpacity, interactive: false });
-  lidarHS.addLayer(img);
+  function request(n) {
+    const w = size.x + n;
+    const h = size.y;
+    const url = 'https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_2016_2020_DEM/ImageServer/exportImage'
+      + '?bbox=' + b.toBBoxString()
+      + '&bboxSR=4326'
+      + '&imageSR=3857'
+      + '&size=' + w + ',' + h
+      + '&format=png'
+      + '&renderingRule=' + rule
+      + '&f=image';
+    return fetch(url, { credentials: 'omit' }).then(r => {
+      if (!r.ok) throw new Error('hillshade');
+      return r.blob();
+    }).then(blob => {
+      if (blob.size < w * h * 0.01 && n < 4) return request(n + 1);
+      return blob;
+    });
+  }
+
+  request(0).then(blob => {
+    if (token !== hsToken || !map.hasLayer(lidarHS)) return;
+    hsUrl = URL.createObjectURL(blob);
+    lidarHS.addLayer(L.imageOverlay(hsUrl, b, { opacity: currentOpacity, interactive: false }));
+  }).catch(() => {});
 }
 
-  map.on('moveend', () => {
-    if (map.hasLayer(lidarHS)) refreshLidarHS();
-  });
+map.on('moveend', () => {
+  if (map.hasLayer(lidarHS)) refreshLidarHS();
+});
 
-   function renderHSControls() {
-    const container = document.getElementById('hs-controls');
-    if (!container) return;
-    const showAz = hsSettings.type === 0;
-    container.innerHTML = `
-      <div style="font-size:12px; margin-top:4px; padding-bottom:6px; border-bottom:1px solid #ccc;">
-        <div>Type: 
-          <select id="hs-type">
-            <option value="1" ${hsSettings.type===1?'selected':''}>Multidirectional</option>
-            <option value="0" ${hsSettings.type===0?'selected':''}>Traditional</option>
-          </select>
+function renderHSControls() {
+  const container = document.getElementById('hs-controls');
+  if (!container) return;
+  const showAz = hsSettings.type === 0;
+  container.innerHTML = `
+    <div style="font-size:12px; margin-top:4px; padding-bottom:6px; border-bottom:1px solid #ccc;">
+      <div>Type:
+        <select id="hs-type">
+          <option value="1" ${hsSettings.type===1?'selected':''}>Multidirectional</option>
+          <option value="0" ${hsSettings.type===0?'selected':''}>Traditional</option>
+        </select>
+      </div>
+      ${showAz ? `
+        <div style="margin-top:4px;">Azimuth:
+          <input id="hs-az" type="range" min="0" max="360" value="${hsSettings.azimuth}" style="width:70px">
+          <span id="hs-az-val" style="font-size:9px; color:#666; margin-left:4px;">${hsSettings.azimuth}</span>
         </div>
-                ${showAz ? `
-          <div style="margin-top:4px;">Azimuth: 
-            <input id="hs-az" type="range" min="0" max="360" value="${hsSettings.azimuth}" style="width:70px">
-            <span id="hs-az-val" style="font-size:9px; color:#666; margin-left:4px;">${hsSettings.azimuth}</span>
-          </div>
-        ` : ''}
-        <div>Altitude: 
-          <input id="hs-alt" type="range" min="0" max="90" value="${hsSettings.altitude}" style="width:70px">
-          <span id="hs-alt-val" style="font-size:9px; color:#666; margin-left:4px;">${hsSettings.altitude}</span>
-        </div>
-    `;
-    document.getElementById('hs-type').onchange = (e) => {
-      hsSettings.type = +e.target.value;
-      refreshLidarHS();
-      renderHSControls();
-    };
-    if (showAz) {
-      document.getElementById('hs-az').oninput = (e) => {
-        hsSettings.azimuth = +e.target.value;
-        document.getElementById('hs-az-val').textContent = hsSettings.azimuth;
-        refreshLidarHS();
-      };
-    }
-    document.getElementById('hs-alt').oninput = (e) => {
-      hsSettings.altitude = +e.target.value;
-      document.getElementById('hs-alt-val').textContent = hsSettings.altitude;
+      ` : ''}
+      <div>Altitude:
+        <input id="hs-alt" type="range" min="0" max="90" value="${hsSettings.altitude}" style="width:70px">
+        <span id="hs-alt-val" style="font-size:9px; color:#666; margin-left:4px;">${hsSettings.altitude}</span>
+      </div>
+    </div>
+  `;
+  document.getElementById('hs-type').onchange = (e) => {
+    hsSettings.type = +e.target.value;
+    refreshLidarHS();
+    renderHSControls();
+  };
+  if (showAz) {
+    document.getElementById('hs-az').oninput = (e) => {
+      hsSettings.azimuth = +e.target.value;
+      document.getElementById('hs-az-val').textContent = hsSettings.azimuth;
       refreshLidarHS();
     };
   }
-
-  map.on('moveend', () => {
-    if (map.hasLayer(lidarHS)) refreshLidarHS();
-  });
+  document.getElementById('hs-alt').oninput = (e) => {
+    hsSettings.altitude = +e.target.value;
+    document.getElementById('hs-alt-val').textContent = hsSettings.altitude;
+    refreshLidarHS();
+  };
+}
 
   const savedBasemap = localStorage.getItem('basemap') || 'streets';
   let currentBasemap = basemaps[savedBasemap] || basemaps.streets;
