@@ -106,15 +106,20 @@
     {
       id: 'nws-warn', service: 'NWS', menu: 2, kind: 'tile', clock: 'now',
       name: 'Watches, warnings, and advisories',
-      about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather layers.',
+      about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather pictures, and under the airport stations.',
       url: NWS_URL, layer: 'alerts:watches_warnings_advisories', version: '1.3.0',
       attribution: 'NWS watches and warnings via nowCOAST'
+    },
+    {
+      id: 'iem-sta', service: 'IEM', menu: 14, kind: 'stations', clock: 'now',
+      name: 'Airport stations',
+      about: 'Indiana airport stations. Iowa State files ASOS and AWOS together in the Indiana ASOS network, and that is the list drawn here. The circle is the temperature in degrees F. The color compares that station with the others reporting right now: blue is the cold end of this set, red is the warm end. The same 32 degrees can look blue on a mild morning and red on a cold one, so read the number. The arrow is the wind. It points where the air is going, not where it came from. The number at the end is the speed in miles per hour. If a gust is reported, the label is a range, sustained to gust. Calm wind has no arrow. Click a station and the observation opens under Results. The page stays put. Stations draw on top of the radar. The time slider and the opacity slider do not change them.',
+      attribution: 'ASOS and AWOS via Iowa Environmental Mesonet'
     }
   ];
 
   var COMING = [
     ['Base velocity', 'Wind toward or away from the radar. Not on this service in a form we can draw yet.'],
-    ['Weather stations (ASOS / AWOS)', 'A click will list temperature, wind, and precipitation the way Map Viewer lists a boring.'],
     ['USGS stream gages', 'A click will list discharge and gage height.']
   ];
 
@@ -187,6 +192,13 @@
   state.click = null;
   state.playing = false;
   state._holdT = null;
+  state.stations = [];
+  state.stationId = null;
+  state.stationLayer = null;
+  state.stationAt = 0;
+  state.stationLoading = false;
+  state.tempMin = null;
+  state.tempMax = null;
 
   function product(id) {
     for (var i = 0; i < PRODUCTS.length; i++) {
@@ -366,6 +378,10 @@
     }
     if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
+    if (state.on['iem-sta']) {
+      if (state.stationLoading && !state.stations.length) msg += '. Loading airport stations';
+      else if (state.stations.length) msg += '. ' + state.stations.length + ' airport stations';
+    }
     return msg;
   }
 
@@ -478,6 +494,11 @@
       if (!state.on[p.id]) {
         if (existing && map.hasLayer(existing)) map.removeLayer(existing);
         state.layers[p.id] = null;
+        if (p.kind === 'stations') clearStations();
+        return;
+      }
+      if (p.kind === 'stations') {
+        ensureStations(false);
         return;
       }
       if (p.kind === 'overlay') {
@@ -509,6 +530,18 @@
     if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
     if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
     if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now.</div>');
+    if (state.on['iem-sta'] && state.tempMin != null && isFinite(state.tempMin)) {
+      parts.push('<div style="margin-top:4px;">Station temperature, this set</div>');
+      parts.push('<div style="display:flex;height:10px;border:1px solid #666;">'
+        + '<span style="flex:1;background:#2456b0;"></span>'
+        + '<span style="flex:1;background:#289cc4;"></span>'
+        + '<span style="flex:1;background:#469648;"></span>'
+        + '<span style="flex:1;background:#e8b02a;"></span>'
+        + '<span style="flex:1;background:#b02a2a;"></span></div>');
+      parts.push('<div style="display:flex;justify-content:space-between;font-size:10px;"><span>'
+        + esc(fmtNum(state.tempMin)) + '°F</span><span>' + esc(fmtNum(state.tempMax)) + '°F</span></div>');
+      parts.push('<div style="font-size:10px;">Blue is the cold end right now. Red is the warm end. The arrow points where the wind is going. The number is mph.</div>');
+    }
     var frame = currentFrame();
     if (frame) {
       var clk = clockOf(frame.t, frame.est || state.clock === 'iem');
@@ -772,7 +805,7 @@
     sidebar.innerHTML = ''
       + '<h3>Settings</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
-      + '<p class="wx-help">These controls move every weather layer that is on. Turn layers on or off under Options. One opacity covers the whole weather stack.</p>'
+      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations ignore the time slider and the opacity slider, so the numbers stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
       + '<div class="wx-sec">Opacity <span id="wx-op-val">' + state.opacity + '%</span></div>'
       + rangeHtml('wx-opacity', 0, 100, 1, state.opacity)
       + '<p class="wx-help">Lower this when a satellite layer covers the map and you still want the roads and the geology.</p>'
@@ -795,7 +828,7 @@
       + windowOption(240, '4 hours')
       + windowOption(0, 'All available')
       + '</select></label>'
-      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, and the rainfall estimates are always the latest picture, so the slider does not move them.</p>'
+      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, rainfall estimates, and airport stations are always the latest report, so the slider does not move them.</p>'
       + '<label class="layer-item" style="margin-top:8px;"><input type="checkbox" id="wx-legend"'
       + (state.legend ? ' checked' : '') + '><span>Legend on map</span></label>'
       + '<label class="layer-item"><input type="checkbox" id="wx-follow"'
@@ -876,10 +909,314 @@
       state.errors = {};
       state.errCount = {};
       state.nwsError = '';
+      ensureStations(true);
       ensureClock(false, true);
     };
 
     paintLiveReadout();
+  }
+
+  function fmtNum(v) {
+    if (v == null || v === '' || !isFinite(Number(v))) return '';
+    var n = Number(v);
+    if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+    return String(Math.round(n * 10) / 10);
+  }
+
+  function fmtInches(v) {
+    if (v == null || !isFinite(Number(v))) return null;
+    var n = Number(v);
+    var s = n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+    if (s.indexOf('.') === -1) s += '.00';
+    else if (s.split('.')[1].length === 1) s += '0';
+    return s;
+  }
+
+  function mphOf(sknt) {
+    if (sknt == null || !isFinite(Number(sknt))) return null;
+    return Math.round(Number(sknt) * 1.15078);
+  }
+
+  var COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+
+  function compass(deg) {
+    if (deg == null || !isFinite(Number(deg))) return '';
+    var d = ((Number(deg) % 360) + 360) % 360;
+    return COMPASS[Math.round(d / 22.5) % 16];
+  }
+
+  var SKYWORD = {
+    CLR: 'clear', SKC: 'clear', FEW: 'few', SCT: 'scattered',
+    BKN: 'broken', OVC: 'overcast', VV: 'obscured', OVX: 'obscured'
+  };
+
+  var WXWORD = {
+    BR: 'mist', FG: 'fog', FZFG: 'freezing fog', RA: 'rain', SN: 'snow',
+    DZ: 'drizzle', TS: 'thunderstorm', GR: 'hail', GS: 'small hail',
+    HZ: 'haze', FU: 'smoke', SQ: 'squall', FC: 'funnel cloud',
+    SH: 'showers', FZRA: 'freezing rain', FZDZ: 'freezing drizzle',
+    PL: 'ice pellets', UP: 'unknown precipitation', VA: 'volcanic ash',
+    DU: 'dust', SA: 'sand', PY: 'spray', SS: 'sandstorm', DS: 'dust storm',
+    SHRA: 'rain showers', SHSN: 'snow showers', TSRA: 'thunderstorm with rain',
+    TSSN: 'thunderstorm with snow', BLSN: 'blowing snow', BLDU: 'blowing dust'
+  };
+
+  function wxPhrase(code) {
+    if (!code) return '';
+    return String(code).trim().split(/\s+/).map(function (tok) {
+      var inten = '';
+      if (tok.charAt(0) === '-') { inten = 'light '; tok = tok.slice(1); }
+      else if (tok.charAt(0) === '+') { inten = 'heavy '; tok = tok.slice(1); }
+      var vic = '';
+      if (tok.slice(0, 2) === 'VC') { vic = 'in the vicinity '; tok = tok.slice(2); }
+      return (inten + vic + (WXWORD[tok] || tok)).trim();
+    }).join(', ');
+  }
+
+  function skyPhrase(s) {
+    var parts = [];
+    for (var i = 1; i <= 4; i++) {
+      var cover = s['skyc' + i];
+      var feet = s['skyl' + i];
+      if (!cover) continue;
+      var word = SKYWORD[cover] || cover;
+      parts.push(word + (feet != null && isFinite(Number(feet)) ? ' at ' + Math.round(Number(feet)) + ' ft' : ''));
+    }
+    return parts.join('; ');
+  }
+
+  function tempColor(t, min, max) {
+    if (t == null || !isFinite(Number(t)) || min == null || !isFinite(min)) {
+      return { bg: '#bdbdbd', fg: '#113d43' };
+    }
+    var u = max === min ? 0.5 : (Number(t) - min) / (max - min);
+    if (u < 0) u = 0;
+    if (u > 1) u = 1;
+    var stops = [
+      [0, [36, 86, 176]],
+      [0.25, [40, 156, 196]],
+      [0.5, [70, 150, 72]],
+      [0.75, [232, 176, 42]],
+      [1, [176, 42, 42]]
+    ];
+    var i = 0;
+    while (i < stops.length - 2 && u > stops[i + 1][0]) i++;
+    var a = stops[i];
+    var b = stops[i + 1];
+    var f = (u - a[0]) / ((b[0] - a[0]) || 1);
+    var rgb = [0, 1, 2].map(function (k) { return Math.round(a[1][k] + (b[1][k] - a[1][k]) * f); });
+    return { bg: 'rgb(' + rgb.join(',') + ')', fg: (u > 0.32 && u < 0.82) ? '#113d43' : '#fff' };
+  }
+
+  function windLabel(s) {
+    var sp = mphOf(s.sknt);
+    if (sp == null) return '';
+    var g = mphOf(s.gust);
+    if (g != null && g > sp) return sp + '-' + g;
+    return String(sp);
+  }
+
+  function stationAgeMin(s) {
+    var t = Date.parse(s.utc_valid || '');
+    if (!isFinite(t)) return null;
+    return (Date.now() - t) / 60000;
+  }
+
+  function stationHtml(s, min, max) {
+    var color = tempColor(s.tmpf, min, max);
+    var temp = s.tmpf == null || !isFinite(Number(s.tmpf)) ? '—' : fmtNum(s.tmpf);
+    var age = stationAgeMin(s);
+    var old = age != null && age > 180 ? ' wx-sta-old' : '';
+    var pick = state.stationId === s.station ? ' wx-sta-pick' : '';
+    var wind = '';
+    var label = windLabel(s);
+    var hasDir = s.drct != null && isFinite(Number(s.drct)) && Number(s.sknt) > 0;
+    if (hasDir) {
+      var toward = (Number(s.drct) + 180) % 360;
+      wind = '<div class="wx-sta-wind" style="transform:rotate(' + toward.toFixed(1) + 'deg)">'
+        + '<div class="wx-sta-shaft"></div><div class="wx-sta-head"></div>'
+        + '<div class="wx-sta-spd" style="transform:rotate(' + (-toward).toFixed(1) + 'deg)">' + esc(label) + '</div>'
+        + '</div>';
+    } else if (label && Number(s.sknt) > 0) {
+      wind = '<div class="wx-sta-wind"><div class="wx-sta-spd" style="top:-18px;left:16px;">' + esc(label) + '</div></div>';
+    }
+    return '<div class="wx-sta">' + wind
+      + '<div class="wx-sta-dot' + old + pick + '" style="background:' + color.bg + ';color:' + color.fg + ';">'
+      + esc(temp) + '</div></div>';
+  }
+
+  function parseStations(data) {
+    var rows = (data && data.data) || [];
+    var fields = data && data.schema && data.schema.fields
+      ? data.schema.fields.map(function (f) { return f.name; })
+      : null;
+    return rows.map(function (row) {
+      if (row && typeof row === 'object' && !Array.isArray(row)) return row;
+      var d = {};
+      if (fields && Array.isArray(row)) fields.forEach(function (name, i) { d[name] = row[i]; });
+      return d;
+    }).filter(function (d) {
+      return d && d.station && d.lat != null && d.lon != null && isFinite(Number(d.lat)) && isFinite(Number(d.lon));
+    });
+  }
+
+  function clearStations() {
+    var map = window.map;
+    if (state.stationLayer && map && map.hasLayer(state.stationLayer)) map.removeLayer(state.stationLayer);
+    state.stationLayer = null;
+  }
+
+  function drawStations() {
+    var map = window.map;
+    if (!map || !state.on['iem-sta']) return;
+    ensurePane();
+    if (!state.stationLayer || !map.hasLayer(state.stationLayer)) {
+      state.stationLayer = L.layerGroup().addTo(map);
+    } else {
+      state.stationLayer.clearLayers();
+    }
+    var temps = [];
+    state.stations.forEach(function (s) {
+      if (s.tmpf != null && isFinite(Number(s.tmpf))) temps.push(Number(s.tmpf));
+    });
+    state.tempMin = temps.length ? Math.min.apply(null, temps) : null;
+    state.tempMax = temps.length ? Math.max.apply(null, temps) : null;
+    state.stations.forEach(function (s) {
+      var icon = L.divIcon({
+        className: 'wx-sta-wrap',
+        html: stationHtml(s, state.tempMin, state.tempMax),
+        iconSize: [120, 120],
+        iconAnchor: [60, 60]
+      });
+      var marker = L.marker([Number(s.lat), Number(s.lon)], {
+        icon: icon,
+        pane: 'wxHitPane',
+        zIndexOffset: state.stationId === s.station ? 1000 : 0,
+        keyboard: false,
+        interactive: true
+      });
+      marker.on('click', function (ev) {
+        if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
+        L.DomEvent.stopPropagation(ev);
+        state.stationId = s.station;
+        state.view = 'results';
+        drawStations();
+        renderResults();
+      });
+      marker.addTo(state.stationLayer);
+    });
+    updateLegend();
+  }
+
+  function paintStationNote() {
+    var el = document.querySelector('[data-wx-err="iem-sta"]');
+    if (el) el.textContent = state.errors['iem-sta'] || '';
+    var st = document.getElementById('wx-status');
+    if (st) st.textContent = statusText();
+    if (state.view === 'results' && state.stationId && weatherOpen()) renderResults();
+  }
+
+  function ensureStations(force) {
+    if (!state.on['iem-sta']) {
+      clearStations();
+      return;
+    }
+    var age = state.stationAt ? (Date.now() - state.stationAt) : Infinity;
+    if (!force && state.stations.length && age < 5 * 60 * 1000) {
+      drawStations();
+      return;
+    }
+    if (state.stationLoading) return;
+    state.stationLoading = true;
+    var st = document.getElementById('wx-status');
+    if (st && !state.stations.length) st.textContent = 'Loading airport stations…';
+    fetch('https://mesonet.agron.iastate.edu/api/1/currents.json?network=IN_ASOS', {
+      headers: { Accept: 'application/json' }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('IEM ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      state.stationLoading = false;
+      state.stations = parseStations(data);
+      state.stationAt = Date.now();
+      delete state.errors['iem-sta'];
+      if (!state.stations.length) {
+        state.errors['iem-sta'] = 'IEM returned no Indiana airport stations.';
+      }
+      if (state.on['iem-sta']) drawStations();
+      else clearStations();
+      paintStationNote();
+    }).catch(function () {
+      state.stationLoading = false;
+      state.errors['iem-sta'] = 'Airport stations did not load. The checkbox stays on. Nothing else was turned on. Use Reload times under Settings.';
+      paintStationNote();
+    });
+  }
+
+  function selectedStation() {
+    if (!state.stationId) return null;
+    for (var i = 0; i < state.stations.length; i++) {
+      if (state.stations[i].station === state.stationId) return state.stations[i];
+    }
+    return null;
+  }
+
+  function addRow(html, label, value) {
+    if (value == null || value === '') return html;
+    return html + row(label, value);
+  }
+
+  function stationResultsHtml() {
+    var html = '<div class="wx-sec">Station</div>';
+    var s = selectedStation();
+    if (!s && !state.on['iem-sta']) {
+      return html + '<p class="wx-help">Turn on Airport stations under Options. Click one. The observation stays in this pane. The map does not go anywhere.</p>';
+    }
+    if (!s) {
+      return html + '<p class="wx-help">Click a circle. Temperature is in the circle. The arrow points where the wind is going, and the number on the arrow is miles per hour. A dashed circle is more than three hours old.</p>';
+    }
+    var when = s.utc_valid ? clockOf(s.utc_valid, false) : null;
+    var sp = mphOf(s.sknt);
+    var gust = mphOf(s.gust);
+    var toward = (s.drct != null && isFinite(Number(s.drct))) ? (Number(s.drct) + 180) % 360 : null;
+    html += row('Station', s.station + (s.name ? ' · ' + s.name : ''));
+    html = addRow(html, 'County', s.county ? (s.county + (s.state ? ', ' + s.state : '')) : '');
+    html += row('Network', 'IEM ' + (s.network || 'IN_ASOS') + '. ASOS and AWOS are in this one list.');
+    if (when) {
+      html += row('Observed', when.local);
+      html += row('UTC', when.utc);
+      html += row('Age', when.age);
+    }
+    html = addRow(html, 'Temperature', s.tmpf == null ? null : fmtNum(s.tmpf) + ' °F');
+    html = addRow(html, 'Feels like', s.feel == null ? null : fmtNum(s.feel) + ' °F');
+    html = addRow(html, 'Dew point', s.dwpf == null ? null : fmtNum(s.dwpf) + ' °F');
+    html = addRow(html, 'Relative humidity', s.relh == null ? null : fmtNum(s.relh) + '%');
+    html = addRow(html, 'Wind from', s.drct == null ? null : fmtNum(s.drct) + '° ' + compass(s.drct));
+    html = addRow(html, 'Wind toward', toward == null ? null : fmtNum(toward) + '° ' + compass(toward));
+    html = addRow(html, 'Wind speed', sp == null ? null : fmtNum(s.sknt) + ' kt (' + sp + ' mph)');
+    html = addRow(html, 'Gust', gust == null ? null : fmtNum(s.gust) + ' kt (' + gust + ' mph)');
+    html = addRow(html, 'Peak sustained', s.max_sknt == null ? null : fmtNum(s.max_sknt) + ' kt' + (s.utc_max_sknt_ts ? ', ' + clockOf(s.utc_max_sknt_ts, false).local : ''));
+    html = addRow(html, 'Peak gust', s.max_gust == null ? null : fmtNum(s.max_gust) + ' kt' + (s.utc_max_gust_ts ? ', ' + clockOf(s.utc_max_gust_ts, false).local : ''));
+    html = addRow(html, 'Visibility', s.vsby == null ? null : fmtNum(s.vsby) + ' mi');
+    html = addRow(html, 'Sky', skyPhrase(s));
+    html = addRow(html, 'Weather', s.wxcodes ? (s.wxcodes + ' · ' + wxPhrase(s.wxcodes)) : null);
+    html = addRow(html, 'Altimeter', s.alti == null ? null : fmtNum(s.alti) + ' in Hg');
+    html = addRow(html, 'Sea-level pressure', s.mslp == null ? null : fmtNum(s.mslp) + ' mb');
+    html = addRow(html, 'Station pressure', s.pres == null ? null : fmtNum(s.pres) + ' mb');
+    html = addRow(html, 'Precip, last hour', fmtInches(s.phour) == null ? null : fmtInches(s.phour) + ' in');
+    html = addRow(html, 'Precip today', fmtInches(s.pday) == null ? null : fmtInches(s.pday) + ' in');
+    html = addRow(html, 'High so far', s.max_tmpf == null ? null : fmtNum(s.max_tmpf) + ' °F');
+    html = addRow(html, 'Low so far', s.min_tmpf == null ? null : fmtNum(s.min_tmpf) + ' °F');
+    html = addRow(html, 'Ice, 1 hour', fmtInches(s.ice_accretion_1hr) == null ? null : fmtInches(s.ice_accretion_1hr) + ' in');
+    html = addRow(html, 'Ice, 3 hours', fmtInches(s.ice_accretion_3hr) == null ? null : fmtInches(s.ice_accretion_3hr) + ' in');
+    html = addRow(html, 'Ice, 6 hours', fmtInches(s.ice_accretion_6hr) == null ? null : fmtInches(s.ice_accretion_6hr) + ' in');
+    html = addRow(html, 'Snow', s.snow);
+    html = addRow(html, 'Snow depth', s.snowd);
+    html += row('Latitude', Number(s.lat).toFixed(5));
+    html += row('Longitude', Number(s.lon).toFixed(5));
+    if (s.raw) html += '<div class="wx-sec">Raw report</div><pre class="wx-raw">' + esc(s.raw) + '</pre>';
+    html += '<p class="wx-help">The map arrow uses miles per hour and points where the wind is going. This pane keeps the knots and the direction the wind came from, which is how the station reported it.</p>';
+    return html;
   }
 
   function renderResults() {
@@ -913,17 +1250,10 @@
       html += '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
-    html += '<div class="wx-sec">Location</div>';
-    if (state.click) {
-      html += row('Latitude', state.click.lat.toFixed(5));
-      html += row('Longitude', state.click.lng.toFixed(5));
-    } else {
-      html += '<p class="wx-help">Click the map. The point is recorded here with the frame that was showing.</p>';
-    }
+    html += stationResultsHtml();
 
     html += '<div class="wx-sec">Coming soon</div>'
-      + '<p class="wx-help">A click will list a weather station or a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
-      + '<div class="wx-soon"><strong>Weather stations (ASOS / AWOS)</strong> <em>(coming soon)</em></div>'
+      + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
       + '<div class="wx-soon"><strong>USGS stream gages</strong> <em>(coming soon)</em></div>';
 
     sidebar.innerHTML = html;
@@ -933,21 +1263,10 @@
     return '<div class="cs-boring-row"><strong>' + esc(label) + '</strong> ' + esc(value) + '</div>';
   }
 
-  function onWeatherMapClick(e) {
-    if (!e || !e.latlng || window.currentMode !== 'weather') return;
-    state.click = { lat: e.latlng.lat, lng: e.latlng.lng };
-    var map = window.map;
-    if (state.marker) map.removeLayer(state.marker);
-    state.marker = L.circleMarker(e.latlng, {
-      radius: 6,
-      color: '#113d43',
-      weight: 2,
-      fillColor: '#ffcc00',
-      fillOpacity: 0.95,
-      pane: 'wxHitPane'
-    }).addTo(map);
-    state.view = 'results';
-    renderResults();
+  function onWeatherMapClick() {
+    // Weather mode still blocks geology identify. A click on empty map
+    // does not drop a pin. Station clicks are handled on the station itself.
+    return;
   }
 
   window.onWeatherMapClick = onWeatherMapClick;
@@ -1032,6 +1351,7 @@
     state.errors = {};
     state.errCount = {};
     state.click = null;
+    state.stationId = null;
     if (state.marker && window.map) window.map.removeLayer(state.marker);
     state.marker = null;
     save();
@@ -1099,7 +1419,17 @@
       + '.wx-range::-webkit-slider-runnable-track{height:3px;background:transparent;border:none;}'
       + '.wx-range::-moz-range-track{height:3px;background:transparent;border:none;}'
       + '.wx-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:16px;background:#505050;border:1px solid #333;border-radius:1px;cursor:pointer;margin-top:-7px;box-shadow:0 1px 1px rgba(0,0,0,0.3);}'
-      + '.wx-range::-moz-range-thumb{width:10px;height:16px;background:#505050;border:1px solid #333;border-radius:1px;cursor:pointer;box-shadow:0 1px 1px rgba(0,0,0,0.3);}';
+      + '.wx-range::-moz-range-thumb{width:10px;height:16px;background:#505050;border:1px solid #333;border-radius:1px;cursor:pointer;box-shadow:0 1px 1px rgba(0,0,0,0.3);}'
+      + '.leaflet-div-icon.wx-sta-wrap{background:transparent;border:none;pointer-events:none;}'
+      + '.wx-sta{position:relative;width:120px;height:120px;}'
+      + '.wx-sta-dot{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:1.5px solid #113d43;box-shadow:0 0 0 1px rgba(255,255,255,0.9);font:700 11px Tahoma,Geneva,sans-serif;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:auto;cursor:pointer;line-height:1;}'
+      + '.wx-sta-pick{box-shadow:0 0 0 2px #fff,0 0 0 4px #113d43;}'
+      + '.wx-sta-old{border-style:dashed;}'
+      + '.wx-sta-wind{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}'
+      + '.wx-sta-shaft{position:absolute;left:-1px;top:-42px;width:2px;height:26px;background:#113d43;box-shadow:0 0 0 1px rgba(255,255,255,0.9);pointer-events:auto;cursor:pointer;}'
+      + '.wx-sta-head{position:absolute;left:-5px;top:-50px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #113d43;filter:drop-shadow(0 0 1px #fff);pointer-events:auto;cursor:pointer;}'
+      + '.wx-sta-spd{position:absolute;left:8px;top:-56px;font:600 10px Tahoma,Geneva,sans-serif;color:#113d43;background:rgba(245,244,234,0.94);border:1px solid #808080;padding:0 2px;white-space:nowrap;pointer-events:auto;cursor:pointer;}'
+      + '.wx-raw{white-space:pre-wrap;word-break:break-word;font:11px Consolas,Menlo,monospace;background:#f5f4ea;border:1px solid #ccc;padding:4px;margin:4px 0 0;}';
     var style = document.createElement('style');
     style.id = 'wx-style';
     style.textContent = css;
@@ -1115,6 +1445,12 @@
     }, 180000);
   }
 
+  function startStationTimer() {
+    setInterval(function () {
+      if (state.on['iem-sta']) ensureStations(true);
+    }, 300000);
+  }
+
   function boot(tries) {
     if (!window.map || !window.L) {
       if (tries > 60) return;
@@ -1125,6 +1461,7 @@
     bindChrome();
     guardIdentify();
     startFollowTimer();
+    startStationTimer();
     if (state.opened && anyOn()) ensureClock(true, false);
   }
 
