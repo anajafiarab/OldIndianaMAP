@@ -107,7 +107,7 @@
     {
       id: 'nws-warn', service: 'NWS', menu: 2, kind: 'tile', clock: 'now',
       name: 'Watches, warnings, and advisories',
-      about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather pictures, and under the airport stations.',
+      about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. Click a highlighted county. The full statement opens under Results, including every county that statement covers. If more than one statement covers the point you clicked, Previous and Next walk through them. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather pictures, and under the stations and cameras.',
       url: NWS_URL, layer: 'alerts:watches_warnings_advisories', version: '1.3.0',
       attribution: 'NWS watches and warnings via nowCOAST'
     },
@@ -214,6 +214,12 @@
   state.cameraMode = 'still';
   state.camView = 0;
   state.focus = null;
+  state.alerts = [];
+  state.alertIndex = 0;
+  state.alertAt = null;
+  state.alertLoading = false;
+  state.alertError = '';
+  state.alertToken = 0;
   state.packs = {};
   state.camPacks = {};
   state.hls = null;
@@ -561,7 +567,7 @@
     }
     if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
     if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
-    if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now.</div>');
+    if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now. Click one for the full statement.</div>');
     if (stationsOn()) {
       parts.push('<div style="margin-top:4px;">Station temperature</div>');
       parts.push('<div style="display:flex;height:10px;border:1px solid #666;">'
@@ -1643,6 +1649,128 @@
     return html;
   }
 
+  function alertKind(p) {
+    var ev = String((p && p.event) || '').toLowerCase();
+    if (ev.indexOf('warning') >= 0) return 0;
+    if (ev.indexOf('watch') >= 0) return 1;
+    if (ev.indexOf('advisory') >= 0) return 2;
+    if (ev.indexOf('statement') >= 0) return 3;
+    return 4;
+  }
+
+  function alertSev(p) {
+    var order = { Extreme: 0, Severe: 1, Moderate: 2, Minor: 3, Unknown: 4 };
+    var n = order[p && p.severity];
+    return n == null ? 5 : n;
+  }
+
+  function compareAlerts(a, b) {
+    var d = alertKind(a) - alertKind(b);
+    if (d) return d;
+    d = alertSev(a) - alertSev(b);
+    if (d) return d;
+    return (Date.parse(b.sent || '') || 0) - (Date.parse(a.sent || '') || 0);
+  }
+
+  function paramJoin(p, key) {
+    var params = (p && p.parameters) || {};
+    var v = params[key];
+    if (Array.isArray(v)) return v.filter(Boolean).join(', ');
+    if (v == null || v === '') return '';
+    return String(v);
+  }
+
+  function alertTimeRow(label, iso, withAge) {
+    if (!iso) return '';
+    var clk = clockOf(iso, false);
+    if (!clk || clk.local === '—') return '';
+    var text = clk.local;
+    if (withAge && clk.age) text += ' · ' + clk.age;
+    return row(label, text);
+  }
+
+  function alertResultsHtml() {
+    var html = '<div id="wx-alert"><div class="wx-sec">Watch, warning, or advisory</div>';
+    if (!state.on['nws-warn'] && !state.alertAt) {
+      return html + '<p class="wx-help">Turn on Watches, warnings, and advisories. Click a highlighted county. The statement stays in this pane.</p></div>';
+    }
+    if (!state.alertAt && !state.alertLoading) {
+      return html + '<p class="wx-help">Click a highlighted county. The full NWS statement opens here. One statement often names a whole group of counties. If more than one statement covers that point, Previous and Next walk through them.</p></div>';
+    }
+    if (state.alertAt) {
+      html += row('Clicked', Number(state.alertAt.lat).toFixed(4) + ', ' + Number(state.alertAt.lon).toFixed(4));
+    }
+    if (state.alertLoading) {
+      return html + '<p class="wx-help">Loading the NWS statement…</p></div>';
+    }
+    if (state.alertError) {
+      return html + '<p class="wx-err">' + esc(state.alertError) + '</p></div>';
+    }
+    var list = state.alerts || [];
+    if (!list.length) {
+      return html + '<p class="wx-help">No watch, warning, advisory, or statement is in effect at this point. If the fill is on a neighboring county, click inside that fill.</p></div>';
+    }
+    var n = list.length;
+    if (state.alertIndex < 0 || state.alertIndex >= n) state.alertIndex = 0;
+    var p = list[state.alertIndex];
+    if (n > 1) {
+      html += '<div class="wx-transport">'
+        + '<button type="button" id="wx-alert-prev">Previous</button>'
+        + '<button type="button" id="wx-alert-next">Next</button>'
+        + '</div>';
+      html += '<div class="wx-time">' + (state.alertIndex + 1) + ' of ' + n + '</div>';
+      html += '<p class="wx-help">Stacked on this point. Previous and Next move between statements, not between counties. The counties for this statement are listed below.</p>';
+    }
+    var headline = paramJoin(p, 'NWSheadline');
+    html += '<div class="wx-alert-title">' + esc(p.event || 'NWS statement') + '</div>';
+    if (headline) html += '<p class="wx-help">' + esc(headline) + '</p>';
+    html = addRow(html, 'Issued by', p.senderName);
+    html += alertTimeRow('Sent', p.sent, true);
+    html += alertTimeRow('Effective', p.effective, false);
+    html += alertTimeRow('Expires', p.expires, false);
+    html += alertTimeRow('Ends', p.ends, false);
+    html = addRow(html, 'Severity', p.severity);
+    html = addRow(html, 'Urgency', p.urgency);
+    html = addRow(html, 'Certainty', p.certainty);
+    if (p.areaDesc) {
+      html += '<div class="wx-sec">Areas in this statement</div>';
+      html += '<p class="wx-areas">' + esc(p.areaDesc) + '</p>';
+    }
+    if (p.description) {
+      html += '<div class="wx-sec">Statement</div><pre class="wx-raw">' + esc(p.description) + '</pre>';
+    }
+    if (p.instruction) {
+      html += '<div class="wx-sec">Instruction</div><pre class="wx-raw">' + esc(p.instruction) + '</pre>';
+    }
+    var awips = paramJoin(p, 'AWIPSidentifier');
+    var wmo = paramJoin(p, 'WMOidentifier');
+    var vtec = paramJoin(p, 'VTEC');
+    if (awips || wmo || vtec) {
+      html += '<div class="wx-sec">Product codes</div>';
+      html = addRow(html, 'AWIPS', awips);
+      html = addRow(html, 'WMO', wmo);
+      if (vtec) html += '<pre class="wx-raw">' + esc(vtec) + '</pre>';
+    }
+    if (p._url) {
+      html += '<p class="wx-help"><a href="' + esc(p._url) + '" target="_blank" rel="noopener">Open the NWS record</a></p>';
+    }
+    return html + '</div>';
+  }
+
+  function bindAlertNav() {
+    function go(dir) {
+      var n = (state.alerts || []).length;
+      if (n < 2) return;
+      state.alertIndex = (state.alertIndex + dir + n) % n;
+      state.focus = 'alert';
+      renderResults();
+    }
+    var prev = document.getElementById('wx-alert-prev');
+    var next = document.getElementById('wx-alert-next');
+    if (prev) prev.onclick = function () { go(-1); };
+    if (next) next.onclick = function () { go(1); };
+  }
+
   function renderResults() {
     stopCamMedia();
     state.view = 'results';
@@ -1675,8 +1803,9 @@
       html += '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
-    if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml();
-    else html += cameraResultsHtml() + stationResultsHtml();
+    if (state.focus === 'alert') html += alertResultsHtml() + cameraResultsHtml() + stationResultsHtml();
+    else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + alertResultsHtml();
+    else html += cameraResultsHtml() + stationResultsHtml() + alertResultsHtml();
 
     html += '<div class="wx-sec">Coming soon</div>'
       + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
@@ -1684,16 +1813,57 @@
 
     sidebar.innerHTML = html;
     bindCameraResults();
+    bindAlertNav();
   }
 
   function row(label, value) {
     return '<div class="cs-boring-row"><strong>' + esc(label) + '</strong> ' + esc(value) + '</div>';
   }
 
-  function onWeatherMapClick() {
-    // Weather mode still blocks geology identify. A click on empty map
-    // does not drop a pin. Station and camera clicks are handled on the marker.
-    return;
+  function onWeatherMapClick(ev) {
+    // Weather mode still blocks geology identify. No pin.
+    // Station and camera clicks stop on the marker and never get here.
+    if (!state.on['nws-warn']) return;
+    var ll = ev && ev.latlng;
+    if (!ll) return;
+    var lat = Number(ll.lat);
+    var lon = Number(ll.lng);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    state.alertAt = { lat: lat, lon: lon };
+    state.alertLoading = true;
+    state.alertError = '';
+    state.alerts = [];
+    state.alertIndex = 0;
+    state.focus = 'alert';
+    state.view = 'results';
+    var token = ++state.alertToken;
+    renderResults();
+    var url = 'https://api.weather.gov/alerts/active?point=' + lat.toFixed(4) + ',' + lon.toFixed(4);
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('NWS ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      if (token !== state.alertToken) return;
+      state.alertLoading = false;
+      var feats = (data && data.features) || [];
+      state.alerts = feats.map(function (f) {
+        if (!f || !f.properties) return null;
+        var p = f.properties;
+        var rec = '';
+        if (typeof f.id === 'string' && f.id.indexOf('http') === 0) rec = f.id;
+        else if (typeof p['@id'] === 'string' && p['@id'].indexOf('http') === 0) rec = p['@id'];
+        p._url = rec;
+        return p;
+      }).filter(Boolean);
+      state.alerts.sort(compareAlerts);
+      state.alertIndex = 0;
+      if (weatherOpen()) renderResults();
+    }).catch(function () {
+      if (token !== state.alertToken) return;
+      state.alertLoading = false;
+      state.alertError = 'The NWS statement list did not load. The outlines stay on the map. Click the county again.';
+      if (weatherOpen()) renderResults();
+    });
   }
 
   window.onWeatherMapClick = onWeatherMapClick;
@@ -1783,6 +1953,12 @@
     state.cameraMode = 'still';
     state.camView = 0;
     state.focus = null;
+    state.alerts = [];
+    state.alertIndex = 0;
+    state.alertAt = null;
+    state.alertLoading = false;
+    state.alertError = '';
+    state.alertToken = (state.alertToken || 0) + 1;
     stopCamMedia();
     if (state.marker && window.map) window.map.removeLayer(state.marker);
     state.marker = null;
@@ -1872,6 +2048,8 @@
       + '.wx-view img,.wx-view video{display:block;width:100%;height:auto;background:#111;}'
       + '.wx-cam-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}'
       + '.wx-cam-actions button,.wx-cam-actions a{font:12px Tahoma,Geneva,sans-serif;padding:3px 7px;background:#f5f4ea;border:1px solid #808080;border-radius:4px;color:#113d43;text-decoration:none;cursor:pointer;}'
+      + '.wx-alert-title{font:bold 13px Tahoma,Geneva,sans-serif;color:#113d43;margin:6px 0 2px;line-height:1.3;}'
+      + '.wx-areas{font-size:12px;color:#222;margin:2px 0 0;line-height:1.4;}'
       + '.wx-raw{white-space:pre-wrap;word-break:break-word;font:11px Consolas,Menlo,monospace;background:#f5f4ea;border:1px solid #ccc;padding:4px;margin:4px 0 0;}';
     var style = document.createElement('style');
     style.id = 'wx-style';
