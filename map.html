@@ -12,7 +12,11 @@
   
   <style>
    * { box-sizing: border-box; }
-
+.leaflet-marker-icon.old-marker {
+  background: none !important;
+  background-image: none !important;
+  border: none !important;
+}
 html, body {
   margin: 0;
   height: 100%;
@@ -501,6 +505,32 @@ html, body {
   background: rgba(255,255,255,0.85) !important;
 }
 
+/* For TOOLS Hide number spinners and keep inputs compact */
+.cs-edit {
+  width: 38px;          /* was 52px */
+  padding: 1px 3px;
+  font-size: 12px;
+  border: 1px solid #999;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.cs-edit::-webkit-outer-spin-button,
+.cs-edit::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.cs-boring-row {
+  border-bottom: 1px solid #ddd;
+  padding: 3px 2px 4px 2px;
+  margin-bottom: 2px;
+  line-height: 1.35;
+  font-size: 12px;
+}
+.cs-boring-row strong {
+  display: inline-block;
+  min-width: 70px;
+}
   </style>
 </head>
 <body>
@@ -560,19 +590,19 @@ html, body {
   <!-- Tools mode -->
   <div class="tool-group" data-mode="tools" style="display:none;">
     <div class="tool" id="tool-list-btn">
-      <img src="toolList.png" alt="Tools">
-      Tools
+    <img src="toolList.png" alt="Menu">
+      Menu
     </div>
     <div class="tool" id="settings-btn">
       <img src="settings.png" alt="Settings">
       Settings
     </div>
     <div class="tool" id="results-btn">
-      <img src="results.png" alt="Results">
+      <img src="legend.png" alt="Results">
       Results
     </div>
     <div class="tool" id="reset-tools-btn">
-      <img src="reset.png" alt="Reset">
+      <img src="reset2.png" alt="Reset">
       Reset
     </div>
   </div>
@@ -583,6 +613,10 @@ html, body {
       <img src="Options.png" alt="Options">
       Options
     </div>
+    <div class="tool" id="weather-settings-btn">
+  <img src="settings.png" alt="Settings">
+  Settings
+</div>
     <div class="tool" id="precip-btn">
       <img src="Results.png" alt="Results">
       Results
@@ -592,6 +626,7 @@ html, body {
       Reset
     </div>
   </div>
+
 
   <!-- Right-side tools (always visible) -->
   <div class="tool-right">
@@ -665,7 +700,7 @@ html, body {
 <div class="main">
   <div class="sidebar" id="sidebar">
     <h3>Error</h3>
-    <p style="color:#666; padding:8px;">Refresh the page or email contact@oldindianamap.com</p>
+    <p style="color:#666; padding:8px;">Refresh the page or email <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6d0e0203190c0e192d020109040309040c030c000c1d430e0200">[email&#160;protected]</a></p>
   </div>
   <div id="map">
     <!-- map content -->
@@ -673,7 +708,7 @@ html, body {
 </div>
 
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/proj4@2.9.0/dist/proj4.js"></script>
 <script src="https://unpkg.com/georaster/dist/georaster.browser.bundle.min.js"></script>
@@ -1261,6 +1296,18 @@ cores: {
   layer: null,
   opacity: 1,
   source: { label: 'IDNR Water Wells', url: 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer' }
+},
+roadLife: {
+  name: 'Road Life History Logs',
+  lazy: true,
+  load: loadRoadLife,
+  group: 'Engineering',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'INDOT Roadway Inventory / Pavement Management',
+    url: 'https://www.in.gov/indot/about-indot/central-office/asset-data-collection/roadway-assets/'
+  }
 },
     // Boundaries
 counties: {
@@ -3051,6 +3098,8 @@ function buildCoreDetail(p) {
   const groups = p._coreLayer === 'Core New'
     ? [
         ['Record', [
+          ['Object ID', p.OBJECTID],
+          ['Global ID', p.GLOBALID],
           ['Family', p._family],
           ['Record set', p._coreLayer],
           ['Core Label', p.CORE_LABEL],
@@ -3083,15 +3132,16 @@ function buildCoreDetail(p) {
         ]],
         ['Notes', [['Notes', p.NOTES]]],
         ['Audit', [
-          ['Created By', p.CREATED_BY],
-          ['Created', p.CREATED_DATE],
-          ['Edited By', p.EDITED_BY],
-          ['Edited', p.EDITED_DATE],
-          ['Retired', p.RETIRED_DATE]
+          ['Date Obtained', p.DATE_],
+          ['Created', p.DATE_CREATED],
+          ['Edited', p.DATE_EDITED]
         ]]
       ]
     : [
         ['Record', [
+          ['Object ID', p.OBJECTID],
+          ['GIS ID', p.GIS_ID],
+          ['Global ID', p.GLOBALID],
           ['Family', p._family],
           ['Record set', p._coreLayer],
           ['Label', p.LABEL],
@@ -3120,14 +3170,11 @@ function buildCoreDetail(p) {
           ['Layer 4', [p.LYR4TYPE, p.LYR4COMP, p.LYR4THICK != null ? p.LYR4THICK + ' in' : ''].filter(Boolean).join(', ')],
           ['Layer 5', [p.LYR5TYPE, p.LYR5COMP, p.LYR5THICK != null ? p.LYR5THICK + ' in' : ''].filter(Boolean).join(', ')]
         ]],
-        ['Notes', [['Notes', p.NOTES]]],
-        ['Audit', [
-          ['Date Obtained', p.DATE_],
-          ['Created By', p.CREATED_BY],
-          ['Created', p.DATE_CREATED],
-          ['Edited By', p.EDITED_BY],
-          ['Edited', p.DATE_EDITED]
-        ]]
+      ['Audit', [
+        ['Created', p.CREATED_DATE],
+        ['Edited', p.EDITED_DATE],
+        ['Retired', p.RETIRED_DATE]
+      ]]
       ];
 
   let html = '';
@@ -3141,6 +3188,52 @@ function buildCoreDetail(p) {
   });
   html += buildCoreSection(coreLayersFrom(p));
   return html;
+}
+//Cores PDF helper
+async function loadCoreAttachments(p, container) {
+  const layerId = p._coreLayer === 'Core New' ? 0 : 1;
+  const oid = p.OBJECTID || p.objectid;
+  if (!oid || !container) return;
+
+  // Placeholder while we fetch
+  const placeholder = document.createElement('div');
+  placeholder.style.cssText = 'margin-top:10px; font-size:13px; color:#666;';
+  placeholder.textContent = 'Checking for attachments…';
+  container.appendChild(placeholder);
+
+  try {
+    const url = `https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer/${layerId}/${oid}/attachments?f=json`;
+    const data = await fetchWithTimeout(url, 8000);
+    const infos = data.attachmentInfos || [];
+
+    placeholder.remove();
+
+    if (!infos.length) {
+      const msg = document.createElement('div');
+      msg.style.cssText = 'margin-top:10px; font-size:13px; color:#777;';
+      msg.textContent = 'No attachments found for this core.';
+      container.appendChild(msg);
+      return;
+    }
+
+    let html = `<div style="margin-top:10px;"><strong>Attachments</strong>`;
+    infos.forEach(att => {
+      const fileUrl = `https://gis.indot.in.gov/ro/rest/services/Asset_Management_Pavement/Cores_Read_Only/MapServer/${layerId}/${oid}/attachments/${att.id}`;
+      const isPdf = (att.contentType || '').includes('pdf') || (att.name || '').toLowerCase().endsWith('.pdf');
+      const label = isPdf ? 'View Core Log (PDF)' : (att.name || 'View Attachment');
+      html += `<div style="margin:4px 0 4px 8px;"><a href="${fileUrl}" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">${label}</a></div>`;
+    });
+    html += `</div>`;
+    container.insertAdjacentHTML('beforeend', html);
+
+  } catch (e) {
+    placeholder.remove();
+    const msg = document.createElement('div');
+    msg.style.cssText = 'margin-top:10px; font-size:13px; color:#a00;';
+    msg.textContent = 'Could not check for attachments.';
+    container.appendChild(msg);
+  }
+  
 }//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
@@ -3371,6 +3464,42 @@ async function loadBedrock250() {
     finishLoad();
   }
 }
+let roadLifeIndex = null;
+
+// Road Life History Logs (lazy)
+async function loadRoadLife() {
+  if (layerDefs.roadLife.layer) return;
+
+  startLoad('Road Life History Logs');
+
+  try {
+    const [counties, index] = await Promise.all([
+      fetch('counties.geojson').then(r => r.json()),
+      fetch('road_life.json').then(r => r.json())
+    ]);
+    roadLifeIndex = index;
+
+    layerDefs.roadLife.layer = L.geoJSON(counties, {
+      style: { color: '#8B4513', weight: 1.5, fillColor: '#D2B48C', fillOpacity: 0.12 },
+      onEachFeature: (f, l) => {
+        const name = f.properties.name || '';
+        if (name) l.bindTooltip(name, { permanent: true, direction: 'center', className: 'county-label' });
+      }
+    });
+
+    updateRoadLifeLabels();
+  } finally {
+    finishLoad();
+  }
+}
+
+function updateRoadLifeLabels() {
+  const lyr = layerDefs.roadLife.layer;
+  if (!lyr) return;
+  const show = map.getZoom() >= 8;
+  lyr.eachLayer(l => l.getTooltip() && (show ? l.openTooltip() : l.closeTooltip()));
+}
+map.on('zoomend', updateRoadLifeLabels);
 
 // Counties
 async function loadCounties() {
@@ -3890,6 +4019,7 @@ async function addLayer(id) {
   if (id === 'jasperTellCity') await loadJasperTellCity();
   if (id === 'daviessLoess') await loadDaviessLoess();
   if (id === 'daviessEng') await loadDaviessEng();
+  if (id === 'roadLife') await loadRoadLife();
 
 
   const def = layerDefs[id];
@@ -3991,9 +4121,18 @@ async function addLayer(id) {
       opacity: 1,
       source: { label: 'Local KMZ: ' + file.name, url: '' }
     };
-    addLayer(id);
-    document.getElementById('active-layers-btn').click();
-  }
+addLayer(id);
+
+// Only jump to Active Layers if we’re actually in Map Viewer
+if (window.currentMode !== 'tools') {
+  document.getElementById('active-layers-btn').click();
+}
+}
+
+ //For tools
+window.loadKMZ = loadKMZ;
+window.layerDefs = layerDefs;
+window.map = map;
   // Identify → Legend panel
 let highlight = null;
 
@@ -4016,6 +4155,7 @@ function pointInLayer(latlng, layer) {
 
 // CLICK HANDLER
 map.on('click', function (e) { // CLICK HANDLER
+if (window.currentMode === 'tools' || window.csSelecting || window.seisPlacing || window.kmzPlacing) return;// don't identify when in tools mode or selecting a cross-section
     clearHighlight();
   const hits = [];
 
@@ -4043,6 +4183,31 @@ if (id === 'counties') {
     'County Number': p.county_id ?? '—',
     FIPS: p.county_fips || '—'
   }));
+} else if (id === 'roadLife') {
+  checkLayer(def, 'Road Life History Logs', p => ({
+    County: (p.name || '').replace(/\s+County$/i, '').trim()
+  }));
+
+  // Decorate the hit that checkLayer just added
+  if (hits.length) {
+    const h = hits[hits.length - 1];
+    const county = h.attrs.County;
+    const entries = (roadLifeIndex && roadLifeIndex[county]) || [];
+
+    let html = `<div><strong>${county} County</strong></div>`;
+    if (!entries.length) {
+      html += `<div style="margin-top:6px; color:#666;">No road life scans for this county.</div>`;
+    } else {
+      entries.forEach(entry => {
+        html += `<div style="margin-top:8px;"><strong>${entry.route}</strong></div>`;
+        entry.files.forEach(file => {
+          const url = `Road Life History Logs/${county}/${file}`;
+          html += `<div style="margin:2px 0 2px 8px;"><a href="${url}" target="_blank" rel="noopener" style="color:#113d43;">${file}</a></div>`;
+        });
+      });
+    }
+    h.detailHtml = html;
+  }
 } else if (id === 'plss') {
       checkLayer(def, 'PLSS Townships', p => ({
         'Principal Meridian': p.meridian || '—',
@@ -4734,6 +4899,7 @@ if (h.contractDocuments) {
   html += `<div style="margin-top:10px;"><a href="${h.contractDocuments}" target="_blank" style="color:#113d43; font-weight:bold;">Contract Documents</a></div>`;
 }
 
+
 //Princeton and washjasper Bedrock source link    
     if (h.sourceText) {
       let sourceHtml = `<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:11px; color:#555;">`;
@@ -4823,7 +4989,14 @@ if (h.source) {
   }
 }
 // Google Maps — every result page, below the source
-appendGoogleMaps(e.latlng);
+// Attachments + Google Maps ordering
+// in show()
+if (h.layerName === 'INDOT Pavement Cores' && h.layer && h.layer.feature) {
+  loadCoreAttachments(h.layer.feature.properties, sb)
+    .finally(() => appendGoogleMaps(e.latlng));
+} else {
+  appendGoogleMaps(e.latlng);
+}
   }   // closes show()
 
   show(0);
@@ -4900,11 +5073,17 @@ if (map.hasLayer(lidarHS)) {
  // sidebar content for adding layers   
     sidebar.innerHTML = `
       <h3>Add Content</h3>
+<div style="font-weight:bold; margin:12px 0 4px;">Aerial Imagery</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Earth Explorer (link to AOI – Coming Soon)</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">IHAPI Historical Aerials (IGWS) – Coming Soon</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Statewide Orthoimagery (IGIO) – Coming Soon</div>
+
       <div style="font-weight:bold; margin:8px 0 4px;">Boundaries</div> 
+      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">County GIS Portals – Coming Soon</div>
       <div class="basemap-item" data-add="counties">Indiana Counties</div>
       <div class="basemap-item" data-add="plss">PLSS Townships</div>
 
-          <div style="font-weight:bold; margin:12px 0 4px;">Elevation</div>
+      <div style="font-weight:bold; margin:12px 0 4px;">Elevation</div>
       <div class="basemap-item" data-add="lidarhs">Lidar Hillshade (2016-2020)</div>
       <div class="basemap-item" data-add="hillshade">World Hillshade (Esri)</div>
 
@@ -4915,9 +5094,16 @@ if (map.hasLayer(lidarHS)) {
       <div class="basemap-item" data-add="spmsActive">INDOT PROJECTS (Current FY)</div>
       <div class="basemap-item" data-add="liq">Liquefaction Potential</div>
       <div class="basemap-item" data-add="nbi">National Bridge Inventory</div>
-        <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
+      <div class="basemap-item" data-add="roadLife">Road Life History Logs</div>
+      <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
+      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Railroads (FRA / NTAD) – Coming Soon</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Floodplains (FEMA NFHL / INFIP) – Coming Soon</div>
 
-      <div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
+<div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Landfills & Waste Sites (IDEM) – Coming Soon</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Dams & Levees (IDNR) – Coming Soon</div>
+    <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Dams & Levees (USACE) – Coming Soon</div>
+  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Waterways / Streams (NHD) – Coming Soon</div>
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology</div>
@@ -4946,7 +5132,10 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="southbendEast">South Bend Quaternary East (2021)</div>
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
-        <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays (250K Maps)</div>
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Bedrock Overlays (250K Maps)</div>
+        <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Coming Soon</div>
+
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Unconsolidated Overlays (250K Maps)</div>
         <div class="basemap-item" data-add="chicago250k">Chicago Unconsolidated (1970)</div>
         <div class="basemap-item" data-add="cincinnati250k">Cincinnati Unconsolidated (1972)</div>
         <div class="basemap-item" data-add="danville250k">Danville Unconsolidated (1966)</div>      
@@ -4964,7 +5153,6 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
         <div class="basemap-item" data-add="wells">IDNR Water Wells</div>
         <div class="basemap-item" data-add="unconsolidatedPSM">Unconsolidated Potentiometric Surface</div>
-
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
@@ -5334,38 +5522,64 @@ active.forEach(id => {
 
   document.getElementById('active-layers-btn').click();
 //------------------------------------------------------------
-  // Top-level mode tabs (Map Viewer / Tools / Weather)
+//Tab Handler
+// Top-level mode tabs (Map Viewer / Tools / Weather)
 document.querySelectorAll('.tab[data-mode]').forEach(tab => {
   tab.addEventListener('click', () => {
     const mode = tab.dataset.mode;
+    window.currentMode = mode;
 
-    // Update active tab styling
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
 
-    // Show only the matching tool group
     document.querySelectorAll('.tool-group').forEach(group => {
       group.style.display = (group.dataset.mode === mode) ? 'flex' : 'none';
     });
 
-    // Optional: clear or reset sidebar when switching modes
-    // (you can expand this later)
     if (mode === 'map') {
-      // restore normal map sidebar if desired
-      // document.getElementById('active-layers-btn').click();
+      const btn = document.getElementById('active-layers-btn');
+      if (btn) btn.click();
     } else if (mode === 'tools') {
-      document.getElementById('sidebar').innerHTML = `
-        <h3>Tools</h3>
-        <p style="color:#666;">Coming Soon</p>
-      `;
+      if (typeof window.showToolsMenu === 'function') {
+        window.showToolsMenu();
+      } else {
+        document.getElementById('sidebar').innerHTML = '<h3>Tools</h3><p>tools.js not loaded</p>';
+      }
     } else if (mode === 'weather') {
-      document.getElementById('sidebar').innerHTML = `
-        <h3>Weather</h3>
-        <p style="color:#666;">Coming Soon</p>
-      `;
+      document.getElementById('sidebar').innerHTML = '<h3>Weather</h3><p style="color:#666;">Coming Soon</p>';
     }
   });
 });
+//Menu / Settings / Results / Reset handler
+document.getElementById('tool-list-btn').addEventListener('click', () => {
+  if (typeof window.showToolsMenu === 'function') window.showToolsMenu();
+});
+document.getElementById('settings-btn').addEventListener('click', () => {
+  if (typeof window.showToolsSettings === 'function') window.showToolsSettings();
+});
+document.getElementById('results-btn').addEventListener('click', () => {
+  if (typeof window.showToolsResults === 'function') window.showToolsResults();
+});
+document.getElementById('reset-tools-btn').addEventListener('click', () => {
+  if (typeof window.showToolsReset === 'function') window.showToolsReset();
+});
 </script>
+<script>
+  var s = document.createElement('script');
+  s.src = 'tools.js?v=' + Date.now();
+  document.body.appendChild(s);
+</script>
+<script>
+  var w = document.createElement('script');
+  w.src = 'weather.js?v=' + Date.now();
+  document.body.appendChild(w);
+</script>
+//Canvas clicker for tools
+<div id="cs-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999;">
+  <div style="position:absolute; top:4%; left:4%; right:4%; bottom:4%; background:#fff; border:1px solid #666; border-radius:6px; padding:12px; box-shadow:0 4px 24px rgba(0,0,0,0.3);">
+    <button id="cs-modal-close" style="position:absolute; top:8px; right:10px; font-size:18px; border:none; background:none; cursor:pointer;">✕</button>
+    <canvas id="cs-modal-canvas" style="width:100%; height:calc(100% - 10px);"></canvas>
+  </div>
+</div>
 </body>
 </html>
