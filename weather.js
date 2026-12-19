@@ -137,6 +137,13 @@
       about: 'Indiana roadside cameras from INDOT TrafficWise, the same cameras as 511. Each one is a live video stream and also has a still picture. A click puts the still under Results. Click that picture to open it in its own tab. Play video starts the stream here, with play, pause, and the rest of the video controls. Put a file named traffic_camera.png next to the map and that file is the icon. Until the file is there, a plain mark is drawn. Cameras sit on top of the radar. The time slider and the opacity slider do not change them.',
       url: 'https://intg.carsprogram.org/cameras_v1/api/cameras',
       attribution: 'INDOT TrafficWise'
+    },
+    {
+      id: 'indot-plow', service: 'INDOT', menu: 21, kind: 'plows', clock: 'now',
+      name: 'Plow trucks',
+      about: 'INDOT plow trucks from TrafficWise, the same system as the cameras. A truck is drawn only while it is reporting. Clear weather usually means an empty map, and that is the feed, not a failure. There is no plow-route line in this service, so nothing is drawn on the road itself. A click puts the latest truck picture under Results. Click that picture to open it in a new tab. If the truck sent more than one picture, Previous and Next walk through them. A truck that shows up twice in the feed is drawn once. Trucks sit on top of the radar. The time slider and the opacity slider do not change them.',
+      url: 'https://intg.carsprogram.org/avl_v2/api/plows',
+      attribution: 'INDOT TrafficWise'
     }
   ];
 
@@ -226,6 +233,8 @@
   state.cameraId = null;
   state.cameraMode = 'still';
   state.camView = 0;
+  state.plowId = null;
+  state.plowShot = 0;
   state.focus = null;
   state.alerts = [];
   state.alertIndex = 0;
@@ -245,11 +254,13 @@
   state.fxCallEl = null;
   state.packs = {};
   state.camPacks = {};
+  state.plowPacks = {};
   state.hls = null;
   state.camStillTimer = null;
   PRODUCTS.forEach(function (p) {
     if (p.kind === 'stations') state.packs[p.id] = { rows: [], at: 0, loading: false, layer: null };
     if (p.kind === 'cameras') state.camPacks[p.id] = { rows: [], at: 0, loading: false, layer: null };
+    if (p.kind === 'plows') state.plowPacks[p.id] = { rows: [], at: 0, loading: false, layer: null };
   });
 
   function product(id) {
@@ -433,11 +444,12 @@
     if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
     PRODUCTS.forEach(function (p) {
-      if (p.kind !== 'stations' && p.kind !== 'cameras') return;
+      if (p.kind !== 'stations' && p.kind !== 'cameras' && p.kind !== 'plows') return;
       if (!state.on[p.id]) return;
-      var pack = p.kind === 'cameras' ? state.camPacks[p.id] : state.packs[p.id];
+      var pack = p.kind === 'stations' ? state.packs[p.id] : (p.kind === 'cameras' ? state.camPacks[p.id] : state.plowPacks[p.id]);
       if (!pack) return;
       if (pack.loading && !pack.rows.length) msg += '. Loading ' + p.name.toLowerCase();
+      else if (p.kind === 'plows' && !pack.rows.length) msg += '. No plow trucks are reporting';
       else if (pack.rows.length) msg += '. ' + pack.rows.length + ' ' + p.name.toLowerCase();
     });
     if (state.on['nws-fx'] && state.fx && state.fx.gridId) {
@@ -567,6 +579,11 @@
         else ensureCameraSet(p, false);
         return;
       }
+      if (p.kind === 'plows') {
+        if (!state.on[p.id]) clearPlowSet(p.id);
+        else ensurePlowSet(p, false);
+        return;
+      }
       if (p.kind === 'forecast') {
         if (!state.on[p.id]) clearFxShapes();
         else drawFxShapes();
@@ -620,6 +637,9 @@
     }
     if (camerasOn()) {
       parts.push('<div style="margin-top:4px;">Traffic cameras. Click one. The picture opens under Results.</div>');
+    }
+    if (plowsOn()) {
+      parts.push('<div style="margin-top:4px;">Plow trucks. Click one. The picture opens under Results. No route line.</div>');
     }
     var frame = currentFrame();
     if (frame) {
@@ -818,7 +838,7 @@
     if (service === 'INDOT') {
       return {
         title: 'INDOT TrafficWise',
-        blurb: 'Public roadside cameras from the same feed as 511. A click puts the picture in Results. The page stays put. These sit on top of the radar. Opacity and the time slider do not change them.'
+        blurb: 'Public roadside cameras from the same feed as 511, and plow trucks when they are reporting. A click puts the picture in Results. The page stays put. These sit on top of the radar. Opacity and the time slider do not change them.'
       };
     }
     return {
@@ -909,7 +929,7 @@
     sidebar.innerHTML = ''
       + '<h3>Settings</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
-      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations, road sensors, and traffic cameras ignore the time slider and the opacity slider, so the numbers and the pictures stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
+      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations, road sensors, traffic cameras, and plow trucks ignore the time slider and the opacity slider, so the numbers and the pictures stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
       + '<div class="wx-sec">Opacity <span id="wx-op-val">' + state.opacity + '%</span></div>'
       + rangeHtml('wx-opacity', 0, 100, 1, state.opacity)
       + '<p class="wx-help">Lower this when a satellite layer covers the map and you still want the roads and the geology.</p>'
@@ -1016,6 +1036,7 @@
       state.nwsError = '';
       ensureStations(true);
       ensureCameras(true);
+      ensurePlows(true);
       if (state.on['nws-fx'] && state.fx && state.fx.at) loadForecast(state.fx.at.lat, state.fx.at.lon);
       ensureClock(false, true);
     };
@@ -1552,6 +1573,244 @@
       if (state.on[p.id]) ensureCameraSet(p, force);
       else clearCameraSet(p.id);
     });
+  }
+
+  function plowsOn() {
+    return PRODUCTS.some(function (p) { return p.kind === 'plows' && state.on[p.id]; });
+  }
+
+  function plowBaseId(id) {
+    return String(id || '').replace(/-i$/i, '');
+  }
+
+  function parsePlows(data) {
+    if (!Array.isArray(data)) return [];
+    var by = {};
+    data.forEach(function (item) {
+      if (!item) return;
+      var id = plowBaseId(item.id);
+      if (!id) return;
+      if (!by[id]) by[id] = { id: id, name: id, route: '', lat: null, lon: null, mile: null, updated: 0, shots: [] };
+      var rec = by[id];
+      (item.statuses || []).forEach(function (s) {
+        if (!s) return;
+        var lat = Number(s.latitude);
+        var lon = Number(s.longitude);
+        var t = Number(s.timestamp);
+        if (!isFinite(t)) t = 0;
+        if (s.imageRef) {
+          rec.shots.push({
+            t: t,
+            url: String(s.imageRef),
+            route: s.routeDesignator || '',
+            mile: s.linearReference
+          });
+        }
+        if (isFinite(lat) && isFinite(lon) && t >= rec.updated) {
+          rec.updated = t;
+          rec.lat = lat;
+          rec.lon = lon;
+          if (s.routeDesignator) rec.route = s.routeDesignator;
+          if (s.linearReference != null) rec.mile = s.linearReference;
+          if (s.vehicleName) rec.name = plowBaseId(s.vehicleName) || rec.name;
+        }
+      });
+    });
+    var rows = [];
+    Object.keys(by).forEach(function (id) {
+      var rec = by[id];
+      if (!isFinite(rec.lat) || !isFinite(rec.lon)) return;
+      var seen = {};
+      rec.shots = rec.shots.filter(function (s) {
+        if (!s.url || seen[s.url]) return false;
+        seen[s.url] = true;
+        return true;
+      }).sort(function (a, b) { return b.t - a.t; });
+      rows.push(rec);
+    });
+    rows.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
+    return rows;
+  }
+
+  function selectedPlow() {
+    if (!state.plowId) return null;
+    var found = null;
+    Object.keys(state.plowPacks).forEach(function (id) {
+      var rows = state.plowPacks[id].rows;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].id === state.plowId) found = rows[i];
+      }
+    });
+    return found;
+  }
+
+  function clearPlowSet(id) {
+    var map = window.map;
+    var pack = state.plowPacks[id];
+    if (pack && pack.layer && map && map.hasLayer(pack.layer)) map.removeLayer(pack.layer);
+    if (pack) pack.layer = null;
+  }
+
+  function plowIconHtml(truck) {
+    var pick = state.plowId === truck.id ? ' wx-plow-pick' : '';
+    return '<div class="wx-plow-hit' + pick + '">'
+      + '<svg viewBox="0 0 32 32" aria-hidden="true">'
+      + '<path d="M1 19 L6 13 H8 V19 Z" fill="#808080"/>'
+      + '<rect x="7" y="12" width="12" height="8" rx="1" fill="#113d43"/>'
+      + '<path d="M19 12 H23 L28 17 V20 H19 Z" fill="#113d43"/>'
+      + '<rect x="21.2" y="14.2" width="4.2" height="3" fill="#f5f4ea"/>'
+      + '<circle cx="12" cy="21.6" r="2.5" fill="#222"/>'
+      + '<circle cx="12" cy="21.6" r="1" fill="#ddd"/>'
+      + '<circle cx="23" cy="21.6" r="2.5" fill="#222"/>'
+      + '<circle cx="23" cy="21.6" r="1" fill="#ddd"/>'
+      + '</svg></div>';
+  }
+
+  function drawPlowSet(id) {
+    var map = window.map;
+    var pack = state.plowPacks[id];
+    if (!map || !pack || !state.on[id]) return;
+    ensurePane();
+    if (!pack.layer || !map.hasLayer(pack.layer)) pack.layer = L.layerGroup().addTo(map);
+    else pack.layer.clearLayers();
+    pack.rows.forEach(function (truck) {
+      var icon = L.divIcon({
+        className: 'wx-plow-wrap',
+        html: plowIconHtml(truck),
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      var marker = L.marker([truck.lat, truck.lon], {
+        icon: icon,
+        pane: 'wxHitPane',
+        title: (truck.name || 'Plow') + (truck.route ? ' · ' + truck.route : ''),
+        zIndexOffset: state.plowId === truck.id ? 1500 : 0,
+        keyboard: false,
+        interactive: true
+      });
+      marker.on('click', function (ev) {
+        if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
+        L.DomEvent.stopPropagation(ev);
+        state.plowId = truck.id;
+        state.plowShot = 0;
+        state.focus = 'plow';
+        state.view = 'results';
+        drawPlowSet(id);
+        renderResults();
+      });
+      marker.addTo(pack.layer);
+    });
+    updateLegend();
+  }
+
+  function paintPlowNote(id) {
+    var el = document.querySelector('[data-wx-err="' + id + '"]');
+    if (el) el.textContent = state.errors[id] || '';
+    var st = document.getElementById('wx-status');
+    if (st) st.textContent = statusText();
+    if (state.focus === 'plow' && state.view === 'results' && weatherOpen()) renderResults();
+  }
+
+  function ensurePlowSet(p, force) {
+    var pack = state.plowPacks[p.id];
+    if (!pack) return;
+    if (!state.on[p.id]) {
+      clearPlowSet(p.id);
+      return;
+    }
+    var age = pack.at ? (Date.now() - pack.at) : Infinity;
+    if (!force && pack.at && age < 5 * 60 * 1000) {
+      drawPlowSet(p.id);
+      return;
+    }
+    if (pack.loading) return;
+    pack.loading = true;
+    var st = document.getElementById('wx-status');
+    if (st && !pack.rows.length) st.textContent = 'Loading plow trucks…';
+    fetch(p.url).then(function (r) {
+      if (!r.ok) throw new Error('plows ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      pack.loading = false;
+      pack.rows = parsePlows(data);
+      pack.at = Date.now();
+      delete state.errors[p.id];
+      if (state.plowId && !selectedPlow()) state.plowShot = 0;
+      if (state.on[p.id]) drawPlowSet(p.id);
+      else clearPlowSet(p.id);
+      paintPlowNote(p.id);
+    }).catch(function () {
+      pack.loading = false;
+      state.errors[p.id] = 'Plow trucks did not load. The checkbox stays on. Nothing else was turned on. Use Reload times under Settings.';
+      paintPlowNote(p.id);
+    });
+  }
+
+  function ensurePlows(force) {
+    PRODUCTS.forEach(function (p) {
+      if (p.kind !== 'plows') return;
+      if (state.on[p.id]) ensurePlowSet(p, force);
+      else clearPlowSet(p.id);
+    });
+  }
+
+  function plowResultsHtml() {
+    var html = '<div id="wx-plow"><div class="wx-sec">Plow truck</div>';
+    var truck = selectedPlow();
+    if (!truck && !plowsOn()) {
+      return html + '<p class="wx-help">Turn on Plow trucks under Options. A truck shows up only while it is reporting. The picture stays in this pane.</p></div>';
+    }
+    if (!truck) {
+      var pack = state.plowPacks['indot-plow'];
+      var n = pack && pack.rows ? pack.rows.length : 0;
+      if (pack && pack.loading && !n) return html + '<p class="wx-help">Loading plow trucks…</p></div>';
+      if (!n) return html + '<p class="wx-help">No plow trucks are reporting. When they are out, they show up on the map. Click one for the picture. No route line is drawn.</p></div>';
+      return html + '<p class="wx-help">Click a truck. The latest picture opens here. Click that picture to open it in a new tab.</p></div>';
+    }
+    var shots = truck.shots || [];
+    if (state.plowShot < 0 || state.plowShot >= shots.length) state.plowShot = 0;
+    var shot = shots[state.plowShot] || null;
+    if (shots.length > 1) {
+      html += '<div class="wx-transport">'
+        + '<button type="button" id="wx-plow-prev">Previous</button>'
+        + '<button type="button" id="wx-plow-next">Next</button>'
+        + '</div>';
+      html += '<div class="wx-time">' + (state.plowShot + 1) + ' of ' + shots.length + '</div>';
+      html += '<p class="wx-help">Pictures from this truck, newest first. Previous and Next do not move the map.</p>';
+    }
+    if (shot && shot.url) {
+      html += '<a class="wx-view" href="' + esc(shot.url) + '" target="_blank" rel="noopener">';
+      html += '<img alt="Plow truck" src="' + esc(shot.url) + '">';
+      html += '</a>';
+      html += '<p class="wx-help">Click the picture to open it in a new tab.</p>';
+    } else {
+      html += '<p class="wx-help">This truck did not include a picture. The location is still listed below.</p>';
+    }
+    html += row('Truck', truck.name || truck.id);
+    html = addRow(html, 'Route', (shot && shot.route) || truck.route);
+    var mile = (shot && shot.mile != null) ? shot.mile : truck.mile;
+    if (mile != null && isFinite(Number(mile))) html += row('Linear reference', Number(mile).toFixed(2));
+    var when = epochClock((shot && shot.t) || truck.updated);
+    if (when) html += row('Reported', when.local + ' · ' + when.age);
+    html += row('Latitude', Number(truck.lat).toFixed(5));
+    html += row('Longitude', Number(truck.lon).toFixed(5));
+    html += '<p class="wx-help">INDOT TrafficWise. This is the truck, not a plow route. No line is drawn.</p>';
+    return html + '</div>';
+  }
+
+  function bindPlowNav() {
+    function go(dir) {
+      var truck = selectedPlow();
+      var n = truck && truck.shots ? truck.shots.length : 0;
+      if (n < 2) return;
+      state.plowShot = (state.plowShot + dir + n) % n;
+      state.focus = 'plow';
+      renderResults();
+    }
+    var prev = document.getElementById('wx-plow-prev');
+    var next = document.getElementById('wx-plow-next');
+    if (prev) prev.onclick = function () { go(-1); };
+    if (next) next.onclick = function () { go(1); };
   }
 
   function cameraResultsHtml() {
@@ -2847,10 +3106,11 @@
         : '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
-    if (state.focus === 'forecast') html += forecastResultsHtml() + alertResultsHtml() + cameraResultsHtml() + stationResultsHtml();
-    else if (state.focus === 'alert') html += alertResultsHtml() + forecastResultsHtml() + cameraResultsHtml() + stationResultsHtml();
-    else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + alertResultsHtml() + forecastResultsHtml();
-    else html += cameraResultsHtml() + stationResultsHtml() + alertResultsHtml() + forecastResultsHtml();
+    if (state.focus === 'plow') html += plowResultsHtml() + cameraResultsHtml() + stationResultsHtml() + alertResultsHtml() + forecastResultsHtml();
+    else if (state.focus === 'forecast') html += forecastResultsHtml() + alertResultsHtml() + cameraResultsHtml() + plowResultsHtml() + stationResultsHtml();
+    else if (state.focus === 'alert') html += alertResultsHtml() + forecastResultsHtml() + cameraResultsHtml() + plowResultsHtml() + stationResultsHtml();
+    else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + plowResultsHtml() + alertResultsHtml() + forecastResultsHtml();
+    else html += cameraResultsHtml() + plowResultsHtml() + stationResultsHtml() + alertResultsHtml() + forecastResultsHtml();
 
     html += '<div class="wx-sec">Coming soon</div>'
       + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
@@ -2858,6 +3118,7 @@
 
     sidebar.innerHTML = html;
     bindCameraResults();
+    bindPlowNav();
     bindAlertNav();
     bindFxControls();
     paintFxValues();
@@ -3006,6 +3267,8 @@
     state.cameraId = null;
     state.cameraMode = 'still';
     state.camView = 0;
+    state.plowId = null;
+    state.plowShot = 0;
     state.focus = null;
     state.alerts = [];
     state.alertIndex = 0;
@@ -3109,6 +3372,10 @@
       + '.wx-cam-miss::before{content:"";position:absolute;left:2px;top:6px;width:24px;height:16px;background:#113d43;border-radius:3px;box-shadow:0 0 0 1px #fff;}'
       + '.wx-cam-miss::after{content:"";position:absolute;left:9px;top:9px;width:10px;height:10px;border:2px solid #f5f4ea;border-radius:50%;box-sizing:border-box;}'
       + '.wx-cam-pick{outline:2px solid #fff;box-shadow:0 0 0 3px #113d43;border-radius:3px;}'
+      + '.leaflet-div-icon.wx-plow-wrap{background:transparent;border:none;pointer-events:none;}'
+      + '.wx-plow-hit{width:28px;height:28px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 0 1px #fff);}'
+      + '.wx-plow-hit svg{display:block;width:28px;height:28px;}'
+      + '.wx-plow-pick{outline:2px solid #fff;box-shadow:0 0 0 3px #113d43;border-radius:4px;}'
       + '.wx-view{display:block;margin:6px 0 2px;background:#111;border:1px solid #808080;line-height:0;}'
       + '.wx-view img,.wx-view video{display:block;width:100%;height:auto;background:#111;}'
       + '.wx-cam-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}'
@@ -3169,6 +3436,7 @@
     setInterval(function () {
       if (state.on['iem-sta'] || state.on['iem-rwis']) ensureStations(true);
       if (state.on['indot-cam']) ensureCameras(true);
+      if (state.on['indot-plow']) ensurePlows(true);
     }, 300000);
   }
 
