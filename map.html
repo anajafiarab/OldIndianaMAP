@@ -716,7 +716,7 @@ html, body {
 <script src="https://unpkg.com/georaster-layer-for-leaflet/dist/georaster-layer-for-leaflet.min.js"></script>
 
 <script>
-  const BUILDING = true;   // false when the site is steady
+  const BUILDING = false;   // false when the site is steady
 
   // Point-in-polygon test for Leaflet layers
 // Point-in-polygon test for Leaflet layers
@@ -5566,13 +5566,12 @@ document.getElementById('reset-tools-btn').addEventListener('click', () => {
 });
 </script>
 <script>
+  var bust = (typeof BUILDING !== 'undefined' && BUILDING) ? ('?v=' + Date.now()) : '';
   var s = document.createElement('script');
-  s.src = 'tools.js?v=' + Date.now();
+  s.src = 'tools.js' + bust;
   document.body.appendChild(s);
-</script>
-<script>
   var w = document.createElement('script');
-  w.src = 'weather.js?v=' + Date.now();
+  w.src = 'weather.js' + bust;
   document.body.appendChild(w);
 </script>
 //Canvas clicker for tools
