@@ -1,21 +1,23 @@
 // weather.js — Weather tab for Old Indiana Map
 //
-// Drop this file next to map_tools.html and load it the same way as tools.js,
-// after the map script (that script already sets window.map):
+// Load it the same way as tools.js, after the map script (window.map):
 //
 //   var w = document.createElement('script');
 //   w.src = 'weather.js?v=' + Date.now();
 //   document.body.appendChild(w);
 //
-// No other edit is required. The Weather tab, Options, Results, and Reset
-// buttons are already in the page. This file binds them.
+// Add this button in the Weather tool group, between Options and Results.
+// Do not reuse id="settings-btn". That id already belongs to the Tools tab.
 //
-// Radar draws above Map Viewer layers (polygons, lines, images, and
-// markers). Tooltips and popups stay above it. The pane ignores the
-// mouse, so a click still identifies whatever is underneath.
+//   <div class="tool" id="weather-settings-btn">
+//     <img src="settings.png" alt="Settings">
+//     Settings
+//   </div>
 //
-// Source order: NWS nowCOAST MRMS mosaic, then the Iowa Environmental
-// Mesonet NEXRAD composite if NWS does not answer. The user can pin either.
+// Options turns layers on. Settings moves them (opacity, time, playback).
+// NWS and IEM are separate. Nothing switches from one to the other.
+// Radar draws above Map Viewer layers. Tooltips and popups stay above it.
+// The weather pane ignores the mouse, so a click still hits the map.
 
 (function () {
   'use strict';
@@ -26,40 +28,111 @@
   var STORE = 'oimWeather';
   var TZ = 'America/Indiana/Indianapolis';
   var NWS_URL = 'https://nowcoast.noaa.gov/geoserver/ows';
-  var NWS_LAYER = 'weather_radar:conus_base_reflectivity_mosaic';
   var NWS_CAPS = NWS_URL + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities';
-  var IEM_URL = 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi';
+  var NWS_BREF = 'weather_radar:conus_base_reflectivity_mosaic';
 
-  // Classic NWS reflectivity colors, 5 dBZ steps. A legend, not a measurement.
   var DBZ = [
-    [5, '#04e9e7'], [10, '#019ff4'], [15, '#0300f4'], [20, '#02fd02'],
-    [25, '#01c501'], [30, '#008e00'], [35, '#fdf802'], [40, '#e5bc00'],
-    [45, '#fd9500'], [50, '#fd0000'], [55, '#d40000'], [60, '#c80000'],
-    [65, '#ff00f0'], [70, '#9600b4'], [75, '#ad90f0']
+    '#04e9e7', '#019ff4', '#0300f4', '#02fd02', '#01c501', '#008e00',
+    '#fdf802', '#e5bc00', '#fd9500', '#fd0000', '#d40000', '#c80000',
+    '#ff00f0', '#9600b4', '#ad90f0'
+  ];
+
+  // Draw order is bottom to top. menu is the order in the Options list.
+  var PRODUCTS = [
+    {
+      id: 'nws-ir', service: 'NWS', menu: 3, kind: 'tile', clock: 'nws',
+      name: 'Cloud cover (day and night)',
+      about: 'A satellite picture of the cloud tops. It works after dark, unlike a regular photo from space. Brighter, colder tops usually mean taller clouds and a better chance of storms. It covers the whole map, so lower the opacity under Settings if you still want to read the ground. The time slider moves this layer.',
+      url: NWS_URL, layer: 'satellite:goes_longwave_imagery', version: '1.3.0',
+      attribution: 'GOES via NWS nowCOAST'
+    },
+    {
+      id: 'nws-snow', service: 'NWS', menu: 4, kind: 'tile', clock: 'nws',
+      name: 'Snow and ice',
+      about: 'A satellite picture tuned to pick out snow and ice. Useful in winter when you want to see where a storm laid cover down. It covers the whole map. The time slider moves this layer.',
+      url: NWS_URL, layer: 'satellite:goes_snow_ice_imagery', version: '1.3.0',
+      attribution: 'GOES via NWS nowCOAST'
+    },
+    {
+      id: 'nws-bref', service: 'NWS', menu: 1, kind: 'tile', clock: 'nws',
+      name: 'Base reflectivity',
+      about: 'Where rain, snow, or hail is, and how heavy it is. The color is radar reflectivity in dBZ. Blue and green are light, yellow is moderate, red is heavy, and purple is extreme. This is the National Weather Service mosaic for the lower 48 states, about 1 km across, updated every few minutes. The time slider walks back through the last several hours.',
+      url: NWS_URL, layer: NWS_BREF, version: '1.3.0',
+      attribution: 'NWS MRMS via nowCOAST'
+    },
+    {
+      id: 'iem-bref', service: 'IEM', menu: 10, kind: 'tile', clock: 'iem',
+      name: 'Base reflectivity',
+      prefix: 'nexrad-n0q-900913',
+      offsets: [55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0],
+      about: 'The same kind of picture as the NWS base reflectivity: where precipitation is, and how heavy. Iowa State University builds this mosaic from NWS radars. It keeps about the last hour, in steps of about 5 minutes, and those times are approximate. This is not a fallback for the NWS layer. Turn it on when you want it.',
+      url: 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi',
+      version: '1.1.1',
+      attribution: 'NEXRAD composite via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'iem-echo', service: 'IEM', menu: 11, kind: 'tile', clock: 'iem',
+      name: 'Echo tops',
+      prefix: 'nexrad-net-900913',
+      offsets: [50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0],
+      about: 'How high the radar echo reaches, in thousands of feet. A tall echo means a deeper storm, not just a thicker patch of light rain. About the last 50 minutes, in 5-minute steps. Times are approximate. The colors are height, not rainfall.',
+      url: 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/net.cgi',
+      version: '1.1.1',
+      attribution: 'NEXRAD echo tops via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'iem-hour', service: 'IEM', menu: 12, kind: 'overlay', clock: 'now',
+      name: 'Rainfall, last hour',
+      layer: 'nexrad-daa',
+      about: 'An estimate of how much rain fell in the past hour, in inches. This is the latest estimate only. The time slider does not move it. The picture refreshes when you pan or zoom.',
+      url: 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n1p.cgi',
+      attribution: 'NEXRAD 1-hour precip via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'iem-storm', service: 'IEM', menu: 13, kind: 'overlay', clock: 'now',
+      name: 'Rainfall, storm total',
+      layer: 'nexrad-dta',
+      about: 'An estimate of how much rain has fallen since precipitation started over each radar, in inches. Latest estimate only. The time slider does not move it.',
+      url: 'https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/ntp.cgi',
+      attribution: 'NEXRAD storm total via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'nws-ltg', service: 'NWS', menu: 5, kind: 'tile', clock: 'nws',
+      name: 'Lightning',
+      about: 'Where lightning has been striking. If this lights up over a site, get off the steel and out of the open. The time slider moves this layer.',
+      url: NWS_URL, layer: 'lightning_detection:ldn_lightning_strike_density', version: '1.3.0',
+      attribution: 'Lightning via NWS nowCOAST'
+    },
+    {
+      id: 'nws-warn', service: 'NWS', menu: 2, kind: 'tile', clock: 'now',
+      name: 'Watches, warnings, and advisories',
+      about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather layers.',
+      url: NWS_URL, layer: 'alerts:watches_warnings_advisories', version: '1.3.0',
+      attribution: 'NWS watches and warnings via nowCOAST'
+    }
   ];
 
   var COMING = [
-    'Base velocity',
-    '1-hour precipitation',
-    'Storm-total precipitation',
-    'Echo tops',
-    'Weather stations (ASOS / AWOS)',
-    'USGS stream gages',
-    'NWS watches and warnings'
+    ['Base velocity', 'Wind toward or away from the radar. Not on this service in a form we can draw yet.'],
+    ['Weather stations (ASOS / AWOS)', 'A click will list temperature, wind, and precipitation the way Map Viewer lists a boring.'],
+    ['USGS stream gages', 'A click will list discharge and gage height.']
   ];
 
   var state = loadState();
   var playTimer = null;
   var followTimer = null;
   var frameTimer = null;
-  var tileErrors = 0;
-  var tileTimer = null;
 
-  function defaults() {
-    return {
-      radarOn: false,
+  function defaultOn() {
+    var o = {};
+    PRODUCTS.forEach(function (p) { o[p.id] = false; });
+    return o;
+  }
+
+  function loadState() {
+    var d = {
       opened: false,
-      source: 'auto',
+      on: defaultOn(),
       opacity: 65,
       legend: true,
       follow: true,
@@ -67,16 +140,19 @@
       windowMin: 60,
       view: 'options'
     };
-  }
-
-  function loadState() {
-    var d = defaults();
     try {
       var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
       if (!saved) return d;
-      Object.keys(d).forEach(function (k) {
+      ['opened', 'opacity', 'legend', 'follow', 'speed', 'windowMin', 'view'].forEach(function (k) {
         if (saved[k] !== undefined) d[k] = saved[k];
       });
+      if (saved.on) {
+        Object.keys(d.on).forEach(function (id) {
+          if (typeof saved.on[id] === 'boolean') d.on[id] = saved.on[id];
+        });
+      } else if (saved.radarOn) {
+        d.on['nws-bref'] = true;
+      }
     } catch (e) { /* keep defaults */ }
     return d;
   }
@@ -84,9 +160,8 @@
   function save() {
     try {
       localStorage.setItem(STORE, JSON.stringify({
-        radarOn: state.radarOn,
         opened: state.opened,
-        source: state.source,
+        on: state.on,
         opacity: state.opacity,
         legend: state.legend,
         follow: state.follow,
@@ -97,23 +172,50 @@
     } catch (e) { /* private mode */ }
   }
 
-  // Runtime fields that are not stored.
   state.frames = [];
-  state.provider = null;
   state.index = 0;
+  state.nwsTimes = [];
+  state.clock = 'now';
   state.loading = false;
-  state.error = '';
+  state.nwsError = '';
   state.note = '';
-  state.layer = null;
+  state.layers = {};
+  state.errors = {};
+  state.errCount = {};
   state.legendCtl = null;
   state.marker = null;
   state.click = null;
   state.playing = false;
-  state.failingOver = false;
+  state._holdT = null;
+
+  function product(id) {
+    for (var i = 0; i < PRODUCTS.length; i++) {
+      if (PRODUCTS[i].id === id) return PRODUCTS[i];
+    }
+    return null;
+  }
+
+  function layersOn(clock) {
+    return PRODUCTS.filter(function (p) { return state.on[p.id] && p.clock === clock; });
+  }
+
+  function anyOn() {
+    return PRODUCTS.some(function (p) { return state.on[p.id]; });
+  }
+
+  function hasTimed() {
+    return layersOn('nws').length + layersOn('iem').length > 0;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' }[c];
+      return {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c];
     });
   }
 
@@ -132,20 +234,63 @@
     var inner = dim.slice(0, close);
     var gt = inner.indexOf('>');
     if (gt < 0) return [];
-    return inner.slice(gt + 1).split(',').map(function (s) {
-      return s.trim();
-    }).filter(Boolean);
+    return inner.slice(gt + 1).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
-  function iemFrames() {
-    var now = Date.now();
-    var mins = [55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0];
-    return mins.map(function (m) {
-      var layer = m === 0
-        ? 'nexrad-n0q-900913'
-        : ('nexrad-n0q-900913-m' + (m < 10 ? '0' : '') + m + 'm');
-      return { t: new Date(now - m * 60000).toISOString(), layer: layer, est: true };
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
     });
+  }
+
+  function iemLayerName(prefix, minutes) {
+    if (!minutes) return prefix;
+    return prefix + '-m' + (minutes < 10 ? '0' : '') + minutes + 'm';
+  }
+
+  function iemOffset(p, frame) {
+    var age = frame.ageMin;
+    if (age == null) {
+      age = Math.max(0, Math.round((Date.now() - new Date(frame.t).getTime()) / 60000));
+    }
+    var best = p.offsets[p.offsets.length - 1];
+    var bestDt = Infinity;
+    p.offsets.forEach(function (m) {
+      var dt = Math.abs(m - age);
+      if (dt < bestDt) { bestDt = dt; best = m; }
+    });
+    return best;
+  }
+
+  function buildFrames() {
+    var nws = layersOn('nws');
+    var iem = layersOn('iem');
+    state.note = '';
+    if (nws.length && state.nwsTimes.length) {
+      state.clock = 'nws';
+      state.frames = state.nwsTimes.map(function (t) { return { t: t, est: false }; });
+      if (iem.length) {
+        state.note = 'IEM layers use the closest 5-minute step to the NWS time.';
+      }
+      return;
+    }
+    if (iem.length) {
+      state.clock = 'iem';
+      var mins = {};
+      iem.forEach(function (p) { p.offsets.forEach(function (m) { mins[m] = true; }); });
+      var list = Object.keys(mins).map(Number).sort(function (a, b) { return b - a; });
+      var now = Date.now();
+      state.frames = list.map(function (m) {
+        return { t: new Date(now - m * 60000).toISOString(), ageMin: m, est: true };
+      });
+      if (nws.length) {
+        state.note = 'NWS frame times did not load, so the slider is on IEM steps. NWS layers stay as you left them.';
+      }
+      return;
+    }
+    state.clock = 'now';
+    state.frames = [];
   }
 
   function visibleFrames() {
@@ -191,17 +336,11 @@
 
   function clockOf(iso, est) {
     var d = new Date(iso);
-    if (isNaN(d.getTime())) {
-      return { utc: '—', local: '—', age: '' };
-    }
+    if (isNaN(d.getTime())) return { utc: '—', local: '—', age: '' };
     var utc = d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
     var local = d.toLocaleString('en-US', {
-      timeZone: TZ,
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short'
+      timeZone: TZ, month: 'short', day: 'numeric',
+      hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
     });
     var ageMin = Math.round((Date.now() - d.getTime()) / 60000);
     var age = ageMin <= 1 ? 'current' : (ageMin + ' min ago');
@@ -209,160 +348,179 @@
     return { utc: utc, local: local, age: age };
   }
 
-  function providerLabel() {
-    return state.provider === 'iem'
-      ? 'IEM backup (NEXRAD composite)'
-      : 'NWS nowCOAST (MRMS)';
-  }
-
   function statusText() {
-    if (state.loading) {
-      return state.source === 'iem' ? 'Loading IEM backup…' : 'Loading NWS frames…';
+    if (state.loading) return 'Loading NWS frame times…';
+    var names = PRODUCTS.filter(function (p) { return state.on[p.id]; }).map(function (p) {
+      return p.service + ' ' + p.name.toLowerCase();
+    });
+    if (!names.length) return 'No weather layers are on. Turn them on under Options.';
+    var msg = 'On: ' + names.join('; ');
+    var frames = visibleFrames();
+    if (state.clock === 'nws' && frames.length) {
+      var all = state.frames.length;
+      msg += '. NWS time, ' + (frames.length === all ? frames.length : (frames.length + ' of ' + all)) + ' frames';
+    } else if (state.clock === 'iem' && frames.length) {
+      msg += '. IEM time, ' + frames.length + ' steps of about 5 minutes';
+    } else if (!hasTimed()) {
+      msg += '. Latest picture only. The time slider starts when a layer with a history is on.';
     }
-    if (state.error) return state.error;
-    if (!state.frames.length) return 'No radar frames yet.';
-    var n = visibleFrames().length;
-    var all = state.frames.length;
-    var count = (n === all)
-      ? (n + (n === 1 ? ' frame' : ' frames'))
-      : (n + ' of ' + all + ' frames');
-    var msg = providerLabel() + ' · ' + count;
+    if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
     return msg;
   }
 
-  function withTimeout(promise, ms) {
-    return new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
-      promise.then(function (v) {
-        clearTimeout(t);
-        resolve(v);
-      }, function (e) {
-        clearTimeout(t);
-        reject(e);
-      });
-    });
-  }
-
   function ensurePane() {
     var map = window.map;
-    if (map.getPane('radarPane')) return;
-    var pane = map.createPane('radarPane');
-    // overlayPane is 400, markerPane is 600, tooltipPane is 650, popupPane is 700.
-    pane.style.zIndex = '620';
-    pane.style.pointerEvents = 'none';
+    if (!map.getPane('radarPane')) {
+      var pane = map.createPane('radarPane');
+      pane.style.zIndex = '620';
+      pane.style.pointerEvents = 'none';
+    }
     if (!map.getPane('wxHitPane')) {
       var hit = map.createPane('wxHitPane');
       hit.style.zIndex = '680';
     }
   }
 
-  function makeLayer() {
+  function onTileError(id) {
+    state.errCount[id] = (state.errCount[id] || 0) + 1;
+    if (state.errCount[id] < 4 || state.errors[id]) return;
+    var p = product(id);
+    state.errors[id] = (p ? p.name : 'This layer') + ' is not drawing. It stays selected. Use Reload times under Settings, or turn on a different layer. Nothing switches for you.';
+    var el = document.querySelector('[data-wx-err="' + id + '"]');
+    if (el) el.textContent = state.errors[id];
+    var st = document.getElementById('wx-status');
+    if (st && state.view === 'settings') st.textContent = statusText();
+  }
+
+  function makeTile(p) {
     var frame = currentFrame();
-    var opacity = state.opacity / 100;
-    if (state.provider === 'iem') {
-      return L.tileLayer.wms(IEM_URL, {
-        layers: frame ? frame.layer : 'nexrad-n0q-900913',
-        format: 'image/png',
-        transparent: true,
-        version: '1.1.1',
-        opacity: opacity,
-        pane: 'radarPane',
-        attribution: 'NEXRAD composite via Iowa Environmental Mesonet'
-      });
-    }
-    return L.tileLayer.wms(NWS_URL, {
-      layers: NWS_LAYER,
+    var opts = {
       format: 'image/png',
       transparent: true,
-      version: '1.3.0',
-      time: frame ? frame.t : '',
-      opacity: opacity,
+      version: p.version,
+      opacity: state.opacity / 100,
       pane: 'radarPane',
-      attribution: 'NWS MRMS via nowCOAST'
+      attribution: p.attribution || ''
+    };
+    if (p.clock === 'iem') {
+      var off = frame ? iemOffset(p, frame) : 0;
+      opts.layers = iemLayerName(p.prefix, off);
+    } else {
+      opts.layers = p.layer;
+      if (p.clock === 'nws' && frame) opts.time = frame.t;
+    }
+    var layer = L.tileLayer.wms(p.url, opts);
+    layer.on('tileerror', function () { onTileError(p.id); });
+    return layer;
+  }
+
+  function placeOverlay(p) {
+    var map = window.map;
+    var old = state.layers[p.id];
+    if (old && map.hasLayer(old)) map.removeLayer(old);
+    var b = map.getBounds().pad(0.02);
+    var size = map.getSize();
+    var w = Math.max(64, Math.min(size.x, 1400));
+    var h = Math.max(64, Math.min(size.y, 1000));
+    var bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(function (n) {
+      return n.toFixed(5);
+    }).join(',');
+    var url = p.url
+      + '?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=' + encodeURIComponent(p.layer)
+      + '&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:4326&BBOX=' + bbox
+      + '&WIDTH=' + Math.round(w) + '&HEIGHT=' + Math.round(h);
+    var img = L.imageOverlay(url, b, {
+      opacity: state.opacity / 100,
+      pane: 'radarPane',
+      interactive: false
+    });
+    img.on('error', function () { onTileError(p.id); });
+    img.on('add', function () {
+      var el = img.getElement();
+      if (el) el.style.pointerEvents = 'none';
+    });
+    img.addTo(map);
+    state.layers[p.id] = img;
+  }
+
+  function restack() {
+    var map = window.map;
+    PRODUCTS.forEach(function (p) {
+      var layer = state.layers[p.id];
+      if (layer && map.hasLayer(layer) && layer.bringToFront) layer.bringToFront();
     });
   }
 
-  function onTileError() {
-    tileErrors += 1;
-    clearTimeout(tileTimer);
-    tileTimer = setTimeout(function () { tileErrors = 0; }, 10000);
-    if (tileErrors < 5) return;
-    tileErrors = 0;
-    if (state.provider !== 'nws') {
-      state.error = 'Radar tiles are not loading.';
-      renderIfWeather();
-      return;
-    }
-    if (state.source === 'nws') {
-      state.error = 'NWS tiles are not loading. Switch Source to the IEM backup, or reload times.';
-      renderIfWeather();
-      return;
-    }
-    if (state.source === 'auto' && !state.failingOver) {
-      state.failingOver = true;
-      state.note = 'NWS tiles failed. Showing the IEM backup.';
-      loadIem();
-    }
-  }
-
-  function applyFrame() {
-    if (!state.layer) return;
+  function applyTimes() {
     var frame = currentFrame();
-    if (!frame) return;
-    if (state.provider === 'iem') state.layer.setParams({ layers: frame.layer });
-    else state.layer.setParams({ time: frame.t });
+    PRODUCTS.forEach(function (p) {
+      var layer = state.layers[p.id];
+      if (!layer || !state.on[p.id] || p.kind !== 'tile') return;
+      if (p.clock === 'nws' && frame) layer.setParams({ time: frame.t });
+      if (p.clock === 'iem' && frame) layer.setParams({ layers: iemLayerName(p.prefix, iemOffset(p, frame)) });
+    });
     paintLiveReadout();
     updateLegend();
   }
 
   function scheduleFrame() {
     clearTimeout(frameTimer);
-    frameTimer = setTimeout(applyFrame, 80);
+    frameTimer = setTimeout(applyTimes, 80);
   }
 
-  function syncLayer() {
+  function syncLayers() {
     var map = window.map;
     if (!map) return;
     ensurePane();
-    if (!state.radarOn || !state.frames.length) {
-      if (state.layer && map.hasLayer(state.layer)) map.removeLayer(state.layer);
-      stopPlay();
-      updateLegend();
-      return;
-    }
-    var stale = !state.layer || state.layer._wxProvider !== state.provider;
-    if (stale) {
-      if (state.layer && map.hasLayer(state.layer)) map.removeLayer(state.layer);
-      state.layer = makeLayer();
-      state.layer._wxProvider = state.provider;
-      state.layer.on('tileerror', onTileError);
-    }
-    if (!map.hasLayer(state.layer)) state.layer.addTo(map);
-    state.layer.setOpacity(state.opacity / 100);
-    applyFrame();
+    PRODUCTS.forEach(function (p) {
+      var existing = state.layers[p.id];
+      if (!state.on[p.id]) {
+        if (existing && map.hasLayer(existing)) map.removeLayer(existing);
+        state.layers[p.id] = null;
+        return;
+      }
+      if (p.kind === 'overlay') {
+        placeOverlay(p);
+        return;
+      }
+      if (!existing) {
+        existing = makeTile(p);
+        state.layers[p.id] = existing;
+      }
+      if (!map.hasLayer(existing)) existing.addTo(map);
+      existing.setOpacity(state.opacity / 100);
+    });
+    applyTimes();
+    restack();
+    updateLegend();
   }
 
   function legendInner() {
+    var parts = ['<div style="font-weight:bold;margin-bottom:3px;">Weather</div>'];
+    if (state.on['nws-bref'] || state.on['iem-bref']) {
+      var bar = DBZ.map(function (c) {
+        return '<span style="flex:1;background:' + c + ';"></span>';
+      }).join('');
+      parts.push('<div style="display:flex;height:10px;border:1px solid #666;">' + bar + '</div>');
+      parts.push('<div style="display:flex;justify-content:space-between;font-size:10px;"><span>5</span><span>35</span><span>75 dBZ</span></div>');
+      parts.push('<div style="font-size:10px;">Blue is light precipitation. Red is heavy.</div>');
+    }
+    if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
+    if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
+    if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now.</div>');
     var frame = currentFrame();
-    var clk = frame ? clockOf(frame.t, frame.est) : null;
-    var src = state.provider === 'iem' ? 'IEM NEXRAD backup' : 'NWS MRMS';
-    var bar = DBZ.map(function (s) {
-      return '<span style="flex:1; background:' + s[1] + ';"></span>';
-    }).join('');
-    return ''
-      + '<div style="font-weight:bold; margin-bottom:3px;">Base reflectivity</div>'
-      + '<div style="display:flex; height:10px; border:1px solid #666;">' + bar + '</div>'
-      + '<div style="display:flex; justify-content:space-between; font-size:10px; margin-top:1px;">'
-      + '<span>5</span><span>25</span><span>45</span><span>75 dBZ</span></div>'
-      + '<div class="wx-legend-time" style="margin-top:3px;">' + (clk ? esc(clk.utc) : '—') + '</div>'
-      + '<div style="color:#444;">' + esc(src) + (clk ? ' · ' + esc(clk.age) : '') + '</div>';
+    if (frame) {
+      var clk = clockOf(frame.t, frame.est || state.clock === 'iem');
+      parts.push('<div style="margin-top:3px;">' + esc(clk.local) + ' · ' + esc(clk.age) + '</div>');
+    }
+    return parts.join('');
   }
 
   function updateLegend() {
     var map = window.map;
     if (!map) return;
-    var show = !!(state.radarOn && state.legend && state.layer && map.hasLayer(state.layer));
+    var show = !!(state.legend && anyOn());
     if (!show) {
       if (state.legendCtl) {
         map.removeControl(state.legendCtl);
@@ -390,34 +548,37 @@
 
   function paintLiveReadout() {
     var frame = currentFrame();
-    var clk = frame ? clockOf(frame.t, frame.est) : null;
+    var clk = frame ? clockOf(frame.t, frame.est || state.clock === 'iem') : null;
     var label = document.getElementById('wx-time-label');
     var slider = document.getElementById('wx-time');
-    if (label && clk) {
-      label.textContent = clk.local + ' · ' + clk.age;
+    if (label) {
+      if (!hasTimed()) label.textContent = 'No history on the layers that are on.';
+      else if (clk) label.textContent = clk.local + ' · ' + clk.age;
+      else label.textContent = 'No frame yet.';
     }
     if (slider && document.body.contains(slider)) {
       var n = visibleFrames().length;
       slider.max = String(Math.max(0, n - 1));
-      slider.value = String(state.index);
+      slider.value = String(Math.min(state.index, Math.max(0, n - 1)));
+      slider.disabled = !hasTimed() || n < 2;
     }
     var play = document.getElementById('wx-play');
     if (play) play.textContent = state.playing ? 'Pause' : 'Play';
+    ['wx-back', 'wx-fwd', 'wx-play', 'wx-latest'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.disabled = !hasTimed() || visibleFrames().length < 2;
+    });
   }
 
   function stopPlay() {
     state.playing = false;
-    if (playTimer) {
-      clearInterval(playTimer);
-      playTimer = null;
-    }
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
     var play = document.getElementById('wx-play');
     if (play) play.textContent = 'Play';
   }
 
   function startPlay() {
-    var frames = visibleFrames();
-    if (frames.length < 2) return;
+    if (visibleFrames().length < 2) return;
     stopPlay();
     state.playing = true;
     state.follow = false;
@@ -430,7 +591,7 @@
       var n = visibleFrames().length;
       if (n < 2) { stopPlay(); return; }
       state.index = (state.index + 1) % n;
-      applyFrame();
+      applyTimes();
     }, state.speed);
   }
 
@@ -448,7 +609,7 @@
     if (!n) return;
     state.index = (state.index + dir + n) % n;
     save();
-    applyFrame();
+    applyTimes();
   }
 
   function jumpLatest() {
@@ -458,73 +619,54 @@
     if (follow) follow.checked = true;
     state.index = Math.max(0, visibleFrames().length - 1);
     save();
-    applyFrame();
+    applyTimes();
   }
 
-  function loadIem(soft) {
-    var prev = currentFrame();
-    state.frames = iemFrames();
-    state.provider = 'iem';
-    state.loading = false;
-    state.error = '';
-    state.failingOver = false;
-    keepIndex(prev && prev.t);
-    save();
-    finishLoad(soft);
-  }
-
-  function loadNws(soft) {
-    var prev = currentFrame();
-    if (!soft) {
-      state.loading = true;
-      state.error = '';
-      renderIfWeather();
-    }
+  function loadNwsTimes() {
     return withTimeout(fetch(NWS_CAPS, { headers: { Accept: 'text/xml' } }).then(function (r) {
       if (!r.ok) throw new Error('NWS ' + r.status);
       return r.text();
     }), 12000).then(function (xml) {
-      var times = extractTimes(xml, NWS_LAYER);
+      var times = extractTimes(xml, NWS_BREF);
       if (!times.length) throw new Error('empty');
-      state.frames = times.map(function (t) {
-        return { t: t, layer: NWS_LAYER, est: false };
-      });
-      state.provider = 'nws';
-      state.loading = false;
-      state.note = '';
-      state.failingOver = false;
-      keepIndex(prev && prev.t);
-      save();
-      finishLoad(soft);
+      return times;
     });
   }
 
-  // soft = refresh frames and the clock without rebuilding the sidebar
-  function finishLoad(soft) {
-    syncLayer();
-    var status = document.getElementById('wx-status');
-    if (soft && status) {
-      status.textContent = statusText();
+  function finishClock(soft) {
+    buildFrames();
+    keepIndex(state.follow ? null : state._holdT);
+    syncLayers();
+    if (soft && document.getElementById('wx-status')) {
+      document.getElementById('wx-status').textContent = statusText();
+      paintLiveReadout();
       return;
     }
     renderIfWeather();
   }
 
-  function loadFrames(soft) {
-    if (state.source === 'iem') {
-      loadIem(soft);
+  function ensureClock(soft, force) {
+    var prev = currentFrame();
+    state._holdT = prev && prev.t;
+    if (layersOn('nws').length && (force || !state.nwsTimes.length)) {
+      state.loading = true;
+      var st = document.getElementById('wx-status');
+      if (st) st.textContent = 'Loading NWS frame times…';
+      loadNwsTimes().then(function (times) {
+        state.loading = false;
+        state.nwsTimes = times;
+        state.nwsError = '';
+        finishClock(soft);
+      }).catch(function () {
+        state.loading = false;
+        state.nwsTimes = [];
+        state.nwsError = 'NWS frame times did not load. Nothing switched to IEM. Turn an IEM layer on yourself if you want that picture.';
+        finishClock(false);
+      });
       return;
     }
-    loadNws(soft).catch(function () {
-      if (state.source === 'nws') {
-        state.loading = false;
-        state.error = 'NWS did not answer. Switch Source to the IEM backup, or reload times.';
-        renderIfWeather();
-        return;
-      }
-      state.note = 'NWS did not answer. Showing the IEM backup.';
-      loadIem(false);
-    });
+    state.loading = false;
+    finishClock(soft);
   }
 
   function setWeatherButton(id) {
@@ -545,18 +687,13 @@
       return;
     }
     if (state.view === 'results') renderResults();
+    else if (state.view === 'settings') renderSettings();
     else renderOptions();
   }
 
   function rangeHtml(id, min, max, step, value) {
     return '<input class="wx-range" id="' + id + '" type="range" min="' + min
       + '" max="' + max + '" step="' + step + '" value="' + value + '">';
-  }
-
-  function comingHtml() {
-    return COMING.map(function (name) {
-      return '<div class="wx-soon"><strong>' + esc(name) + '</strong> <em>(coming soon)</em></div>';
-    }).join('');
   }
 
   function renderOptions() {
@@ -566,42 +703,79 @@
     var sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
 
-    var frame = currentFrame();
-    var clk = frame ? clockOf(frame.t, frame.est) : null;
-    var n = visibleFrames().length;
-    var timeLabel = clk ? (clk.local + ' · ' + clk.age) : 'No frame yet';
-    var checked = state.radarOn ? ' checked' : '';
-    var legendOn = state.legend ? ' checked' : '';
-    var followOn = state.follow ? ' checked' : '';
+    var html = '<h3>Options</h3>'
+      + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
+      + '<p class="wx-help">Turn layers on here. Opacity, the time slider, and playback are under Settings. '
+      + 'NWS and Iowa State (IEM) are separate pictures. If one does not answer, it stays failed. Pick the other yourself.</p>';
 
-    function radio(val, label) {
-      var on = state.source === val ? ' checked' : '';
-      return '<label class="wx-radio"><input type="radio" name="wx-source" value="' + val + '"'
-        + on + '> ' + label + '</label>';
+    var lastService = '';
+    PRODUCTS.slice().sort(function (a, b) { return a.menu - b.menu; }).forEach(function (p) {
+      if (p.service !== lastService) {
+        lastService = p.service;
+        html += '<div class="wx-sec">' + (p.service === 'NWS' ? 'National Weather Service' : 'Iowa Environmental Mesonet') + '</div>';
+        if (p.service === 'NWS') {
+          html += '<p class="wx-help">Official NWS maps from nowCOAST. Base reflectivity is the radar mosaic. The others are satellite, lightning, and the watch/warning outlines.</p>';
+        } else {
+          html += '<p class="wx-help">Iowa State republishes NWS radar for the whole country. Use these when you want them. They do not turn on by themselves.</p>';
+        }
+      }
+      html += '<div class="wx-card">'
+        + '<label class="layer-item"><input type="checkbox" data-wx="' + p.id + '"'
+        + (state.on[p.id] ? ' checked' : '') + '><span>' + esc(p.name) + '</span></label>'
+        + '<p class="wx-help">' + esc(p.about) + '</p>'
+        + '<p class="wx-err" data-wx-err="' + p.id + '">' + esc(state.errors[p.id] || '') + '</p>'
+        + '</div>';
+    });
+
+    html += '<div class="wx-sec">Coming soon</div>';
+    COMING.forEach(function (row) {
+      html += '<div class="wx-soon"><strong>' + esc(row[0]) + '</strong> <em>(coming soon)</em>'
+        + '<div class="wx-help">' + esc(row[1]) + '</div></div>';
+    });
+    html += '<p class="wx-foot">Reset on this tab turns NWS base reflectivity back on and restores the Settings controls. It does not clear Map Viewer layers.</p>';
+
+    sidebar.innerHTML = html;
+    sidebar.querySelectorAll('[data-wx]').forEach(function (el) {
+      el.onchange = function () {
+        var id = el.getAttribute('data-wx');
+        state.on[id] = el.checked;
+        state.errCount[id] = 0;
+        delete state.errors[id];
+        var err = document.querySelector('[data-wx-err="' + id + '"]');
+        if (err) err.textContent = '';
+        if (!hasTimed()) stopPlay();
+        save();
+        ensureClock(true, false);
+      };
+    });
+  }
+
+  function renderSettings() {
+    state.view = 'settings';
+    save();
+    setWeatherButton('weather-settings-btn');
+    var sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+
+    var frame = currentFrame();
+    var clk = frame ? clockOf(frame.t, frame.est || state.clock === 'iem') : null;
+    var n = visibleFrames().length;
+    var timeLabel = !hasTimed()
+      ? 'No history on the layers that are on.'
+      : (clk ? (clk.local + ' · ' + clk.age) : 'No frame yet');
+
+    function windowOption(min, label) {
+      var on = Number(state.windowMin) === min ? ' selected' : '';
+      return '<option value="' + min + '"' + on + '>' + label + '</option>';
     }
 
     sidebar.innerHTML = ''
-      + '<h3>Options</h3>'
+      + '<h3>Settings</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
-
-      + '<div class="wx-sec">Layers</div>'
-      + '<label class="layer-item"><input type="checkbox" id="wx-on"' + checked + '>'
-      + '<span>Base reflectivity</span></label>'
-      + '<p class="wx-help">Quality-controlled mosaic, about 1 km, lowest tilt. '
-      + 'Draws on top of Map Viewer layers. '
-      + 'Stays on the map when you return to Map Viewer.</p>'
-
-      + '<div class="wx-sec">Source</div>'
-      + radio('auto', 'NWS, then IEM if NWS fails')
-      + radio('nws', 'NWS only')
-      + radio('iem', 'IEM backup only')
-      + '<p class="wx-help">NWS is the MRMS composite from nowCOAST. '
-      + 'IEM is the Iowa State NEXRAD composite, about 5 minutes apart. '
-      + 'IEM times are approximate.</p>'
-
+      + '<p class="wx-help">These controls move every weather layer that is on. Turn layers on or off under Options. One opacity covers the whole weather stack.</p>'
       + '<div class="wx-sec">Opacity <span id="wx-op-val">' + state.opacity + '%</span></div>'
       + rangeHtml('wx-opacity', 0, 100, 1, state.opacity)
-
+      + '<p class="wx-help">Lower this when a satellite layer covers the map and you still want the roads and the geology.</p>'
       + '<div class="wx-sec">Time</div>'
       + '<div id="wx-time-label" class="wx-time">' + esc(timeLabel) + '</div>'
       + rangeHtml('wx-time', 0, Math.max(0, n - 1), 1, Math.min(state.index, Math.max(0, n - 1)))
@@ -611,10 +785,8 @@
       + '<button type="button" id="wx-fwd">Step forward</button>'
       + '<button type="button" id="wx-latest">Latest</button>'
       + '</div>'
-
       + '<div class="wx-sec">Speed <span id="wx-speed-val">' + (state.speed / 1000).toFixed(1) + ' s</span></div>'
       + rangeHtml('wx-speed', 200, 1600, 100, state.speed)
-
       + '<label class="wx-field">Time window '
       + '<select id="wx-window">'
       + windowOption(30, '30 minutes')
@@ -623,57 +795,24 @@
       + windowOption(240, '4 hours')
       + windowOption(0, 'All available')
       + '</select></label>'
-
-      + '<label class="layer-item" style="margin-top:8px;"><input type="checkbox" id="wx-legend"' + legendOn + '>'
-      + '<span>Legend on map</span></label>'
-      + '<label class="layer-item"><input type="checkbox" id="wx-follow"' + followOn + '>'
-      + '<span>Follow latest</span></label>'
-      + '<p class="wx-help">Follow latest jumps to the newest frame when times reload. '
-      + 'Scrubbing or playing turns it off and holds your frame.</p>'
-
+      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, and the rainfall estimates are always the latest picture, so the slider does not move them.</p>'
+      + '<label class="layer-item" style="margin-top:8px;"><input type="checkbox" id="wx-legend"'
+      + (state.legend ? ' checked' : '') + '><span>Legend on map</span></label>'
+      + '<label class="layer-item"><input type="checkbox" id="wx-follow"'
+      + (state.follow ? ' checked' : '') + '><span>Follow latest</span></label>'
+      + '<p class="wx-help">Leave Follow latest on and the map stays on the newest frame. Scrub the slider, step, or press Play, and it lets go so you can hold a time. Press Latest to catch up again.</p>'
       + '<button type="button" id="wx-reload" class="wx-reload">Reload times</button>'
-
-      + '<div class="wx-sec">Coming soon</div>'
-      + comingHtml()
-
-      + '<p class="wx-foot">Reset on this tab restores these radar defaults. '
-      + 'It does not clear Map Viewer layers.</p>';
-
-    bindOptionEvents();
-    paintLiveReadout();
-  }
-
-  function windowOption(min, label) {
-    var on = Number(state.windowMin) === min ? ' selected' : '';
-    return '<option value="' + min + '"' + on + '>' + label + '</option>';
-  }
-
-  function bindOptionEvents() {
-    var on = document.getElementById('wx-on');
-    if (on) on.onchange = function () {
-      state.radarOn = on.checked;
-      save();
-      syncLayer();
-    };
-
-    document.querySelectorAll('input[name="wx-source"]').forEach(function (el) {
-      el.onchange = function () {
-        if (!el.checked) return;
-        state.source = el.value;
-        state.note = '';
-        state.error = '';
-        state.failingOver = false;
-        save();
-        loadFrames();
-      };
-    });
+      + '<p class="wx-foot">Reset turns NWS base reflectivity back on and restores these controls. It does not clear Map Viewer layers.</p>';
 
     var op = document.getElementById('wx-opacity');
     if (op) op.oninput = function () {
       state.opacity = +op.value;
       var lab = document.getElementById('wx-op-val');
       if (lab) lab.textContent = state.opacity + '%';
-      if (state.layer) state.layer.setOpacity(state.opacity / 100);
+      PRODUCTS.forEach(function (p) {
+        var layer = state.layers[p.id];
+        if (layer && layer.setOpacity) layer.setOpacity(state.opacity / 100);
+      });
       save();
     };
 
@@ -711,10 +850,11 @@
     if (win) win.onchange = function () {
       var prev = currentFrame();
       state.windowMin = +win.value;
-      keepIndex(prev && prev.t);
+      state._holdT = prev && prev.t;
+      keepIndex(state.follow ? null : state._holdT);
       save();
-      applyFrame();
-      renderOptions();
+      applyTimes();
+      renderSettings();
     };
 
     var legend = document.getElementById('wx-legend');
@@ -732,7 +872,14 @@
     };
 
     var reload = document.getElementById('wx-reload');
-    if (reload) reload.onclick = function () { loadFrames(); };
+    if (reload) reload.onclick = function () {
+      state.errors = {};
+      state.errCount = {};
+      state.nwsError = '';
+      ensureClock(false, true);
+    };
+
+    paintLiveReadout();
   }
 
   function renderResults() {
@@ -743,26 +890,33 @@
     if (!sidebar) return;
 
     var frame = currentFrame();
-    var clk = frame ? clockOf(frame.t, frame.est) : null;
+    var clk = frame ? clockOf(frame.t, frame.est || state.clock === 'iem') : null;
     var html = '<h3>Results</h3>';
+    var on = PRODUCTS.filter(function (p) { return state.on[p.id]; });
 
-    if (!state.radarOn) {
-      html += '<p class="wx-help">Radar is off. Turn on base reflectivity under Options.</p>';
-    } else if (clk) {
+    html += '<div class="wx-sec">Layers on</div>';
+    if (!on.length) {
+      html += '<p class="wx-help">Nothing is on. Turn a layer on under Options.</p>';
+    } else {
+      on.forEach(function (p) {
+        html += '<div class="cs-boring-row"><strong>' + esc(p.service) + '</strong> ' + esc(p.name) + '</div>';
+      });
+    }
+
+    if (clk) {
       html += '<div class="wx-sec">Frame</div>'
-        + row('Product', 'Base reflectivity')
-        + row('Source', providerLabel())
+        + row('Clock', state.clock === 'iem' ? 'IEM (about 5 minutes)' : 'NWS')
         + row('UTC', clk.utc)
         + row('Indiana', clk.local)
         + row('Age', clk.age);
-    } else {
-      html += '<p class="wx-help">' + esc(statusText()) + '</p>';
+    } else if (on.length) {
+      html += '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
     html += '<div class="wx-sec">Location</div>';
     if (state.click) {
-      html += row('Latitude', state.click.lat.toFixed(5))
-        + row('Longitude', state.click.lng.toFixed(5));
+      html += row('Latitude', state.click.lat.toFixed(5));
+      html += row('Longitude', state.click.lng.toFixed(5));
     } else {
       html += '<p class="wx-help">Click the map. The point is recorded here with the frame that was showing.</p>';
     }
@@ -821,23 +975,38 @@
     }
   }
 
+  function showView() {
+    if (state.view === 'results') renderResults();
+    else if (state.view === 'settings') renderSettings();
+    else renderOptions();
+  }
+
   function enterWeather() {
     guardIdentify();
     window.currentMode = 'weather';
     if (!state.opened) {
       state.opened = true;
-      state.radarOn = true;
+      state.on['nws-bref'] = true;
       save();
     }
-    if (!state.frames.length && !state.loading) loadFrames();
-    else syncLayer();
-    if (state.view === 'results') renderResults();
-    else renderOptions();
+    showView();
+    if (anyOn()) ensureClock(true, false);
+    else syncLayers();
   }
 
   window.showWeatherOptions = function () {
     state.view = 'options';
     enterWeather();
+  };
+
+  window.showWeatherSettings = function () {
+    state.view = 'settings';
+    if (window.currentMode !== 'weather') {
+      enterWeather();
+      return;
+    }
+    guardIdentify();
+    renderSettings();
   };
 
   window.showWeatherResults = function () {
@@ -849,9 +1018,9 @@
 
   window.showWeatherReset = function () {
     stopPlay();
-    state.radarOn = true;
     state.opened = true;
-    state.source = 'auto';
+    state.on = defaultOn();
+    state.on['nws-bref'] = true;
     state.opacity = 65;
     state.legend = true;
     state.follow = true;
@@ -859,24 +1028,23 @@
     state.windowMin = 60;
     state.view = 'options';
     state.note = '';
-    state.error = '';
+    state.nwsError = '';
+    state.errors = {};
+    state.errCount = {};
     state.click = null;
-    state.failingOver = false;
     if (state.marker && window.map) window.map.removeLayer(state.marker);
     state.marker = null;
     save();
-    loadFrames();
+    window.currentMode = 'weather';
     renderOptions();
+    ensureClock(false, true);
   };
 
   function bindChrome() {
     document.querySelectorAll('.tab[data-mode="weather"]').forEach(function (tab) {
       if (tab._wxBound) return;
       tab._wxBound = true;
-      tab.addEventListener('click', function () {
-        // The page handler runs first and would otherwise leave "Coming Soon".
-        enterWeather();
-      });
+      tab.addEventListener('click', function () { enterWeather(); });
     });
 
     function once(id, fn) {
@@ -887,8 +1055,23 @@
     }
 
     once('radar-btn', function () { window.showWeatherOptions(); });
+    once('weather-settings-btn', function () { window.showWeatherSettings(); });
     once('precip-btn', function () { window.showWeatherResults(); });
     once('reset-weather-btn', function () { window.showWeatherReset(); });
+
+    if (!window.map._wxMove) {
+      window.map._wxMove = true;
+      window.map.on('moveend', function () {
+        var any = false;
+        PRODUCTS.forEach(function (p) {
+          if (state.on[p.id] && p.kind === 'overlay') {
+            placeOverlay(p);
+            any = true;
+          }
+        });
+        if (any) restack();
+      });
+    }
   }
 
   function injectStyle() {
@@ -897,16 +1080,19 @@
       + '.wx-status{font-size:12px;color:#333;margin:0 0 8px 0;line-height:1.35;}'
       + '.wx-sec{font-weight:bold;font-size:12px;margin:12px 0 4px;color:#113d43;}'
       + '.wx-help{font-size:11px;color:#555;margin:4px 0 0;line-height:1.35;}'
+      + '.wx-err{font-size:11px;color:#6b2a2a;margin:2px 0 0;line-height:1.35;}'
+      + '.wx-err:empty{display:none;}'
+      + '.wx-card{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #ddd;}'
       + '.wx-foot{font-size:11px;color:#555;margin:12px 0 0;padding-top:8px;border-top:1px solid #ccc;line-height:1.35;}'
       + '.wx-time{font-size:12px;margin-bottom:2px;}'
-      + '.wx-radio{display:block;font-size:12px;margin:2px 0;cursor:pointer;}'
       + '.wx-field{display:block;font-size:12px;margin-top:8px;}'
       + '.wx-field select{font:12px Tahoma,Geneva,sans-serif;margin-left:4px;max-width:130px;}'
       + '.wx-transport{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}'
       + '.wx-transport button,.wx-reload{font:12px Tahoma,Geneva,sans-serif;padding:3px 7px;background:#f5f4ea;border:1px solid #808080;border-radius:4px;cursor:pointer;}'
+      + '.wx-transport button:disabled,.wx-range:disabled{opacity:0.45;cursor:default;}'
       + '.wx-reload{margin-top:8px;}'
       + '.wx-soon{padding:6px 8px;margin:4px 0;background:#eee;border:1px solid #ccc;border-radius:4px;color:#777;font-size:12px;}'
-      + '.wx-legend{background:rgba(255,255,255,0.9);border:1px solid #808080;padding:4px 6px;font:11px Tahoma,Geneva,sans-serif;color:#111;box-shadow:1px 1px 3px rgba(0,0,0,0.25);}'
+      + '.wx-legend{background:rgba(255,255,255,0.9);border:1px solid #808080;padding:4px 6px;font:11px Tahoma,Geneva,sans-serif;color:#111;box-shadow:1px 1px 3px rgba(0,0,0,0.25);max-width:220px;}'
       + '.wx-range{-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:2px 0 0;background:transparent;cursor:pointer;'
       + 'background-image:linear-gradient(#b0b0b0,#b0b0b0),repeating-linear-gradient(to right,#606060 0 1px,transparent 1px 25%);'
       + 'background-size:calc(100% - 10px) 3px,calc(100% - 10px) 4px;background-position:center center,center 4px;background-repeat:no-repeat;}'
@@ -923,9 +1109,9 @@
   function startFollowTimer() {
     if (followTimer) clearInterval(followTimer);
     followTimer = setInterval(function () {
-      if (!state.radarOn || !state.follow || state.playing) return;
-      if (state.loading) return;
-      loadFrames(true);
+      if (!state.follow || state.playing || state.loading) return;
+      if (!hasTimed()) return;
+      ensureClock(true, true);
     }, 180000);
   }
 
@@ -939,7 +1125,7 @@
     bindChrome();
     guardIdentify();
     startFollowTimer();
-    if (state.opened && state.radarOn) loadFrames();
+    if (state.opened && anyOn()) ensureClock(true, false);
   }
 
   if (document.readyState === 'loading') {
