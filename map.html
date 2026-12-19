@@ -1054,8 +1054,6 @@ let hsUrl = null;
 
 function refreshLidarHS() {
   if (!map.hasLayer(lidarHS)) return;
-  lidarHS.clearLayers();
-  if (hsUrl) { URL.revokeObjectURL(hsUrl); hsUrl = null; }
   const token = ++hsToken;
   const b = map.getBounds();
   const size = map.getSize();
@@ -1092,8 +1090,12 @@ function refreshLidarHS() {
 
   request(0).then(blob => {
     if (token !== hsToken || !map.hasLayer(lidarHS)) return;
-    hsUrl = URL.createObjectURL(blob);
-    lidarHS.addLayer(L.imageOverlay(hsUrl, b, { opacity: currentOpacity, interactive: false }));
+    const next = URL.createObjectURL(blob);
+    const prev = hsUrl;
+    hsUrl = next;
+    lidarHS.clearLayers();
+    lidarHS.addLayer(L.imageOverlay(next, b, { opacity: currentOpacity, interactive: false }));
+    if (prev) URL.revokeObjectURL(prev);
   }).catch(() => {});
 }
 
