@@ -18,6 +18,7 @@
 // NWS and IEM are separate. Nothing switches from one to the other.
 // Radar draws above Map Viewer layers. Tooltips and popups stay above it.
 // The weather pane ignores the mouse, so a click still hits the map.
+// Traffic cameras look for traffic_camera.png in the same folder as the map.
 
 (function () {
   'use strict';
@@ -123,6 +124,13 @@
       about: 'Indiana highway sensors, the road-weather stations along the interstates and state routes. Same symbols as the airports. Temperature is in the circle, on the same fixed scale: 32°F and colder is blue, 100°F and hotter is red. The arrow points where the wind is going, and the number is miles per hour. A click lists the sensor under Results, including the road-surface temperature when that sensor has one. These are not the backyard stations on Wundermap. They draw on top of the radar. The time slider and the opacity slider do not change them.',
       network: 'IN_RWIS',
       attribution: 'INDOT RWIS via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'indot-cam', service: 'INDOT', menu: 20, kind: 'cameras', clock: 'now',
+      name: 'Traffic cameras',
+      about: 'Indiana roadside cameras from INDOT TrafficWise, the same cameras as 511. Each one is a live video stream and also has a still picture. A click puts the still under Results. Click that picture to open it in its own tab. Play video starts the stream here, with play, pause, and the rest of the video controls. Put a file named traffic_camera.png next to the map and that file is the icon. Until the file is there, a plain mark is drawn. Cameras sit on top of the radar. The time slider and the opacity slider do not change them.',
+      url: 'https://intg.carsprogram.org/cameras_v1/api/cameras',
+      attribution: 'INDOT TrafficWise'
     }
   ];
 
@@ -202,9 +210,17 @@
   state.playing = false;
   state._holdT = null;
   state.stationId = null;
+  state.cameraId = null;
+  state.cameraMode = 'still';
+  state.camView = 0;
+  state.focus = null;
   state.packs = {};
+  state.camPacks = {};
+  state.hls = null;
+  state.camStillTimer = null;
   PRODUCTS.forEach(function (p) {
     if (p.kind === 'stations') state.packs[p.id] = { rows: [], at: 0, loading: false, layer: null };
+    if (p.kind === 'cameras') state.camPacks[p.id] = { rows: [], at: 0, loading: false, layer: null };
   });
 
   function product(id) {
@@ -386,8 +402,9 @@
     if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
     PRODUCTS.forEach(function (p) {
-      if (p.kind !== 'stations' || !state.on[p.id]) return;
-      var pack = state.packs[p.id];
+      if (p.kind !== 'stations' && p.kind !== 'cameras') return;
+      if (!state.on[p.id]) return;
+      var pack = p.kind === 'cameras' ? state.camPacks[p.id] : state.packs[p.id];
       if (!pack) return;
       if (pack.loading && !pack.rows.length) msg += '. Loading ' + p.name.toLowerCase();
       else if (pack.rows.length) msg += '. ' + pack.rows.length + ' ' + p.name.toLowerCase();
@@ -506,6 +523,11 @@
         else ensureStationSet(p, false);
         return;
       }
+      if (p.kind === 'cameras') {
+        if (!state.on[p.id]) clearCameraSet(p.id);
+        else ensureCameraSet(p, false);
+        return;
+      }
       if (!state.on[p.id]) {
         if (existing && map.hasLayer(existing)) map.removeLayer(existing);
         state.layers[p.id] = null;
@@ -550,6 +572,9 @@
         + '<span style="flex:1;background:#b02a2a;"></span></div>');
       parts.push('<div style="display:flex;justify-content:space-between;font-size:10px;"><span>32°F</span><span>100°F</span></div>');
       parts.push('<div style="font-size:10px;">32°F and colder is blue. 100°F and hotter is red. The arrow points where the wind is going. The number is mph.</div>');
+    }
+    if (camerasOn()) {
+      parts.push('<div style="margin-top:4px;">Traffic cameras. Click one. The picture opens under Results.</div>');
     }
     var frame = currentFrame();
     if (frame) {
@@ -738,6 +763,25 @@
       + '" max="' + max + '" step="' + step + '" value="' + value + '">';
   }
 
+  function serviceHead(service) {
+    if (service === 'NWS') {
+      return {
+        title: 'National Weather Service',
+        blurb: 'Official NWS maps from nowCOAST. Base reflectivity is the radar mosaic. The others are satellite, lightning, and the watch/warning outlines.'
+      };
+    }
+    if (service === 'INDOT') {
+      return {
+        title: 'INDOT TrafficWise',
+        blurb: 'Public roadside cameras from the same feed as 511. A click puts the picture in Results. The page stays put. These sit on top of the radar. Opacity and the time slider do not change them.'
+      };
+    }
+    return {
+      title: 'Iowa Environmental Mesonet',
+      blurb: 'Iowa State republishes NWS radar for the whole country. Use these when you want them. They do not turn on by themselves.'
+    };
+  }
+
   function renderOptions() {
     state.view = 'options';
     save();
@@ -754,12 +798,9 @@
     PRODUCTS.slice().sort(function (a, b) { return a.menu - b.menu; }).forEach(function (p) {
       if (p.service !== lastService) {
         lastService = p.service;
-        html += '<div class="wx-sec">' + (p.service === 'NWS' ? 'National Weather Service' : 'Iowa Environmental Mesonet') + '</div>';
-        if (p.service === 'NWS') {
-          html += '<p class="wx-help">Official NWS maps from nowCOAST. Base reflectivity is the radar mosaic. The others are satellite, lightning, and the watch/warning outlines.</p>';
-        } else {
-          html += '<p class="wx-help">Iowa State republishes NWS radar for the whole country. Use these when you want them. They do not turn on by themselves.</p>';
-        }
+        var head = serviceHead(p.service);
+        html += '<div class="wx-sec">' + esc(head.title) + '</div>';
+        html += '<p class="wx-help">' + esc(head.blurb) + '</p>';
       }
       html += '<div class="wx-card">'
         + '<label class="layer-item"><input type="checkbox" data-wx="' + p.id + '"'
@@ -814,7 +855,7 @@
     sidebar.innerHTML = ''
       + '<h3>Settings</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
-      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations and road sensors ignore the time slider and the opacity slider, so the numbers stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
+      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations, road sensors, and traffic cameras ignore the time slider and the opacity slider, so the numbers and the pictures stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
       + '<div class="wx-sec">Opacity <span id="wx-op-val">' + state.opacity + '%</span></div>'
       + rangeHtml('wx-opacity', 0, 100, 1, state.opacity)
       + '<p class="wx-help">Lower this when a satellite layer covers the map and you still want the roads and the geology.</p>'
@@ -919,6 +960,7 @@
       state.errCount = {};
       state.nwsError = '';
       ensureStations(true);
+      ensureCameras(true);
       ensureClock(false, true);
     };
 
@@ -1111,6 +1153,7 @@
         if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
         L.DomEvent.stopPropagation(ev);
         state.stationId = key;
+        state.focus = 'sta';
         state.view = 'results';
         redrawStationSets();
         renderResults();
@@ -1131,7 +1174,7 @@
     if (el) el.textContent = state.errors[id] || '';
     var st = document.getElementById('wx-status');
     if (st) st.textContent = statusText();
-    if (state.view === 'results' && state.stationId && weatherOpen()) renderResults();
+    if (state.view === 'results' && state.stationId && state.cameraMode !== 'video' && weatherOpen()) renderResults();
   }
 
   function ensureStationSet(p, force) {
@@ -1189,6 +1232,352 @@
       }
     });
     return found;
+  }
+
+  function camerasOn() {
+    return PRODUCTS.some(function (p) { return p.kind === 'cameras' && state.on[p.id]; });
+  }
+
+  function cameraKey(pid, cam) {
+    return pid + '|' + cam.id;
+  }
+
+  function stampUrl(url) {
+    var join = url.indexOf('?') >= 0 ? String.fromCharCode(38) : '?';
+    return url + join + 'oim=' + Date.now();
+  }
+
+  function isPlaylist(url) {
+    if (!url) return false;
+    var u = String(url).toLowerCase();
+    return u.indexOf('.m3u8') !== -1 || u.indexOf('rtmp:') === 0;
+  }
+
+  function stillUrl(view) {
+    if (!view) return '';
+    if (view.videoPreviewUrl) return view.videoPreviewUrl;
+    if (view.url && !isPlaylist(view.url)) return view.url;
+    return '';
+  }
+
+  function streamUrl(view) {
+    if (!view || !view.url || !isPlaylist(view.url)) return '';
+    return view.url;
+  }
+
+  function epochClock(ms) {
+    var n = Number(ms);
+    if (!isFinite(n) || n <= 0) return null;
+    return clockOf(new Date(n).toISOString(), false);
+  }
+
+  function selectedCamera() {
+    if (!state.cameraId) return null;
+    var hit = null;
+    Object.keys(state.camPacks).forEach(function (id) {
+      var rows = state.camPacks[id].rows;
+      for (var i = 0; i < rows.length; i++) {
+        if (cameraKey(id, rows[i]) === state.cameraId) hit = { id: id, cam: rows[i] };
+      }
+    });
+    return hit;
+  }
+
+  function cameraViewOf(cam) {
+    var views = (cam && cam.views) || [];
+    var i = state.camView || 0;
+    if (i < 0 || i >= views.length) i = 0;
+    return views[i] || null;
+  }
+
+  function stopCamMedia() {
+    if (state.camStillTimer) {
+      clearInterval(state.camStillTimer);
+      state.camStillTimer = null;
+    }
+    if (state.hls) {
+      try { state.hls.destroy(); } catch (e) { /* already gone */ }
+      state.hls = null;
+    }
+  }
+
+  function loadHls(cb) {
+    if (window.Hls) { cb(window.Hls); return; }
+    state.hlsWait = state.hlsWait || [];
+    if (state.hlsLoading) { state.hlsWait.push(cb); return; }
+    state.hlsLoading = true;
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+    s.onload = function () {
+      state.hlsLoading = false;
+      cb(window.Hls);
+      var wait = state.hlsWait || [];
+      state.hlsWait = [];
+      wait.forEach(function (fn) { fn(window.Hls); });
+    };
+    s.onerror = function () {
+      state.hlsLoading = false;
+      cb(null);
+      var wait = state.hlsWait || [];
+      state.hlsWait = [];
+      wait.forEach(function (fn) { fn(null); });
+    };
+    document.head.appendChild(s);
+  }
+
+  function attachCamVideo(url) {
+    var video = document.getElementById('wx-cam-video');
+    if (!video) return;
+    var note = document.getElementById('wx-cam-note');
+    function fail(msg) { if (note) note.textContent = msg; }
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = url;
+      var nativePlay = video.play();
+      if (nativePlay && nativePlay.catch) nativePlay.catch(function () {});
+      return;
+    }
+    loadHls(function (Hls) {
+      var v = document.getElementById('wx-cam-video');
+      if (!v) return;
+      if (!Hls || !Hls.isSupported()) {
+        fail('This browser did not start the stream. Open the stream address, or go back to the still.');
+        return;
+      }
+      if (state.hls) {
+        try { state.hls.destroy(); } catch (e) { /* replace */ }
+        state.hls = null;
+      }
+      var hls = new Hls({ enableWorker: false, lowLatencyMode: false });
+      state.hls = hls;
+      hls.loadSource(url);
+      hls.attachMedia(v);
+      hls.on(Hls.Events.ERROR, function (ev, data) {
+        if (data && data.fatal) fail('The live stream did not start. Use Back to still. The picture is still there.');
+      });
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        var started = v.play();
+        if (started && started.catch) started.catch(function () {});
+      });
+    });
+  }
+
+  function armStillRefresh() {
+    if (state.camStillTimer) clearInterval(state.camStillTimer);
+    state.camStillTimer = setInterval(function () {
+      var img = document.getElementById('wx-cam-still');
+      if (!img) {
+        clearInterval(state.camStillTimer);
+        state.camStillTimer = null;
+        return;
+      }
+      var base = img.getAttribute('data-src');
+      if (base) img.src = stampUrl(base);
+    }, 15000);
+  }
+
+  function clearCameraSet(id) {
+    var map = window.map;
+    var pack = state.camPacks[id];
+    if (pack && pack.layer && map && map.hasLayer(pack.layer)) map.removeLayer(pack.layer);
+    if (pack) pack.layer = null;
+  }
+
+  function cameraIconHtml(pid, cam) {
+    var pick = state.cameraId === cameraKey(pid, cam) ? ' wx-cam-pick' : '';
+    return '<div class="wx-cam-hit' + pick + '"><img alt="" src="traffic_camera.png"></div>';
+  }
+
+  function drawCameraSet(id) {
+    var map = window.map;
+    var pack = state.camPacks[id];
+    if (!map || !pack || !state.on[id]) return;
+    ensurePane();
+    if (!pack.layer || !map.hasLayer(pack.layer)) pack.layer = L.layerGroup().addTo(map);
+    else pack.layer.clearLayers();
+    pack.rows.forEach(function (cam) {
+      var loc = cam.location || {};
+      var key = cameraKey(id, cam);
+      var icon = L.divIcon({
+        className: 'wx-cam-wrap',
+        html: cameraIconHtml(id, cam),
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      var marker = L.marker([Number(loc.latitude), Number(loc.longitude)], {
+        icon: icon,
+        pane: 'wxHitPane',
+        title: cam.name || '',
+        zIndexOffset: state.cameraId === key ? 1500 : 0,
+        keyboard: false,
+        interactive: true
+      });
+      marker.on('add', function () {
+        var root = marker.getElement();
+        var img = root && root.querySelector('img');
+        if (!img || img._wxErr) return;
+        img._wxErr = true;
+        img.addEventListener('error', function () {
+          if (img.parentNode) img.parentNode.classList.add('wx-cam-miss');
+        });
+      });
+      marker.on('click', function (ev) {
+        if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
+        L.DomEvent.stopPropagation(ev);
+        state.cameraId = key;
+        state.camView = 0;
+        state.cameraMode = 'still';
+        state.focus = 'cam';
+        state.view = 'results';
+        drawCameraSet(id);
+        renderResults();
+      });
+      marker.addTo(pack.layer);
+    });
+    updateLegend();
+  }
+
+  function parseCameras(data) {
+    if (!Array.isArray(data)) return [];
+    return data.filter(function (c) {
+      if (!c || c.public === false) return false;
+      var loc = c.location;
+      return loc && isFinite(Number(loc.latitude)) && isFinite(Number(loc.longitude));
+    });
+  }
+
+  function paintCameraNote(id) {
+    var el = document.querySelector('[data-wx-err="' + id + '"]');
+    if (el) el.textContent = state.errors[id] || '';
+    var st = document.getElementById('wx-status');
+    if (st) st.textContent = statusText();
+    if (state.view === 'results' && state.cameraId && state.cameraMode !== 'video' && weatherOpen()) renderResults();
+  }
+
+  function ensureCameraSet(p, force) {
+    var pack = state.camPacks[p.id];
+    if (!pack) return;
+    if (!state.on[p.id]) {
+      clearCameraSet(p.id);
+      return;
+    }
+    var age = pack.at ? (Date.now() - pack.at) : Infinity;
+    if (!force && pack.rows.length && age < 5 * 60 * 1000) {
+      drawCameraSet(p.id);
+      return;
+    }
+    if (pack.loading) return;
+    pack.loading = true;
+    var st = document.getElementById('wx-status');
+    if (st && !pack.rows.length) st.textContent = 'Loading traffic cameras…';
+    fetch(p.url, { headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('cameras ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      pack.loading = false;
+      pack.rows = parseCameras(data);
+      pack.at = Date.now();
+      delete state.errors[p.id];
+      if (!pack.rows.length) state.errors[p.id] = 'TrafficWise returned no cameras.';
+      if (state.on[p.id]) drawCameraSet(p.id);
+      else clearCameraSet(p.id);
+      paintCameraNote(p.id);
+    }).catch(function () {
+      pack.loading = false;
+      state.errors[p.id] = p.name + ' did not load. The checkbox stays on. Nothing else was turned on. Use Reload times under Settings.';
+      paintCameraNote(p.id);
+    });
+  }
+
+  function ensureCameras(force) {
+    PRODUCTS.forEach(function (p) {
+      if (p.kind !== 'cameras') return;
+      if (state.on[p.id]) ensureCameraSet(p, force);
+      else clearCameraSet(p.id);
+    });
+  }
+
+  function cameraResultsHtml() {
+    var html = '<div class="wx-sec">Traffic camera</div>';
+    var hit = selectedCamera();
+    if (!hit && !camerasOn()) {
+      return html + '<p class="wx-help">Turn on Traffic cameras under Options. Click one. The picture stays in this pane. The map does not go anywhere.</p>';
+    }
+    if (!hit) {
+      return html + '<p class="wx-help">Click a camera. The still picture shows here and refreshes on its own. Click the picture to open it in a new tab. Play video starts the live stream.</p>';
+    }
+    var cam = hit.cam;
+    var loc = cam.location || {};
+    var views = cam.views || [];
+    var view = cameraViewOf(cam);
+    var still = stillUrl(view);
+    var stream = streamUrl(view);
+    var updated = epochClock(cam.lastUpdated);
+    var shot = view ? epochClock(view.imageTimestamp) : null;
+    if (views.length > 1) {
+      html += '<div class="wx-cam-actions">';
+      views.forEach(function (v, i) {
+        html += '<button type="button" data-wx-view="' + i + '">' + esc(v.name || ('View ' + (i + 1))) + '</button>';
+      });
+      html += '</div>';
+    }
+    if (state.cameraMode === 'video' && stream) {
+      html += '<div class="wx-view" id="wx-cam-stage"><video id="wx-cam-video" controls playsinline></video></div>';
+      html += '<p id="wx-cam-note" class="wx-help">Live stream. Use the video controls. If it does not start, press play on the video.</p>';
+      html += '<div class="wx-cam-actions"><button type="button" id="wx-cam-stillbtn">Back to still</button>';
+      html += '<a href="' + esc(stream) + '" target="_blank" rel="noopener">Open stream in a new tab</a></div>';
+    } else if (still) {
+      html += '<a class="wx-view" id="wx-cam-stage" href="' + esc(still) + '" target="_blank" rel="noopener">';
+      html += '<img id="wx-cam-still" alt="Traffic camera" data-src="' + esc(still) + '" src="' + esc(stampUrl(still)) + '">';
+      html += '</a>';
+      html += '<p class="wx-help">Click the picture to open it in a new tab. The still refreshes about every 15 seconds.</p>';
+      if (stream) html += '<div class="wx-cam-actions"><button type="button" id="wx-cam-play">Play video</button></div>';
+    } else {
+      html += '<p class="wx-help">This camera did not include a picture address.</p>';
+    }
+    html += row('Camera', cam.name || String(cam.id));
+    html = addRow(html, 'Road', loc.routeId || '');
+    html = addRow(html, 'Near', loc.cityReference || '');
+    if (loc.linearReference != null && isFinite(Number(loc.linearReference))) {
+      html += row('Linear reference', Number(loc.linearReference).toFixed(2));
+    }
+    html = addRow(html, 'Owner', cam.cameraOwner && cam.cameraOwner.name);
+    html += row('Active', cam.active === false ? 'no' : 'yes');
+    if (updated) html += row('Updated', updated.local + ' · ' + updated.age);
+    if (shot) html += row('Picture', shot.local + ' · ' + shot.age);
+    if (view && view.type) html += row('Feed', view.type);
+    html += row('Latitude', Number(loc.latitude).toFixed(5));
+    html += row('Longitude', Number(loc.longitude).toFixed(5));
+    if (stream) html += '<div class="wx-sec">Stream address</div><pre class="wx-raw">' + esc(stream) + '</pre>';
+    html += '<p class="wx-help">INDOT TrafficWise. The icon file is traffic_camera.png, in the same folder as the map.</p>';
+    return html;
+  }
+
+  function bindCameraResults() {
+    var play = document.getElementById('wx-cam-play');
+    if (play) play.onclick = function () {
+      state.cameraMode = 'video';
+      renderResults();
+    };
+    var back = document.getElementById('wx-cam-stillbtn');
+    if (back) back.onclick = function () {
+      state.cameraMode = 'still';
+      renderResults();
+    };
+    document.querySelectorAll('[data-wx-view]').forEach(function (btn) {
+      btn.onclick = function () {
+        state.camView = Number(btn.getAttribute('data-wx-view')) || 0;
+        state.cameraMode = 'still';
+        renderResults();
+      };
+    });
+    if (state.cameraMode === 'video') {
+      var hit = selectedCamera();
+      var view = hit && cameraViewOf(hit.cam);
+      var stream = view && streamUrl(view);
+      if (stream) attachCamVideo(stream);
+    } else if (document.getElementById('wx-cam-still')) {
+      armStillRefresh();
+    }
   }
 
   function addRow(html, label, value) {
@@ -1255,6 +1644,7 @@
   }
 
   function renderResults() {
+    stopCamMedia();
     state.view = 'results';
     save();
     setWeatherButton('precip-btn');
@@ -1285,13 +1675,15 @@
       html += '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
-    html += stationResultsHtml();
+    if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml();
+    else html += cameraResultsHtml() + stationResultsHtml();
 
     html += '<div class="wx-sec">Coming soon</div>'
       + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
       + '<div class="wx-soon"><strong>USGS stream gages</strong> <em>(coming soon)</em></div>';
 
     sidebar.innerHTML = html;
+    bindCameraResults();
   }
 
   function row(label, value) {
@@ -1300,7 +1692,7 @@
 
   function onWeatherMapClick() {
     // Weather mode still blocks geology identify. A click on empty map
-    // does not drop a pin. Station clicks are handled on the station itself.
+    // does not drop a pin. Station and camera clicks are handled on the marker.
     return;
   }
 
@@ -1387,6 +1779,11 @@
     state.errCount = {};
     state.click = null;
     state.stationId = null;
+    state.cameraId = null;
+    state.cameraMode = 'still';
+    state.camView = 0;
+    state.focus = null;
+    stopCamMedia();
     if (state.marker && window.map) window.map.removeLayer(state.marker);
     state.marker = null;
     save();
@@ -1464,6 +1861,17 @@
       + '.wx-sta-shaft{position:absolute;left:-1px;top:-42px;width:2px;height:26px;background:#113d43;box-shadow:0 0 0 1px rgba(255,255,255,0.9);pointer-events:auto;cursor:pointer;}'
       + '.wx-sta-head{position:absolute;left:-5px;top:-50px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #113d43;filter:drop-shadow(0 0 1px #fff);pointer-events:auto;cursor:pointer;}'
       + '.wx-sta-spd{position:absolute;left:8px;top:-56px;font:600 10px Tahoma,Geneva,sans-serif;color:#113d43;background:rgba(245,244,234,0.94);border:1px solid #808080;padding:0 2px;white-space:nowrap;pointer-events:auto;cursor:pointer;}'
+      + '.leaflet-div-icon.wx-cam-wrap{background:transparent;border:none;pointer-events:none;}'
+      + '.wx-cam-hit{width:28px;height:28px;pointer-events:auto;cursor:pointer;position:relative;}'
+      + '.wx-cam-hit img{width:28px;height:28px;object-fit:contain;display:block;}'
+      + '.wx-cam-miss img{display:none;}'
+      + '.wx-cam-miss::before{content:"";position:absolute;left:2px;top:6px;width:24px;height:16px;background:#113d43;border-radius:3px;box-shadow:0 0 0 1px #fff;}'
+      + '.wx-cam-miss::after{content:"";position:absolute;left:9px;top:9px;width:10px;height:10px;border:2px solid #f5f4ea;border-radius:50%;box-sizing:border-box;}'
+      + '.wx-cam-pick{outline:2px solid #fff;box-shadow:0 0 0 3px #113d43;border-radius:3px;}'
+      + '.wx-view{display:block;margin:6px 0 2px;background:#111;border:1px solid #808080;line-height:0;}'
+      + '.wx-view img,.wx-view video{display:block;width:100%;height:auto;background:#111;}'
+      + '.wx-cam-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}'
+      + '.wx-cam-actions button,.wx-cam-actions a{font:12px Tahoma,Geneva,sans-serif;padding:3px 7px;background:#f5f4ea;border:1px solid #808080;border-radius:4px;color:#113d43;text-decoration:none;cursor:pointer;}'
       + '.wx-raw{white-space:pre-wrap;word-break:break-word;font:11px Consolas,Menlo,monospace;background:#f5f4ea;border:1px solid #ccc;padding:4px;margin:4px 0 0;}';
     var style = document.createElement('style');
     style.id = 'wx-style';
@@ -1483,6 +1891,7 @@
   function startStationTimer() {
     setInterval(function () {
       if (state.on['iem-sta'] || state.on['iem-rwis']) ensureStations(true);
+      if (state.on['indot-cam']) ensureCameras(true);
     }, 300000);
   }
 
