@@ -113,13 +113,22 @@
     {
       id: 'iem-sta', service: 'IEM', menu: 14, kind: 'stations', clock: 'now',
       name: 'Airport stations',
-      about: 'Indiana airport stations. Iowa State files ASOS and AWOS together in the Indiana ASOS network, and that is the list drawn here. The circle is the temperature in degrees F. The color compares that station with the others reporting right now: blue is the cold end of this set, red is the warm end. The same 32 degrees can look blue on a mild morning and red on a cold one, so read the number. The arrow is the wind. It points where the air is going, not where it came from. The number at the end is the speed in miles per hour. If a gust is reported, the label is a range, sustained to gust. Calm wind has no arrow. Click a station and the observation opens under Results. The page stays put. Stations draw on top of the radar. The time slider and the opacity slider do not change them.',
+      about: 'Indiana airport stations. Iowa State files ASOS and AWOS together in the Indiana ASOS network, and that is the list drawn here. The circle is the temperature in degrees F. The color is a fixed scale, not a ranking of the stations against each other: 32°F and colder is blue, 100°F and hotter is red. A 30 degree reading stays blue. The arrow is the wind. It points where the air is going, not where it came from. The number at the end is the speed in miles per hour. If a gust is reported, the label is a range, sustained to gust. Calm wind has no arrow. Click a station and the observation opens under Results. The page stays put. Stations draw on top of the radar. The time slider and the opacity slider do not change them.',
+      network: 'IN_ASOS',
       attribution: 'ASOS and AWOS via Iowa Environmental Mesonet'
+    },
+    {
+      id: 'iem-rwis', service: 'IEM', menu: 15, kind: 'stations', clock: 'now',
+      name: 'Road weather stations',
+      about: 'Indiana highway sensors, the road-weather stations along the interstates and state routes. Same symbols as the airports. Temperature is in the circle, on the same fixed scale: 32°F and colder is blue, 100°F and hotter is red. The arrow points where the wind is going, and the number is miles per hour. A click lists the sensor under Results, including the road-surface temperature when that sensor has one. These are not the backyard stations on Wundermap. They draw on top of the radar. The time slider and the opacity slider do not change them.',
+      network: 'IN_RWIS',
+      attribution: 'INDOT RWIS via Iowa Environmental Mesonet'
     }
   ];
 
   var COMING = [
     ['Base velocity', 'Wind toward or away from the radar. Not on this service in a form we can draw yet.'],
+    ['Citizen weather stations', 'The dense backyard stations. They are not in the airport or road lists. A free Synoptic token is what unlocks them.'],
     ['USGS stream gages', 'A click will list discharge and gage height.']
   ];
 
@@ -192,13 +201,11 @@
   state.click = null;
   state.playing = false;
   state._holdT = null;
-  state.stations = [];
   state.stationId = null;
-  state.stationLayer = null;
-  state.stationAt = 0;
-  state.stationLoading = false;
-  state.tempMin = null;
-  state.tempMax = null;
+  state.packs = {};
+  PRODUCTS.forEach(function (p) {
+    if (p.kind === 'stations') state.packs[p.id] = { rows: [], at: 0, loading: false, layer: null };
+  });
 
   function product(id) {
     for (var i = 0; i < PRODUCTS.length; i++) {
@@ -378,10 +385,13 @@
     }
     if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
-    if (state.on['iem-sta']) {
-      if (state.stationLoading && !state.stations.length) msg += '. Loading airport stations';
-      else if (state.stations.length) msg += '. ' + state.stations.length + ' airport stations';
-    }
+    PRODUCTS.forEach(function (p) {
+      if (p.kind !== 'stations' || !state.on[p.id]) return;
+      var pack = state.packs[p.id];
+      if (!pack) return;
+      if (pack.loading && !pack.rows.length) msg += '. Loading ' + p.name.toLowerCase();
+      else if (pack.rows.length) msg += '. ' + pack.rows.length + ' ' + p.name.toLowerCase();
+    });
     return msg;
   }
 
@@ -491,14 +501,14 @@
     ensurePane();
     PRODUCTS.forEach(function (p) {
       var existing = state.layers[p.id];
+      if (p.kind === 'stations') {
+        if (!state.on[p.id]) clearStationSet(p.id);
+        else ensureStationSet(p, false);
+        return;
+      }
       if (!state.on[p.id]) {
         if (existing && map.hasLayer(existing)) map.removeLayer(existing);
         state.layers[p.id] = null;
-        if (p.kind === 'stations') clearStations();
-        return;
-      }
-      if (p.kind === 'stations') {
-        ensureStations(false);
         return;
       }
       if (p.kind === 'overlay') {
@@ -530,17 +540,16 @@
     if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
     if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
     if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now.</div>');
-    if (state.on['iem-sta'] && state.tempMin != null && isFinite(state.tempMin)) {
-      parts.push('<div style="margin-top:4px;">Station temperature, this set</div>');
+    if (stationsOn()) {
+      parts.push('<div style="margin-top:4px;">Station temperature</div>');
       parts.push('<div style="display:flex;height:10px;border:1px solid #666;">'
         + '<span style="flex:1;background:#2456b0;"></span>'
         + '<span style="flex:1;background:#289cc4;"></span>'
         + '<span style="flex:1;background:#469648;"></span>'
         + '<span style="flex:1;background:#e8b02a;"></span>'
         + '<span style="flex:1;background:#b02a2a;"></span></div>');
-      parts.push('<div style="display:flex;justify-content:space-between;font-size:10px;"><span>'
-        + esc(fmtNum(state.tempMin)) + '°F</span><span>' + esc(fmtNum(state.tempMax)) + '°F</span></div>');
-      parts.push('<div style="font-size:10px;">Blue is the cold end right now. Red is the warm end. The arrow points where the wind is going. The number is mph.</div>');
+      parts.push('<div style="display:flex;justify-content:space-between;font-size:10px;"><span>32°F</span><span>100°F</span></div>');
+      parts.push('<div style="font-size:10px;">32°F and colder is blue. 100°F and hotter is red. The arrow points where the wind is going. The number is mph.</div>');
     }
     var frame = currentFrame();
     if (frame) {
@@ -805,7 +814,7 @@
     sidebar.innerHTML = ''
       + '<h3>Settings</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
-      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations ignore the time slider and the opacity slider, so the numbers stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
+      + '<p class="wx-help">These controls move every weather picture that is on. Airport stations and road sensors ignore the time slider and the opacity slider, so the numbers stay readable. Turn layers on or off under Options. One opacity covers the radar, satellite, and rainfall pictures.</p>'
       + '<div class="wx-sec">Opacity <span id="wx-op-val">' + state.opacity + '%</span></div>'
       + rangeHtml('wx-opacity', 0, 100, 1, state.opacity)
       + '<p class="wx-help">Lower this when a satellite layer covers the map and you still want the roads and the geology.</p>'
@@ -828,7 +837,7 @@
       + windowOption(240, '4 hours')
       + windowOption(0, 'All available')
       + '</select></label>'
-      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, rainfall estimates, and airport stations are always the latest report, so the slider does not move them.</p>'
+      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, rainfall estimates, and the station layers are always the latest report, so the slider does not move them.</p>'
       + '<label class="layer-item" style="margin-top:8px;"><input type="checkbox" id="wx-legend"'
       + (state.legend ? ' checked' : '') + '><span>Legend on map</span></label>'
       + '<label class="layer-item"><input type="checkbox" id="wx-follow"'
@@ -985,11 +994,12 @@
     return parts.join('; ');
   }
 
-  function tempColor(t, min, max) {
-    if (t == null || !isFinite(Number(t)) || min == null || !isFinite(min)) {
-      return { bg: '#bdbdbd', fg: '#113d43' };
-    }
-    var u = max === min ? 0.5 : (Number(t) - min) / (max - min);
+  var TEMP_LO = 32;
+  var TEMP_HI = 100;
+
+  function tempColor(t) {
+    if (t == null || !isFinite(Number(t))) return { bg: '#bdbdbd', fg: '#113d43' };
+    var u = (Number(t) - TEMP_LO) / (TEMP_HI - TEMP_LO);
     if (u < 0) u = 0;
     if (u > 1) u = 1;
     var stops = [
@@ -1022,12 +1032,16 @@
     return (Date.now() - t) / 60000;
   }
 
-  function stationHtml(s, min, max) {
-    var color = tempColor(s.tmpf, min, max);
+  function stationKey(s) {
+    return (s.network || '') + '|' + s.station;
+  }
+
+  function stationHtml(s) {
+    var color = tempColor(s.tmpf);
     var temp = s.tmpf == null || !isFinite(Number(s.tmpf)) ? '—' : fmtNum(s.tmpf);
     var age = stationAgeMin(s);
     var old = age != null && age > 180 ? ' wx-sta-old' : '';
-    var pick = state.stationId === s.station ? ' wx-sta-pick' : '';
+    var pick = state.stationId === stationKey(s) ? ' wx-sta-pick' : '';
     var wind = '';
     var label = windLabel(s);
     var hasDir = s.drct != null && isFinite(Number(s.drct)) && Number(s.sknt) > 0;
@@ -1060,105 +1074,121 @@
     });
   }
 
-  function clearStations() {
-    var map = window.map;
-    if (state.stationLayer && map && map.hasLayer(state.stationLayer)) map.removeLayer(state.stationLayer);
-    state.stationLayer = null;
+  function stationsOn() {
+    return PRODUCTS.some(function (p) { return p.kind === 'stations' && state.on[p.id]; });
   }
 
-  function drawStations() {
+  function clearStationSet(id) {
     var map = window.map;
-    if (!map || !state.on['iem-sta']) return;
+    var pack = state.packs[id];
+    if (pack && pack.layer && map && map.hasLayer(pack.layer)) map.removeLayer(pack.layer);
+    if (pack) pack.layer = null;
+  }
+
+  function drawStationSet(id) {
+    var map = window.map;
+    var pack = state.packs[id];
+    if (!map || !pack || !state.on[id]) return;
     ensurePane();
-    if (!state.stationLayer || !map.hasLayer(state.stationLayer)) {
-      state.stationLayer = L.layerGroup().addTo(map);
-    } else {
-      state.stationLayer.clearLayers();
-    }
-    var temps = [];
-    state.stations.forEach(function (s) {
-      if (s.tmpf != null && isFinite(Number(s.tmpf))) temps.push(Number(s.tmpf));
-    });
-    state.tempMin = temps.length ? Math.min.apply(null, temps) : null;
-    state.tempMax = temps.length ? Math.max.apply(null, temps) : null;
-    state.stations.forEach(function (s) {
+    if (!pack.layer || !map.hasLayer(pack.layer)) pack.layer = L.layerGroup().addTo(map);
+    else pack.layer.clearLayers();
+    pack.rows.forEach(function (s) {
+      var key = stationKey(s);
       var icon = L.divIcon({
         className: 'wx-sta-wrap',
-        html: stationHtml(s, state.tempMin, state.tempMax),
+        html: stationHtml(s),
         iconSize: [120, 120],
         iconAnchor: [60, 60]
       });
       var marker = L.marker([Number(s.lat), Number(s.lon)], {
         icon: icon,
         pane: 'wxHitPane',
-        zIndexOffset: state.stationId === s.station ? 1000 : 0,
+        zIndexOffset: state.stationId === key ? 1000 : 0,
         keyboard: false,
         interactive: true
       });
       marker.on('click', function (ev) {
         if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
         L.DomEvent.stopPropagation(ev);
-        state.stationId = s.station;
+        state.stationId = key;
         state.view = 'results';
-        drawStations();
+        redrawStationSets();
         renderResults();
       });
-      marker.addTo(state.stationLayer);
+      marker.addTo(pack.layer);
     });
     updateLegend();
   }
 
-  function paintStationNote() {
-    var el = document.querySelector('[data-wx-err="iem-sta"]');
-    if (el) el.textContent = state.errors['iem-sta'] || '';
+  function redrawStationSets() {
+    Object.keys(state.packs).forEach(function (id) {
+      if (state.on[id]) drawStationSet(id);
+    });
+  }
+
+  function paintStationNote(id) {
+    var el = document.querySelector('[data-wx-err="' + id + '"]');
+    if (el) el.textContent = state.errors[id] || '';
     var st = document.getElementById('wx-status');
     if (st) st.textContent = statusText();
     if (state.view === 'results' && state.stationId && weatherOpen()) renderResults();
   }
 
-  function ensureStations(force) {
-    if (!state.on['iem-sta']) {
-      clearStations();
+  function ensureStationSet(p, force) {
+    var pack = state.packs[p.id];
+    if (!pack) return;
+    if (!state.on[p.id]) {
+      clearStationSet(p.id);
       return;
     }
-    var age = state.stationAt ? (Date.now() - state.stationAt) : Infinity;
-    if (!force && state.stations.length && age < 5 * 60 * 1000) {
-      drawStations();
+    var age = pack.at ? (Date.now() - pack.at) : Infinity;
+    if (!force && pack.rows.length && age < 5 * 60 * 1000) {
+      drawStationSet(p.id);
       return;
     }
-    if (state.stationLoading) return;
-    state.stationLoading = true;
+    if (pack.loading) return;
+    pack.loading = true;
     var st = document.getElementById('wx-status');
-    if (st && !state.stations.length) st.textContent = 'Loading airport stations…';
-    fetch('https://mesonet.agron.iastate.edu/api/1/currents.json?network=IN_ASOS', {
+    if (st && !pack.rows.length) st.textContent = 'Loading ' + p.name.toLowerCase() + '…';
+    fetch('https://mesonet.agron.iastate.edu/api/1/currents.json?network=' + encodeURIComponent(p.network), {
       headers: { Accept: 'application/json' }
     }).then(function (r) {
       if (!r.ok) throw new Error('IEM ' + r.status);
       return r.json();
     }).then(function (data) {
-      state.stationLoading = false;
-      state.stations = parseStations(data);
-      state.stationAt = Date.now();
-      delete state.errors['iem-sta'];
-      if (!state.stations.length) {
-        state.errors['iem-sta'] = 'IEM returned no Indiana airport stations.';
-      }
-      if (state.on['iem-sta']) drawStations();
-      else clearStations();
-      paintStationNote();
+      pack.loading = false;
+      pack.rows = parseStations(data);
+      pack.at = Date.now();
+      delete state.errors[p.id];
+      if (!pack.rows.length) state.errors[p.id] = 'IEM returned no stations for ' + p.name.toLowerCase() + '.';
+      if (state.on[p.id]) drawStationSet(p.id);
+      else clearStationSet(p.id);
+      paintStationNote(p.id);
     }).catch(function () {
-      state.stationLoading = false;
-      state.errors['iem-sta'] = 'Airport stations did not load. The checkbox stays on. Nothing else was turned on. Use Reload times under Settings.';
-      paintStationNote();
+      pack.loading = false;
+      state.errors[p.id] = p.name + ' did not load. The checkbox stays on. Nothing else was turned on. Use Reload times under Settings.';
+      paintStationNote(p.id);
+    });
+  }
+
+  function ensureStations(force) {
+    PRODUCTS.forEach(function (p) {
+      if (p.kind !== 'stations') return;
+      if (state.on[p.id]) ensureStationSet(p, force);
+      else clearStationSet(p.id);
     });
   }
 
   function selectedStation() {
     if (!state.stationId) return null;
-    for (var i = 0; i < state.stations.length; i++) {
-      if (state.stations[i].station === state.stationId) return state.stations[i];
-    }
-    return null;
+    var found = null;
+    Object.keys(state.packs).forEach(function (id) {
+      var rows = state.packs[id].rows;
+      for (var i = 0; i < rows.length; i++) {
+        if (stationKey(rows[i]) === state.stationId) found = rows[i];
+      }
+    });
+    return found;
   }
 
   function addRow(html, label, value) {
@@ -1169,8 +1199,8 @@
   function stationResultsHtml() {
     var html = '<div class="wx-sec">Station</div>';
     var s = selectedStation();
-    if (!s && !state.on['iem-sta']) {
-      return html + '<p class="wx-help">Turn on Airport stations under Options. Click one. The observation stays in this pane. The map does not go anywhere.</p>';
+    if (!s && !stationsOn()) {
+      return html + '<p class="wx-help">Turn on Airport stations or Road weather stations under Options. Click one. The observation stays in this pane. The map does not go anywhere.</p>';
     }
     if (!s) {
       return html + '<p class="wx-help">Click a circle. Temperature is in the circle. The arrow points where the wind is going, and the number on the arrow is miles per hour. A dashed circle is more than three hours old.</p>';
@@ -1181,13 +1211,17 @@
     var toward = (s.drct != null && isFinite(Number(s.drct))) ? (Number(s.drct) + 180) % 360 : null;
     html += row('Station', s.station + (s.name ? ' · ' + s.name : ''));
     html = addRow(html, 'County', s.county ? (s.county + (s.state ? ', ' + s.state : '')) : '');
-    html += row('Network', 'IEM ' + (s.network || 'IN_ASOS') + '. ASOS and AWOS are in this one list.');
+    html += row('Network', s.network === 'IN_RWIS'
+      ? 'IEM IN_RWIS. Highway road-weather sensor.'
+      : ('IEM ' + (s.network || 'IN_ASOS') + '. ASOS and AWOS are in this one list.'));
     if (when) {
       html += row('Observed', when.local);
       html += row('UTC', when.utc);
       html += row('Age', when.age);
     }
     html = addRow(html, 'Temperature', s.tmpf == null ? null : fmtNum(s.tmpf) + ' °F');
+    html = addRow(html, 'Road surface', s.tsf0 == null ? null : fmtNum(s.tsf0) + ' °F');
+    html = addRow(html, 'Lower road sensor', s.tsf1 == null ? null : fmtNum(s.tsf1) + ' °F');
     html = addRow(html, 'Feels like', s.feel == null ? null : fmtNum(s.feel) + ' °F');
     html = addRow(html, 'Dew point', s.dwpf == null ? null : fmtNum(s.dwpf) + ' °F');
     html = addRow(html, 'Relative humidity', s.relh == null ? null : fmtNum(s.relh) + '%');
@@ -1199,6 +1233,7 @@
     html = addRow(html, 'Peak gust', s.max_gust == null ? null : fmtNum(s.max_gust) + ' kt' + (s.utc_max_gust_ts ? ', ' + clockOf(s.utc_max_gust_ts, false).local : ''));
     html = addRow(html, 'Visibility', s.vsby == null ? null : fmtNum(s.vsby) + ' mi');
     html = addRow(html, 'Sky', skyPhrase(s));
+    html = addRow(html, 'Surface condition', s.scond0);
     html = addRow(html, 'Weather', s.wxcodes ? (s.wxcodes + ' · ' + wxPhrase(s.wxcodes)) : null);
     html = addRow(html, 'Altimeter', s.alti == null ? null : fmtNum(s.alti) + ' in Hg');
     html = addRow(html, 'Sea-level pressure', s.mslp == null ? null : fmtNum(s.mslp) + ' mb');
@@ -1447,7 +1482,7 @@
 
   function startStationTimer() {
     setInterval(function () {
-      if (state.on['iem-sta']) ensureStations(true);
+      if (state.on['iem-sta'] || state.on['iem-rwis']) ensureStations(true);
     }, 300000);
   }
 
