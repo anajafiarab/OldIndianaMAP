@@ -105,6 +105,12 @@
       attribution: 'Lightning via NWS nowCOAST'
     },
     {
+      id: 'nws-fx', service: 'NWS', menu: 6, kind: 'forecast', clock: 'now',
+      name: 'Grid forecast',
+      about: 'The National Weather Service grid for the cell you click, and the written day and night forecast for that spot. The dashed outline is the forecast zone. The smaller box is the grid cell the numbers belong to. Choose which grid elements to read here. Forecast time is its own slider, separate from the radar clock. It walks the hours the checked elements actually cover. A value is shown only where one was published, and the hours it covers are written next to it. Nothing is filled in. The written forecast is the full wording.',
+      attribution: 'NWS National Digital Forecast Database'
+    },
+    {
       id: 'nws-warn', service: 'NWS', menu: 2, kind: 'tile', clock: 'now',
       name: 'Watches, warnings, and advisories',
       about: 'The official NWS statements in effect right now. A watch means conditions are favorable. A warning means it is happening or about to. An advisory is a lesser hazard that can still matter for a job site. Click a highlighted county. The full statement opens under Results, including every county that statement covers. If more than one statement covers the point you clicked, Previous and Next walk through them. This layer does not move with the time slider. It is always the latest set, drawn on top of the other weather pictures, and under the stations and cameras.',
@@ -160,7 +166,8 @@
       follow: true,
       speed: 500,
       windowMin: 60,
-      view: 'options'
+      view: 'options',
+      fxPick: {}
     };
     try {
       var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -174,6 +181,11 @@
         });
       } else if (saved.radarOn) {
         d.on['nws-bref'] = true;
+      }
+      if (saved.fxPick && typeof saved.fxPick === 'object') {
+        Object.keys(saved.fxPick).forEach(function (k) {
+          if (typeof saved.fxPick[k] === 'boolean') d.fxPick[k] = saved.fxPick[k];
+        });
       }
     } catch (e) { /* keep defaults */ }
     return d;
@@ -189,7 +201,8 @@
         follow: state.follow,
         speed: state.speed,
         windowMin: state.windowMin,
-        view: state.view
+        view: state.view,
+        fxPick: state.fxPick || {}
       }));
     } catch (e) { /* private mode */ }
   }
@@ -220,6 +233,15 @@
   state.alertLoading = false;
   state.alertError = '';
   state.alertToken = 0;
+  state.fxPick = state.fxPick || {};
+  state.fx = {
+    loading: false, error: '', token: 0, at: null, time: null,
+    gridId: '', gridX: null, gridY: null, office: '', updated: '',
+    zoneName: '', zoneId: '', zoneError: '', cell: null, zone: null,
+    elements: {}, order: [], periods: [], textError: ''
+  };
+  state.fxZoneLayer = null;
+  state.fxCellLayer = null;
   state.packs = {};
   state.camPacks = {};
   state.hls = null;
@@ -403,7 +425,9 @@
     } else if (state.clock === 'iem' && frames.length) {
       msg += '. IEM time, ' + frames.length + ' steps of about 5 minutes';
     } else if (!hasTimed()) {
-      msg += '. Latest picture only. The time slider starts when a layer with a history is on.';
+      msg += state.on['nws-fx']
+        ? '. Forecast time is its own slider, under Settings and in Results. It does not move the radar.'
+        : '. Latest picture only. The time slider starts when a layer with a history is on.';
     }
     if (state.nwsError && layersOn('nws').length) msg += '. ' + state.nwsError;
     if (state.note) msg += '. ' + state.note;
@@ -415,6 +439,9 @@
       if (pack.loading && !pack.rows.length) msg += '. Loading ' + p.name.toLowerCase();
       else if (pack.rows.length) msg += '. ' + pack.rows.length + ' ' + p.name.toLowerCase();
     });
+    if (state.on['nws-fx'] && state.fx && state.fx.gridId) {
+      msg += '. Forecast cell ' + state.fx.gridId + ' ' + state.fx.gridX + ',' + state.fx.gridY;
+    }
     return msg;
   }
 
@@ -424,6 +451,11 @@
       var pane = map.createPane('radarPane');
       pane.style.zIndex = '620';
       pane.style.pointerEvents = 'none';
+    }
+    if (!map.getPane('wxZonePane')) {
+      var zonePane = map.createPane('wxZonePane');
+      zonePane.style.zIndex = '640';
+      zonePane.style.pointerEvents = 'none';
     }
     if (!map.getPane('wxHitPane')) {
       var hit = map.createPane('wxHitPane');
@@ -534,6 +566,11 @@
         else ensureCameraSet(p, false);
         return;
       }
+      if (p.kind === 'forecast') {
+        if (!state.on[p.id]) clearFxShapes();
+        else drawFxShapes();
+        return;
+      }
       if (!state.on[p.id]) {
         if (existing && map.hasLayer(existing)) map.removeLayer(existing);
         state.layers[p.id] = null;
@@ -568,6 +605,7 @@
     if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
     if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
     if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now. Click one for the full statement.</div>');
+    if (state.on['nws-fx']) parts.push('<div>Dashed line: forecast zone. Smaller box: the grid cell the numbers belong to. Zoom in to see the cell.</div>');
     if (stationsOn()) {
       parts.push('<div style="margin-top:4px;">Station temperature</div>');
       parts.push('<div style="display:flex;height:10px;border:1px solid #666;">'
@@ -773,7 +811,7 @@
     if (service === 'NWS') {
       return {
         title: 'National Weather Service',
-        blurb: 'Official NWS maps from nowCOAST. Base reflectivity is the radar mosaic. The others are satellite, lightning, and the watch/warning outlines.'
+        blurb: 'Official NWS maps from nowCOAST, plus the grid forecast. Base reflectivity is the radar mosaic. The forecast is not a picture. Turn it on and click the map.'
       };
     }
     if (service === 'INDOT') {
@@ -813,6 +851,7 @@
         + (state.on[p.id] ? ' checked' : '') + '><span>' + esc(p.name) + '</span></label>'
         + '<p class="wx-help">' + esc(p.about) + '</p>'
         + '<p class="wx-err" data-wx-err="' + p.id + '">' + esc(state.errors[p.id] || '') + '</p>'
+        + (p.id === 'nws-fx' ? fxOptionsExtra() : '')
         + '</div>';
     });
 
@@ -835,6 +874,13 @@
         if (!hasTimed()) stopPlay();
         save();
         ensureClock(true, false);
+        if (id === 'nws-fx' && state.view === 'options') renderOptions();
+      };
+    });
+    sidebar.querySelectorAll('[data-fxel]').forEach(function (el) {
+      el.onchange = function () {
+        state.fxPick[el.getAttribute('data-fxel')] = !!el.checked;
+        save();
       };
     });
   }
@@ -884,7 +930,8 @@
       + windowOption(240, '4 hours')
       + windowOption(0, 'All available')
       + '</select></label>'
-      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, rainfall estimates, and the station layers are always the latest report, so the slider does not move them.</p>'
+      + '<p class="wx-help">NWS base reflectivity keeps several hours. IEM radar keeps about the last hour. Watches, warnings, rainfall estimates, stations, and cameras stay on the latest report. Forecast time is the next slider. It does not move the radar.</p>'
+      + fxSettingsHtml()
       + '<label class="layer-item" style="margin-top:8px;"><input type="checkbox" id="wx-legend"'
       + (state.legend ? ' checked' : '') + '><span>Legend on map</span></label>'
       + '<label class="layer-item"><input type="checkbox" id="wx-follow"'
@@ -967,10 +1014,12 @@
       state.nwsError = '';
       ensureStations(true);
       ensureCameras(true);
+      if (state.on['nws-fx'] && state.fx && state.fx.at) loadForecast(state.fx.at.lat, state.fx.at.lon);
       ensureClock(false, true);
     };
 
     paintLiveReadout();
+    bindFxControls();
   }
 
   function fmtNum(v) {
@@ -1771,6 +1820,586 @@
     if (next) next.onclick = function () { go(1); };
   }
 
+  var FX_SKIP = {
+    '@id': 1, '@type': 1, updateTime: 1, validTimes: 1, elevation: 1,
+    forecastOffice: 1, gridId: 1, gridX: 1, gridY: 1
+  };
+
+  var FX_ORDER = [
+    ['temperature', 'Temperature', 'temp'],
+    ['dewpoint', 'Dew point', 'temp'],
+    ['maxTemperature', 'Daytime high', 'temp'],
+    ['minTemperature', 'Nighttime low', 'temp'],
+    ['apparentTemperature', 'Feels like', 'temp'],
+    ['heatIndex', 'Heat index', 'temp'],
+    ['windChill', 'Wind chill', 'temp'],
+    ['wetBulbGlobeTemperature', 'Wet-bulb globe', 'temp'],
+    ['relativeHumidity', 'Relative humidity', 'pct'],
+    ['skyCover', 'Sky cover', 'pct'],
+    ['windDirection', 'Wind direction', 'dir'],
+    ['windSpeed', 'Wind speed', 'spd'],
+    ['windGust', 'Wind gust', 'spd'],
+    ['weather', 'Weather', 'wx'],
+    ['probabilityOfPrecipitation', 'Chance of precip', 'pct'],
+    ['quantitativePrecipitation', 'Rainfall', 'len'],
+    ['iceAccumulation', 'Ice', 'len'],
+    ['snowfallAmount', 'Snowfall', 'len'],
+    ['probabilityOfThunder', 'Chance of thunder', 'pct'],
+    ['visibility', 'Visibility', 'vis'],
+    ['ceilingHeight', 'Ceiling', 'ft'],
+    ['mixingHeight', 'Mixing height', 'ft'],
+    ['transportWindSpeed', 'Transport wind speed', 'spd'],
+    ['transportWindDirection', 'Transport wind direction', 'dir'],
+    ['twentyFootWindSpeed', 'Wind at 20 ft', 'spd'],
+    ['twentyFootWindDirection', 'Wind direction at 20 ft', 'dir'],
+    ['heatRisk', 'Heat risk', 'raw'],
+    ['lowVisibilityOccurrenceRiskIndex', 'Low visibility risk', 'raw'],
+    ['atmosphericDispersionIndex', 'Dispersion index', 'raw'],
+    ['davisStabilityIndex', 'Davis stability index', 'raw']
+  ];
+
+  function fxDurMs(iso) {
+    var m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso || '');
+    if (!m) return 0;
+    var d = +(m[1] || 0);
+    var h = +(m[2] || 0);
+    var min = +(m[3] || 0);
+    var s = +(m[4] || 0);
+    return (((d * 24 + h) * 60 + min) * 60 + s) * 1000;
+  }
+
+  function fxInterval(validTime) {
+    var bits = String(validTime || '').split('/');
+    var start = Date.parse(bits[0]);
+    if (!isFinite(start)) return null;
+    var end = start;
+    if (bits[1]) {
+      if (bits[1].charAt(0) === 'P') end = start + fxDurMs(bits[1]);
+      else end = Date.parse(bits[1]);
+    }
+    if (!isFinite(end) || end <= start) return null;
+    return { start: start, end: end };
+  }
+
+  function fxKindFromUom(uom) {
+    var u = String(uom || '');
+    if (u.indexOf('degC') >= 0) return 'temp';
+    if (u.indexOf('percent') >= 0) return 'pct';
+    if (u.indexOf('km_h') >= 0) return 'spd';
+    if (u.indexOf('degree') >= 0) return 'dir';
+    if (u.indexOf('mm') >= 0) return 'len';
+    if (u.indexOf(':m') >= 0) return 'ft';
+    return 'raw';
+  }
+
+  function fxMeaningful(kind, value) {
+    if (kind === 'wx') {
+      return Array.isArray(value) && value.some(function (item) { return item && item.weather; });
+    }
+    if (typeof value === 'number') return isFinite(value);
+    if (typeof value === 'string') return value !== '';
+    return false;
+  }
+
+  function fxParseGrid(props) {
+    var elements = {};
+    var order = [];
+    var seen = {};
+    function add(id, name, kind, block) {
+      if (!block || !Array.isArray(block.values)) return;
+      var use = kind === 'raw' ? fxKindFromUom(block.uom) : kind;
+      var intervals = [];
+      block.values.forEach(function (v) {
+        var iv = fxInterval(v && v.validTime);
+        if (!iv || !fxMeaningful(use, v.value)) return;
+        iv.value = v.value;
+        intervals.push(iv);
+      });
+      if (!intervals.length) return;
+      elements[id] = { id: id, name: name, kind: use, intervals: intervals };
+      order.push(id);
+      seen[id] = true;
+    }
+    FX_ORDER.forEach(function (row) {
+      if (props && props[row[0]]) add(row[0], row[1], row[2], props[row[0]]);
+    });
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        if (seen[k] || FX_SKIP[k]) return;
+        var block = props[k];
+        if (!block || !Array.isArray(block.values)) return;
+        var name = k.replace(/([A-Z])/g, ' $1');
+        name = name.charAt(0).toUpperCase() + name.slice(1);
+        add(k, name, 'raw', block);
+      });
+    }
+    return { elements: elements, order: order, updated: (props && props.updateTime) || '' };
+  }
+
+  function fxParsePeriods(fc) {
+    var list = (fc && fc.properties && fc.properties.periods) || [];
+    return list.map(function (p) {
+      var pop = p.probabilityOfPrecipitation;
+      return {
+        name: p.name || '',
+        start: Date.parse(p.startTime),
+        end: Date.parse(p.endTime),
+        temp: p.temperature,
+        unit: p.temperatureUnit || 'F',
+        wind: ((p.windSpeed || '') + ' ' + (p.windDirection || '')).trim(),
+        short: p.shortForecast || '',
+        detail: p.detailedForecast || '',
+        pop: pop && pop.value != null ? pop.value : null
+      };
+    }).filter(function (p) { return isFinite(p.start) && isFinite(p.end); });
+  }
+
+  function fxOn(id) {
+    return !state.fxPick || state.fxPick[id] !== false;
+  }
+
+  function fxSelectedIds() {
+    if (!state.fx || !state.fx.order) return [];
+    return state.fx.order.filter(fxOn);
+  }
+
+  function fxBounds(ids) {
+    var start = Infinity;
+    var end = -Infinity;
+    var any = false;
+    ids.forEach(function (id) {
+      var el = state.fx.elements[id];
+      if (!el) return;
+      el.intervals.forEach(function (iv) {
+        any = true;
+        if (iv.start < start) start = iv.start;
+        if (iv.end > end) end = iv.end;
+      });
+    });
+    if (!any) return null;
+    var h = 3600000;
+    start = Math.floor(start / h) * h;
+    end = Math.ceil(end / h) * h;
+    if (end <= start) end = start + h;
+    return { start: start, end: end, hours: Math.max(1, Math.round((end - start) / h)) };
+  }
+
+  function fxAt(id, t) {
+    var el = state.fx.elements[id];
+    if (!el) return null;
+    var best = null;
+    for (var i = 0; i < el.intervals.length; i++) {
+      var iv = el.intervals[i];
+      if (t >= iv.start && t < iv.end && (!best || iv.start >= best.start)) best = iv;
+    }
+    return best;
+  }
+
+  function fxCovered(id, t) {
+    return !!fxAt(id, t);
+  }
+
+  function fxMerge(ranges) {
+    var s = ranges.slice().sort(function (a, b) { return a.start - b.start; });
+    var out = [];
+    s.forEach(function (r) {
+      var last = out[out.length - 1];
+      if (last && r.start <= last.end) {
+        if (r.end > last.end) last.end = r.end;
+      } else out.push({ start: r.start, end: r.end });
+    });
+    return out;
+  }
+
+  function fxCommonRanges(ids, domain) {
+    if (!domain || ids.length < 2) return [];
+    var h = 3600000;
+    var ranges = [];
+    var run = null;
+    for (var t = domain.start; t < domain.end; t += h) {
+      var ok = true;
+      for (var i = 0; i < ids.length; i++) {
+        if (!fxCovered(ids[i], t)) { ok = false; break; }
+      }
+      if (ok && run == null) run = t;
+      if (!ok && run != null) {
+        ranges.push({ start: run, end: t });
+        run = null;
+      }
+    }
+    if (run != null) ranges.push({ start: run, end: domain.end });
+    return ranges;
+  }
+
+  function fxMoment() {
+    var ids = fxSelectedIds();
+    var domain = fxBounds(ids);
+    if (!domain) return null;
+    var h = 3600000;
+    var t = state.fx.time;
+    if (t == null || !isFinite(t)) t = Date.now();
+    if (t < domain.start) t = domain.start;
+    if (t >= domain.end) t = domain.end - h;
+    var index = Math.round((t - domain.start) / h);
+    if (index < 0) index = 0;
+    if (index > domain.hours - 1) index = domain.hours - 1;
+    t = domain.start + index * h;
+    return { t: t, domain: domain, index: index, ids: ids };
+  }
+
+  function fxClock(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-US', {
+      timeZone: TZ,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+
+  function fxSpanShort(a, b) {
+    var opt = { timeZone: TZ, hour: 'numeric', minute: '2-digit' };
+    var da = new Date(a);
+    var db = new Date(b);
+    var dayA = da.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+    var dayB = db.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+    var ta = da.toLocaleTimeString('en-US', opt);
+    var tb = db.toLocaleTimeString('en-US', opt);
+    if (dayA === dayB) return dayA + ', ' + ta + ' to ' + tb;
+    return dayA + ', ' + ta + ' to ' + dayB + ', ' + tb;
+  }
+
+  function fxWxPhrase(list) {
+    if (!Array.isArray(list)) return '';
+    var parts = [];
+    list.forEach(function (item) {
+      if (!item || !item.weather) return;
+      var bits = [];
+      if (item.coverage) bits.push(String(item.coverage).replace(/_/g, ' '));
+      if (item.intensity) bits.push(String(item.intensity).replace(/_/g, ' '));
+      bits.push(String(item.weather).replace(/_/g, ' '));
+      parts.push(bits.join(' '));
+    });
+    return parts.join('; ');
+  }
+
+  function fxFormat(kind, value) {
+    if (kind === 'wx') return fxWxPhrase(value);
+    if (value == null || value === '') return '';
+    var n = Number(value);
+    if (!isFinite(n) && kind !== 'raw') return '';
+    if (kind === 'temp') return fmtNum(n * 9 / 5 + 32) + ' °F';
+    if (kind === 'pct') return fmtNum(n) + '%';
+    if (kind === 'spd') return fmtNum(n * 0.621371) + ' mph';
+    if (kind === 'dir') return fmtNum(n) + '° ' + compass(n);
+    if (kind === 'len') {
+      var inches = fmtInches(n / 25.4);
+      return inches == null ? '' : inches + ' in';
+    }
+    if (kind === 'vis') return fmtNum(n / 1609.344) + ' mi';
+    if (kind === 'ft') return fmtNum(n * 3.28084) + ' ft';
+    return String(value);
+  }
+
+  function fxValueLine(id, t) {
+    var el = state.fx.elements[id];
+    var hit = fxAt(id, t);
+    if (!hit) return el.name + ': no value at this hour';
+    return el.name + ': ' + fxFormat(el.kind, hit.value) + ' (' + fxSpanShort(hit.start, hit.end) + ')';
+  }
+
+  function fxSharedText(ids, t, domain) {
+    if (ids.length < 2) return 'One element is checked. The bar is the hours NWS published for it.';
+    var ranges = fxCommonRanges(ids, domain);
+    if (!ranges.length) return 'No shared stretch. The short-range elements end first. Uncheck them under Options if you want a longer overlap.';
+    var inside = false;
+    var desc = ranges.map(function (r) {
+      if (t >= r.start && t < r.end) inside = true;
+      return fxSpanShort(r.start, r.end);
+    }).join('; ');
+    if (inside) return 'Shared by every checked element: ' + desc + '.';
+    return 'Shared coverage is ' + desc + '. This hour is outside that stretch.';
+  }
+
+  function fxPct(domain, t) {
+    var span = domain.end - domain.start;
+    if (span <= 0) return 0;
+    var x = (t - domain.start) / span * 100;
+    if (x < 0) x = 0;
+    if (x > 100) x = 100;
+    return x;
+  }
+
+  function fxSegs(ranges, domain, cls) {
+    var span = domain.end - domain.start;
+    if (span <= 0) return '';
+    return ranges.map(function (r) {
+      var a = Math.max(r.start, domain.start);
+      var b = Math.min(r.end, domain.end);
+      if (b <= a) return '';
+      var left = (a - domain.start) / span * 100;
+      var width = (b - a) / span * 100;
+      if (width < 0.5) width = 0.5;
+      return '<i class="' + cls + '" style="left:' + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%;"></i>';
+    }).join('');
+  }
+
+  function fxBarsHtml(domain, ids, t) {
+    var play = '<b class="wx-fx-play" style="left:' + fxPct(domain, t).toFixed(2) + '%;"></b>';
+    var html = '';
+    if (ids.length > 1) {
+      html += '<div class="wx-fx-row">Shared</div><div class="wx-fx-track">'
+        + fxSegs(fxCommonRanges(ids, domain), domain, 'wx-fx-seg wx-fx-seg-on') + play + '</div>';
+    }
+    ids.forEach(function (id) {
+      var el = state.fx.elements[id];
+      html += '<div class="wx-fx-row">' + esc(el.name) + '</div><div class="wx-fx-track">'
+        + fxSegs(fxMerge(el.intervals), domain, 'wx-fx-seg') + play + '</div>';
+    });
+    return html;
+  }
+
+  function fxSliderBlock() {
+    if (!state.on['nws-fx']) {
+      return '<div class="wx-sec">Forecast time</div><p class="wx-help">Turn on Grid forecast under Options. The radar clock does not move this.</p>';
+    }
+    if (!state.fx || !state.fx.order || !state.fx.order.length) {
+      return '<div class="wx-sec">Forecast time</div><p class="wx-help">Click the map to load a cell. The slider then covers whatever range the checked elements have.</p>';
+    }
+    var m = fxMoment();
+    if (!m) {
+      return '<div class="wx-sec">Forecast time</div><p class="wx-help">Check at least one element under Options.</p>';
+    }
+    return '<div class="wx-sec">Forecast time</div>'
+      + '<div id="wx-fx-label" class="wx-time">' + esc(fxClock(m.t)) + '</div>'
+      + rangeHtml('wx-fx-time', 0, Math.max(0, m.domain.hours - 1), 1, m.index)
+      + '<div class="wx-transport"><button type="button" id="wx-fx-now">Now</button></div>'
+      + '<p id="wx-fx-shared" class="wx-help">' + esc(fxSharedText(m.ids, m.t, m.domain)) + '</p>'
+      + fxBarsHtml(m.domain, m.ids, m.t);
+  }
+
+  function fxSettingsHtml() {
+    return fxSliderBlock();
+  }
+
+  function fxOptionsExtra() {
+    if (!state.on['nws-fx']) return '';
+    if (!state.fx || !state.fx.order || !state.fx.order.length) {
+      return '<p class="wx-help">Click the map. Elements that have data in that cell show up here. Each one starts checked.</p>';
+    }
+    var html = '<p class="wx-help">Checked elements are on the forecast slider and in Results. Uncheck a short-range one if you want a longer shared stretch.</p>';
+    state.fx.order.forEach(function (id) {
+      var el = state.fx.elements[id];
+      html += '<label class="layer-item wx-fx-el"><input type="checkbox" data-fxel="' + esc(id) + '"'
+        + (fxOn(id) ? ' checked' : '') + '><span>' + esc(el.name) + '</span></label>';
+    });
+    return html;
+  }
+
+  function clearFxShapes() {
+    var map = window.map;
+    if (!map) return;
+    if (state.fxZoneLayer) { map.removeLayer(state.fxZoneLayer); state.fxZoneLayer = null; }
+    if (state.fxCellLayer) { map.removeLayer(state.fxCellLayer); state.fxCellLayer = null; }
+  }
+
+  function fxShape(geom, style) {
+    var map = window.map;
+    if (!map || !geom || !window.L) return null;
+    ensurePane();
+    return L.geoJSON({ type: 'Feature', properties: {}, geometry: geom }, {
+      pane: 'wxZonePane',
+      interactive: false,
+      style: style
+    }).addTo(map);
+  }
+
+  function drawFxShapes() {
+    clearFxShapes();
+    if (!state.on['nws-fx'] || !state.fx) return;
+    state.fxZoneLayer = fxShape(state.fx.zone, {
+      color: '#808080', weight: 2, dashArray: '6 4',
+      fillColor: '#113d43', fillOpacity: 0.05
+    });
+    state.fxCellLayer = fxShape(state.fx.cell, {
+      color: '#113d43', weight: 3,
+      fillColor: '#f5f4ea', fillOpacity: 0.5
+    });
+  }
+
+  function fxGet(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    });
+  }
+
+  function loadForecast(lat, lon) {
+    if (!state.fx) return;
+    var token = ++state.fx.token;
+    state.fx.loading = true;
+    state.fx.error = '';
+    state.fx.textError = '';
+    state.fx.zoneError = '';
+    state.fx.at = { lat: lat, lon: lon };
+    state.fx.cell = null;
+    state.fx.zone = null;
+    clearFxShapes();
+    delete state.errors['nws-fx'];
+    if (weatherOpen() && (state.view === 'results' || state.view === 'options')) renderIfWeather();
+    fxGet('https://api.weather.gov/points/' + Number(lat).toFixed(4) + ',' + Number(lon).toFixed(4)).then(function (pt) {
+      if (token !== state.fx.token) return null;
+      var props = (pt && pt.properties) || {};
+      state.fx.gridId = props.gridId || '';
+      state.fx.gridX = props.gridX;
+      state.fx.gridY = props.gridY;
+      if (!props.forecastGridData) throw new Error('no grid');
+      return Promise.all([
+        fxGet(props.forecastGridData),
+        props.forecastZone ? fxGet(props.forecastZone).catch(function () { return null; }) : Promise.resolve(null),
+        props.forecast ? fxGet(props.forecast).catch(function () { return null; }) : Promise.resolve(null),
+        props.forecastOffice ? fxGet(props.forecastOffice).catch(function () { return null; }) : Promise.resolve(null)
+      ]);
+    }).then(function (pack) {
+      if (!pack || token !== state.fx.token) return;
+      var grid = pack[0];
+      var zone = pack[1];
+      var text = pack[2];
+      var office = pack[3];
+      var parsed = fxParseGrid((grid && grid.properties) || {});
+      state.fx.loading = false;
+      state.fx.elements = parsed.elements;
+      state.fx.order = parsed.order;
+      state.fx.updated = parsed.updated;
+      state.fx.cell = grid && grid.geometry ? grid.geometry : null;
+      state.fx.zone = zone && zone.geometry ? zone.geometry : null;
+      state.fx.zoneName = zone && zone.properties ? (zone.properties.name || '') : '';
+      state.fx.zoneId = zone && zone.properties ? (zone.properties.id || '') : '';
+      state.fx.office = office && office.name ? office.name : '';
+      state.fx.periods = fxParsePeriods(text);
+      state.fx.zoneError = state.fx.zone ? '' : 'The forecast zone outline did not load.';
+      state.fx.textError = state.fx.periods.length ? '' : 'The written forecast did not load. The grid values are still here.';
+      if (state.fx.time == null) state.fx.time = Date.now();
+      drawFxShapes();
+      if (weatherOpen()) renderIfWeather();
+    }).catch(function () {
+      if (token !== state.fx.token) return;
+      state.fx.loading = false;
+      state.fx.error = 'The NWS grid did not load. Nothing else was turned on. Click the map again.';
+      state.fx.elements = {};
+      state.fx.order = [];
+      state.fx.periods = [];
+      state.fx.cell = null;
+      state.fx.zone = null;
+      clearFxShapes();
+      state.errors['nws-fx'] = state.fx.error;
+      if (weatherOpen()) renderIfWeather();
+    });
+  }
+
+  function paintFxValues() {
+    var m = fxMoment();
+    if (!m) return;
+    var lab = document.getElementById('wx-fx-label');
+    if (lab) lab.textContent = fxClock(m.t);
+    var shared = document.getElementById('wx-fx-shared');
+    if (shared) shared.textContent = fxSharedText(m.ids, m.t, m.domain);
+    var pct = fxPct(m.domain, m.t).toFixed(2) + '%';
+    var plays = document.querySelectorAll('.wx-fx-play');
+    for (var i = 0; i < plays.length; i++) plays[i].style.left = pct;
+    var missed = [];
+    m.ids.forEach(function (id) {
+      var node = document.getElementById('wx-fx-val-' + id);
+      if (node) node.textContent = fxValueLine(id, m.t);
+      if (!fxAt(id, m.t)) missed.push(state.fx.elements[id].name);
+    });
+    var miss = document.getElementById('wx-fx-miss');
+    if (miss) miss.textContent = missed.length ? ('No value at this hour: ' + missed.join(', ') + '.') : '';
+    var periods = document.querySelectorAll('[data-fx-period]');
+    for (var p = 0; p < periods.length; p++) {
+      var per = state.fx.periods[+periods[p].getAttribute('data-fx-period')];
+      if (per && m.t >= per.start && m.t < per.end) periods[p].classList.add('wx-fx-period-on');
+      else periods[p].classList.remove('wx-fx-period-on');
+    }
+  }
+
+  function fxJumpNow() {
+    if (!state.fx) return;
+    state.fx.time = Date.now();
+    if (state.view === 'settings') renderSettings();
+    else if (state.view === 'results') renderResults();
+  }
+
+  function bindFxControls() {
+    var slider = document.getElementById('wx-fx-time');
+    if (slider) slider.oninput = function () {
+      var m = fxMoment();
+      if (!m) return;
+      state.fx.time = m.domain.start + (+slider.value) * 3600000;
+      paintFxValues();
+    };
+    var now = document.getElementById('wx-fx-now');
+    if (now) now.onclick = fxJumpNow;
+  }
+
+  function forecastResultsHtml() {
+    var html = '<div id="wx-forecast"><div class="wx-sec">Grid forecast</div>';
+    if (!state.on || !state.on['nws-fx']) {
+      return html + '<p class="wx-help">Turn on Grid forecast under Options. Click the map. The zone and the cell draw on the map. No pin.</p></div>';
+    }
+    if (!state.fx || !state.fx.at) {
+      return html + '<p class="wx-help">Click the map. One click loads the grid cell, the forecast zone, the values, and the written forecast.</p></div>';
+    }
+    html += row('Clicked', Number(state.fx.at.lat).toFixed(4) + ', ' + Number(state.fx.at.lon).toFixed(4));
+    if (state.fx.loading) return html + '<p class="wx-help">Loading the NWS grid…</p></div>';
+    if (state.fx.error) return html + '<p class="wx-err">' + esc(state.fx.error) + '</p></div>';
+    if (state.fx.office || state.fx.gridId) {
+      html += row('Office', (state.fx.office || 'NWS') + (state.fx.gridId ? ' (' + state.fx.gridId + ')' : ''));
+    }
+    if (state.fx.gridId) html += row('Grid', state.fx.gridId + ' ' + state.fx.gridX + ', ' + state.fx.gridY);
+    if (state.fx.zoneName || state.fx.zoneId) {
+      html += row('Zone', (state.fx.zoneName || 'Forecast zone') + (state.fx.zoneId ? ' (' + state.fx.zoneId + ')' : ''));
+    }
+    if (state.fx.updated) {
+      var up = Date.parse(state.fx.updated);
+      if (isFinite(up)) html += row('Grid updated', fxClock(up));
+    }
+    html += '<p class="wx-help">Dashed outline: forecast zone. Filled box: grid cell these numbers belong to. Zoom in if the cell is hard to see. Wind direction is where the wind comes from.</p>';
+    if (state.fx.zoneError) html += '<p class="wx-err">' + esc(state.fx.zoneError) + '</p>';
+    html += fxSliderBlock();
+    var m = fxMoment();
+    if (!m) {
+      html += '<p class="wx-help">Check at least one element under Options.</p>';
+    } else {
+      var missed = [];
+      m.ids.forEach(function (id) {
+        html += '<div class="cs-boring-row" id="wx-fx-val-' + id + '">' + esc(fxValueLine(id, m.t)) + '</div>';
+        if (!fxAt(id, m.t)) missed.push(state.fx.elements[id].name);
+      });
+      html += '<p id="wx-fx-miss" class="wx-help">' + (missed.length ? esc('No value at this hour: ' + missed.join(', ') + '.') : '') + '</p>';
+    }
+    html += '<div class="wx-sec">Written forecast</div>';
+    if (!state.fx.periods.length) {
+      html += '<p class="wx-help">' + esc(state.fx.textError || 'No written forecast was returned for this cell.') + '</p>';
+    }
+    state.fx.periods.forEach(function (p, i) {
+      var on = m && m.t >= p.start && m.t < p.end;
+      html += '<div class="wx-fx-period' + (on ? ' wx-fx-period-on' : '') + '" data-fx-period="' + i + '">';
+      html += '<strong>' + esc(p.name) + '</strong>';
+      if (p.temp != null && p.temp !== '') html += ' ' + esc(String(p.temp) + '°' + (p.unit || 'F'));
+      if (p.wind) html += ' · ' + esc(p.wind);
+      if (p.pop != null && p.pop !== '') html += ' · ' + esc(String(p.pop)) + '% precip';
+      html += '<div class="wx-help">' + esc(fxSpanShort(p.start, p.end)) + '</div>';
+      if (p.short && p.short !== p.detail) html += '<div class="wx-help">' + esc(p.short) + '</div>';
+      if (p.detail) html += '<p class="wx-help">' + esc(p.detail) + '</p>';
+      html += '</div>';
+    });
+    return html + '</div>';
+  }
+
   function renderResults() {
     stopCamMedia();
     state.view = 'results';
@@ -1800,12 +2429,15 @@
         + row('Indiana', clk.local)
         + row('Age', clk.age);
     } else if (on.length) {
-      html += '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
+      html += state.on['nws-fx'] && !hasTimed()
+        ? '<p class="wx-help">Radar time starts when a layer with a history is on. Forecast time is the slider below.</p>'
+        : '<p class="wx-help">The layers that are on show the latest picture. They do not have a time history.</p>';
     }
 
-    if (state.focus === 'alert') html += alertResultsHtml() + cameraResultsHtml() + stationResultsHtml();
-    else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + alertResultsHtml();
-    else html += cameraResultsHtml() + stationResultsHtml() + alertResultsHtml();
+    if (state.focus === 'forecast') html += forecastResultsHtml() + alertResultsHtml() + cameraResultsHtml() + stationResultsHtml();
+    else if (state.focus === 'alert') html += alertResultsHtml() + forecastResultsHtml() + cameraResultsHtml() + stationResultsHtml();
+    else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + alertResultsHtml() + forecastResultsHtml();
+    else html += cameraResultsHtml() + stationResultsHtml() + alertResultsHtml() + forecastResultsHtml();
 
     html += '<div class="wx-sec">Coming soon</div>'
       + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
@@ -1814,6 +2446,7 @@
     sidebar.innerHTML = html;
     bindCameraResults();
     bindAlertNav();
+    bindFxControls();
   }
 
   function row(label, value) {
@@ -1823,21 +2456,28 @@
   function onWeatherMapClick(ev) {
     // Weather mode still blocks geology identify. No pin.
     // Station and camera clicks stop on the marker and never get here.
-    if (!state.on['nws-warn']) return;
+    var wantFx = !!state.on['nws-fx'];
+    var wantAlert = !!state.on['nws-warn'];
+    if (!wantFx && !wantAlert) return;
     var ll = ev && ev.latlng;
     if (!ll) return;
     var lat = Number(ll.lat);
     var lon = Number(ll.lng);
     if (!isFinite(lat) || !isFinite(lon)) return;
-    state.alertAt = { lat: lat, lon: lon };
-    state.alertLoading = true;
-    state.alertError = '';
-    state.alerts = [];
-    state.alertIndex = 0;
-    state.focus = 'alert';
     state.view = 'results';
+    if (wantAlert) {
+      state.alertAt = { lat: lat, lon: lon };
+      state.alertLoading = true;
+      state.alertError = '';
+      state.alerts = [];
+      state.alertIndex = 0;
+    }
+    if (wantFx) state.focus = 'forecast';
+    else state.focus = 'alert';
+    if (wantFx) loadForecast(lat, lon);
+    else renderResults();
+    if (!wantAlert) return;
     var token = ++state.alertToken;
-    renderResults();
     var url = 'https://api.weather.gov/alerts/active?point=' + lat.toFixed(4) + ',' + lon.toFixed(4);
     fetch(url).then(function (r) {
       if (!r.ok) throw new Error('NWS ' + r.status);
@@ -1959,6 +2599,15 @@
     state.alertLoading = false;
     state.alertError = '';
     state.alertToken = (state.alertToken || 0) + 1;
+    var fxToken = ((state.fx && state.fx.token) || 0) + 1;
+    state.fxPick = {};
+    state.fx = {
+      loading: false, error: '', token: fxToken, at: null, time: null,
+      gridId: '', gridX: null, gridY: null, office: '', updated: '',
+      zoneName: '', zoneId: '', zoneError: '', cell: null, zone: null,
+      elements: {}, order: [], periods: [], textError: ''
+    };
+    clearFxShapes();
     stopCamMedia();
     if (state.marker && window.map) window.map.removeLayer(state.marker);
     state.marker = null;
@@ -2050,6 +2699,14 @@
       + '.wx-cam-actions button,.wx-cam-actions a{font:12px Tahoma,Geneva,sans-serif;padding:3px 7px;background:#f5f4ea;border:1px solid #808080;border-radius:4px;color:#113d43;text-decoration:none;cursor:pointer;}'
       + '.wx-alert-title{font:bold 13px Tahoma,Geneva,sans-serif;color:#113d43;margin:6px 0 2px;line-height:1.3;}'
       + '.wx-areas{font-size:12px;color:#222;margin:2px 0 0;line-height:1.4;}'
+      + '.wx-fx-el{margin-left:16px;}'
+      + '.wx-fx-row{font-size:10px;color:#333;margin-top:4px;}'
+      + '.wx-fx-track{position:relative;display:block;height:10px;background:#fff;border:1px solid #808080;margin:2px 0 6px;}'
+      + '.wx-fx-seg{position:absolute;top:0;bottom:0;display:block;background:#808080;}'
+      + '.wx-fx-seg-on{background:#113d43;}'
+      + '.wx-fx-play{position:absolute;top:-3px;bottom:-3px;width:2px;background:#111;margin-left:-1px;box-shadow:0 0 0 1px #fff;}'
+      + '.wx-fx-period{border-top:1px solid #ddd;padding:4px 0;}'
+      + '.wx-fx-period-on{background:#f5f4ea;border:1px solid #113d43;padding:4px;}'
       + '.wx-raw{white-space:pre-wrap;word-break:break-word;font:11px Consolas,Menlo,monospace;background:#f5f4ea;border:1px solid #ccc;padding:4px;margin:4px 0 0;}';
     var style = document.createElement('style');
     style.id = 'wx-style';
