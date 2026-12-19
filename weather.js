@@ -107,7 +107,7 @@
     {
       id: 'nws-fx', service: 'NWS', menu: 6, kind: 'forecast', clock: 'now',
       name: 'Grid forecast',
-      about: 'The National Weather Service grid for the cell you click, and the written day and night forecast for that spot. The dashed outline is the forecast zone. The smaller box is the grid cell the numbers belong to. Choose which grid elements to read here. Forecast time is its own slider, separate from the radar clock. It walks the hours the checked elements actually cover. A value is shown only where one was published, and the hours it covers are written next to it. Nothing is filled in. The written forecast is the full wording.',
+      about: 'The National Weather Service grid for the cell you click, and the written day and night forecast for that spot. The dashed outline is the forecast zone. The smaller box is the grid cell the numbers belong to. A small card sits on the cell and follows the forecast slider. White on that bar is day and black is night, from sunrise and sunset at the point you clicked. The card is the only callout on the map. The full record stays in the side pane. Choose which grid elements to read here. Forecast time is its own slider, separate from the radar clock. It walks the hours the checked elements actually cover. A value is shown only where one was published, and the hours it covers are written next to it. Nothing is filled in. The written forecast is the full wording.',
       attribution: 'NWS National Digital Forecast Database'
     },
     {
@@ -236,12 +236,13 @@
   state.fxPick = state.fxPick || {};
   state.fx = {
     loading: false, error: '', token: 0, at: null, time: null,
-    gridId: '', gridX: null, gridY: null, office: '', updated: '',
+    gridId: '', gridX: null, gridY: null, office: '', updated: '', timeZone: '',
     zoneName: '', zoneId: '', zoneError: '', cell: null, zone: null,
-    elements: {}, order: [], periods: [], textError: ''
+    elements: {}, order: [], periods: [], textError: '', callLL: null, callKey: ''
   };
   state.fxZoneLayer = null;
   state.fxCellLayer = null;
+  state.fxCallEl = null;
   state.packs = {};
   state.camPacks = {};
   state.hls = null;
@@ -605,7 +606,7 @@
     if (state.on['iem-echo']) parts.push('<div>Echo tops: color is storm height, not rainfall.</div>');
     if (state.on['iem-hour'] || state.on['iem-storm']) parts.push('<div>Rainfall layers: color is estimated inches.</div>');
     if (state.on['nws-warn']) parts.push('<div>Outlines are NWS watches and warnings in effect now. Click one for the full statement.</div>');
-    if (state.on['nws-fx']) parts.push('<div>Dashed line: forecast zone. Smaller box: the grid cell the numbers belong to. Zoom in to see the cell.</div>');
+    if (state.on['nws-fx']) parts.push('<div>Dashed line: forecast zone. Smaller box: the grid cell. The card on the cell follows the forecast slider. White is day, black is night.</div>');
     if (stationsOn()) {
       parts.push('<div style="margin-top:4px;">Station temperature</div>');
       parts.push('<div style="display:flex;height:10px;border:1px solid #666;">'
@@ -881,6 +882,7 @@
       el.onchange = function () {
         state.fxPick[el.getAttribute('data-fxel')] = !!el.checked;
         save();
+        paintFxValues();
       };
     });
   }
@@ -1020,6 +1022,7 @@
 
     paintLiveReadout();
     bindFxControls();
+    paintFxValues();
   }
 
   function fmtNum(v) {
@@ -2199,11 +2202,316 @@
     return html;
   }
 
+  function fxTz() {
+    return (state.fx && state.fx.timeZone) || TZ;
+  }
+
+  function tzParts(ms, tz) {
+    var o = { year: 0, month: 0, day: 0, hour: 0, minute: 0, second: 0 };
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(new Date(ms)).forEach(function (p) {
+      if (p.type in o) o[p.type] = +p.value;
+    });
+    if (o.hour === 24) o.hour = 0;
+    return o;
+  }
+
+  function tzOffsetMs(ms, tz) {
+    var p = tzParts(ms, tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+  }
+
+  function tzMidnight(ms, tz) {
+    var p = tzParts(ms, tz);
+    var guess = Date.UTC(p.year, p.month - 1, p.day, 0, 0, 0);
+    var off = tzOffsetMs(guess, tz);
+    var midnight = guess - off;
+    var off2 = tzOffsetMs(midnight, tz);
+    if (off2 !== off) midnight = guess - off2;
+    return midnight;
+  }
+
+  function sunTimes(lat, lon, date) {
+    var rad = Math.PI / 180;
+    var dayMs = 86400000;
+    var J1970 = 2440588;
+    var J2000 = 2451545;
+    var e = rad * 23.4397;
+    function toDays(d) { return d.valueOf() / dayMs - 0.5 + J1970 - J2000; }
+    function fromJulian(j) { return (j + 0.5 - J1970) * dayMs; }
+    var lw = rad * -lon;
+    var phi = rad * lat;
+    var d = toDays(date);
+    var n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+    var ds = 0.0009 + lw / (2 * Math.PI) + n;
+    var M = rad * (357.5291 + 0.98560028 * ds);
+    var C = rad * (1.9148 * Math.sin(M) + 0.0200 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    var L = M + C + rad * 102.9372 + Math.PI;
+    var dec = Math.asin(Math.sin(L) * Math.sin(e));
+    var Jnoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+    var h0 = -0.833 * rad;
+    var cosH = (Math.sin(h0) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+    if (cosH > 1 || cosH < -1) return null;
+    var w = Math.acos(cosH);
+    return {
+      rise: fromJulian(Jnoon - w / (2 * Math.PI)),
+      set: fromJulian(Jnoon + w / (2 * Math.PI))
+    };
+  }
+
+  function fxSunBands(domain, lat, lon, tz) {
+    var bands = [];
+    var cursor = tzMidnight(domain.start, tz);
+    var guard = 0;
+    while (cursor < domain.end && guard < 20) {
+      guard++;
+      var next = tzMidnight(cursor + 36 * 3600000, tz);
+      if (!(next > cursor)) break;
+      var sun = sunTimes(lat, lon, new Date(cursor + 12 * 3600000));
+      if (!sun || !(sun.set > sun.rise)) {
+        bands.push({ start: cursor, end: next, day: false });
+      } else {
+        if (sun.rise > cursor) bands.push({ start: cursor, end: Math.min(sun.rise, next), day: false });
+        if (sun.set > sun.rise) bands.push({ start: Math.max(sun.rise, cursor), end: Math.min(sun.set, next), day: true });
+        if (next > sun.set) bands.push({ start: Math.max(sun.set, cursor), end: next, day: false });
+      }
+      cursor = next;
+    }
+    return bands;
+  }
+
+  function fxIsDay(bands, t) {
+    for (var i = 0; i < bands.length; i++) {
+      if (t >= bands[i].start && t < bands[i].end) return !!bands[i].day;
+    }
+    return false;
+  }
+
+  function fxCallSegs(bands, domain) {
+    var span = domain.end - domain.start;
+    if (span <= 0) return '';
+    return bands.map(function (b) {
+      var a = Math.max(b.start, domain.start);
+      var c = Math.min(b.end, domain.end);
+      if (c <= a) return '';
+      var left = (a - domain.start) / span * 100;
+      var width = (c - a) / span * 100;
+      if (width < 0.4) width = 0.4;
+      return '<i class="wx-call-seg ' + (b.day ? 'wx-call-day' : 'wx-call-night') + '" style="left:'
+        + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%;"></i>';
+    }).join('');
+  }
+
+  function fxCallMoment() {
+    var m = fxMoment();
+    if (m) return m;
+    if (!state.fx || !state.fx.order || !state.fx.order.length) return null;
+    var ids = state.fx.order.slice();
+    var domain = fxBounds(ids);
+    if (!domain) return null;
+    var h = 3600000;
+    var t = state.fx.time;
+    if (t == null || !isFinite(t)) t = Date.now();
+    if (t < domain.start) t = domain.start;
+    if (t >= domain.end) t = domain.end - h;
+    var index = Math.round((t - domain.start) / h);
+    if (index < 0) index = 0;
+    if (index > domain.hours - 1) index = domain.hours - 1;
+    t = domain.start + index * h;
+    return { t: t, domain: domain, index: index, ids: ids };
+  }
+
+  function fxGeomCenter(geom) {
+    if (!geom || !window.L) return null;
+    try {
+      var b = L.geoJSON({ type: 'Feature', properties: {}, geometry: geom }).getBounds();
+      if (!b || !b.isValid()) return null;
+      return b.getCenter();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function fxHit(id, t) {
+    if (!state.fx || !state.fx.elements || !state.fx.elements[id]) return null;
+    return fxAt(id, t);
+  }
+
+  function fxDurTag(hit) {
+    if (!hit) return '';
+    var h = (hit.end - hit.start) / 3600000;
+    if (!(h > 1.25)) return '';
+    var n = Math.abs(h - Math.round(h)) < 0.05 ? String(Math.round(h)) : String(Math.round(h * 10) / 10);
+    return ' / ' + n + ' h';
+  }
+
+  function ensureCallout() {
+    var map = window.map;
+    if (!map) return null;
+    if (state.fxCallEl) return state.fxCallEl;
+    var el = document.createElement('div');
+    el.id = 'wx-call';
+    el.className = 'wx-call';
+    el.innerHTML = '<div class="wx-call-kicker">Forecast</div>'
+      + '<div class="wx-call-time" id="wx-call-time"></div>'
+      + '<div class="wx-call-dnrow"><b id="wx-call-dn">Day</b><span class="wx-call-bar" id="wx-call-bar"></span></div>'
+      + '<div class="wx-call-temp"><b id="wx-call-temp"></b><span class="wx-call-h" id="wx-call-hi"></span><span class="wx-call-l" id="wx-call-lo"></span></div>'
+      + '<div class="wx-call-line" id="wx-call-feel"></div>'
+      + '<div class="wx-call-line" id="wx-call-wind"></div>'
+      + '<div class="wx-call-line" id="wx-call-wx"></div>'
+      + '<div class="wx-call-line" id="wx-call-pop"></div>'
+      + '<div class="wx-call-line" id="wx-call-amt"></div>'
+      + '<i class="wx-call-tip" id="wx-call-tip"></i>';
+    map.getContainer().appendChild(el);
+    if (window.L && L.DomEvent) {
+      L.DomEvent.disableClickPropagation(el);
+      L.DomEvent.disableScrollPropagation(el);
+    }
+    state.fxCallEl = el;
+    return el;
+  }
+
+  function removeCallout() {
+    if (state.fxCallEl && state.fxCallEl.parentNode) state.fxCallEl.parentNode.removeChild(state.fxCallEl);
+    state.fxCallEl = null;
+    if (state.fx) {
+      state.fx.callKey = '';
+      state.fx.callLL = null;
+    }
+  }
+
+  function placeCallout() {
+    var map = window.map;
+    var el = state.fxCallEl;
+    if (!map || !el) return;
+    if (!state.on['nws-fx'] || !state.fx || !state.fx.callLL) {
+      el.style.display = 'none';
+      return;
+    }
+    var pt = map.latLngToContainerPoint(state.fx.callLL);
+    var size = map.getSize();
+    if (pt.x < -30 || pt.y < -30 || pt.x > size.x + 30 || pt.y > size.y + 30) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    var w = el.offsetWidth || 214;
+    var h = el.offsetHeight || 160;
+    var flip = pt.y - h - 10 < 8;
+    var x = Math.round(pt.x - w / 2);
+    var y = flip ? Math.round(pt.y + 10) : Math.round(pt.y - h - 10);
+    if (x < 4) x = 4;
+    if (x + w > size.x - 4) x = Math.max(4, size.x - w - 4);
+    if (y < 4) y = 4;
+    if (y + h > size.y - 4) y = Math.max(4, size.y - h - 4);
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.classList.toggle('wx-call-flip', flip);
+    var tip = document.getElementById('wx-call-tip');
+    if (!tip) return;
+    var tipX = pt.x - x;
+    if (tipX < 12) tipX = 12;
+    if (tipX > w - 12) tipX = w - 12;
+    tip.style.left = Math.round(tipX) + 'px';
+    if (flip) {
+      tip.style.top = '-7px';
+      tip.style.bottom = 'auto';
+      tip.style.borderTop = 'none';
+      tip.style.borderBottom = '7px solid #808080';
+    } else {
+      tip.style.bottom = '-7px';
+      tip.style.top = 'auto';
+      tip.style.borderBottom = 'none';
+      tip.style.borderTop = '7px solid #808080';
+    }
+  }
+
+  function paintCallBar(m) {
+    var bar = document.getElementById('wx-call-bar');
+    var word = document.getElementById('wx-call-dn');
+    if (!bar || !state.fx || !state.fx.at) return;
+    var key = m.domain.start + ':' + m.domain.end + ':' + Number(state.fx.at.lat).toFixed(4) + ':' + Number(state.fx.at.lon).toFixed(4);
+    if (state.fx.callKey !== key) {
+      state.fx.callKey = key;
+      state.fx.callBands = fxSunBands(m.domain, state.fx.at.lat, state.fx.at.lon, fxTz());
+      bar.innerHTML = fxCallSegs(state.fx.callBands, m.domain) + '<i id="wx-call-play" class="wx-call-play"></i>';
+    }
+    var play = document.getElementById('wx-call-play');
+    if (play) play.style.left = fxPct(m.domain, m.t).toFixed(2) + '%';
+    var day = fxIsDay(state.fx.callBands || [], m.t);
+    if (word) {
+      word.textContent = day ? 'Day' : 'Night';
+      word.className = day ? '' : 'wx-call-nightword';
+    }
+  }
+
+  function paintCallout() {
+    if (!state.fxCallEl || !state.on || !state.on['nws-fx']) return;
+    var m = fxCallMoment();
+    if (!m) return;
+    var t = m.t;
+    var time = document.getElementById('wx-call-time');
+    if (time) time.textContent = fxClock(t);
+    paintCallBar(m);
+    var tempHit = fxHit('temperature', t);
+    var temp = document.getElementById('wx-call-temp');
+    if (temp) temp.textContent = tempHit ? fxFormat('temp', tempHit.value) : '\u2014';
+    var hiHit = fxHit('maxTemperature', t);
+    var loHit = fxHit('minTemperature', t);
+    var hi = document.getElementById('wx-call-hi');
+    var lo = document.getElementById('wx-call-lo');
+    if (hi) hi.textContent = hiHit ? ('High ' + fxFormat('temp', hiHit.value)) : '';
+    if (lo) lo.textContent = loHit ? ('Low ' + fxFormat('temp', loHit.value)) : '';
+    var feelHit = fxHit('apparentTemperature', t);
+    var feel = document.getElementById('wx-call-feel');
+    if (feel) feel.textContent = 'Feels like ' + (feelHit ? fxFormat('temp', feelHit.value) : '\u2014');
+    var dirHit = fxHit('windDirection', t);
+    var spdHit = fxHit('windSpeed', t);
+    var gstHit = fxHit('windGust', t);
+    var wind = document.getElementById('wx-call-wind');
+    if (wind) {
+      var bits = [];
+      if (dirHit) bits.push(compass(dirHit.value));
+      if (spdHit) bits.push(fxFormat('spd', spdHit.value));
+      var line = bits.length ? bits.join(' ') : '\u2014';
+      if (gstHit && (!spdHit || Number(gstHit.value) > Number(spdHit.value))) {
+        line += (bits.length ? ', gust ' : 'gust ') + fxFormat('spd', gstHit.value);
+      }
+      wind.textContent = 'Wind ' + line;
+    }
+    var wxHit = fxHit('weather', t);
+    var wx = document.getElementById('wx-call-wx');
+    if (wx) {
+      var phrase = wxHit ? fxFormat('wx', wxHit.value) : '';
+      wx.textContent = phrase ? (phrase + fxDurTag(wxHit)) : '\u2014';
+    }
+    var popHit = fxHit('probabilityOfPrecipitation', t);
+    var pop = document.getElementById('wx-call-pop');
+    if (pop) pop.textContent = 'Chance of precip ' + (popHit ? (fxFormat('pct', popHit.value) + fxDurTag(popHit)) : '\u2014');
+    function amt(id, label) {
+      var hit = fxHit(id, t);
+      if (!hit) return label + ' \u2014';
+      return label + ' ' + fxFormat('len', hit.value) + fxDurTag(hit);
+    }
+    var amtEl = document.getElementById('wx-call-amt');
+    if (amtEl) {
+      amtEl.textContent = amt('quantitativePrecipitation', 'Rain')
+        + ' \u00b7 ' + amt('iceAccumulation', 'Ice')
+        + ' \u00b7 ' + amt('snowfallAmount', 'Snow');
+    }
+    placeCallout();
+  }
+
   function clearFxShapes() {
     var map = window.map;
-    if (!map) return;
-    if (state.fxZoneLayer) { map.removeLayer(state.fxZoneLayer); state.fxZoneLayer = null; }
-    if (state.fxCellLayer) { map.removeLayer(state.fxCellLayer); state.fxCellLayer = null; }
+    if (map) {
+      if (state.fxZoneLayer) { map.removeLayer(state.fxZoneLayer); state.fxZoneLayer = null; }
+      if (state.fxCellLayer) { map.removeLayer(state.fxCellLayer); state.fxCellLayer = null; }
+    }
+    removeCallout();
   }
 
   function fxShape(geom, style) {
@@ -2228,6 +2536,10 @@
       color: '#113d43', weight: 3,
       fillColor: '#f5f4ea', fillOpacity: 0.5
     });
+    state.fx.callLL = fxGeomCenter(state.fx.cell) || fxGeomCenter(state.fx.zone);
+    if (!state.fx.callLL) return;
+    ensureCallout();
+    paintFxValues();
   }
 
   function fxGet(url) {
@@ -2256,6 +2568,7 @@
       state.fx.gridId = props.gridId || '';
       state.fx.gridX = props.gridX;
       state.fx.gridY = props.gridY;
+      state.fx.timeZone = props.timeZone || TZ;
       if (!props.forecastGridData) throw new Error('no grid');
       return Promise.all([
         fxGet(props.forecastGridData),
@@ -2302,7 +2615,10 @@
 
   function paintFxValues() {
     var m = fxMoment();
-    if (!m) return;
+    if (!m) {
+      paintCallout();
+      return;
+    }
     var lab = document.getElementById('wx-fx-label');
     if (lab) lab.textContent = fxClock(m.t);
     var shared = document.getElementById('wx-fx-shared');
@@ -2324,6 +2640,7 @@
       if (per && m.t >= per.start && m.t < per.end) periods[p].classList.add('wx-fx-period-on');
       else periods[p].classList.remove('wx-fx-period-on');
     }
+    paintCallout();
   }
 
   function fxJumpNow() {
@@ -2367,7 +2684,7 @@
       var up = Date.parse(state.fx.updated);
       if (isFinite(up)) html += row('Grid updated', fxClock(up));
     }
-    html += '<p class="wx-help">Dashed outline: forecast zone. Filled box: grid cell these numbers belong to. Zoom in if the cell is hard to see. Wind direction is where the wind comes from.</p>';
+    html += '<p class="wx-help">Dashed outline: forecast zone. Filled box: grid cell these numbers belong to. Zoom in if the cell is hard to see. The card on the cell is the short read of this hour, and the only callout on the map. Wind direction is where the wind comes from.</p>';
     if (state.fx.zoneError) html += '<p class="wx-err">' + esc(state.fx.zoneError) + '</p>';
     html += fxSliderBlock();
     var m = fxMoment();
@@ -2447,6 +2764,7 @@
     bindCameraResults();
     bindAlertNav();
     bindFxControls();
+    paintFxValues();
   }
 
   function row(label, value) {
@@ -2603,9 +2921,9 @@
     state.fxPick = {};
     state.fx = {
       loading: false, error: '', token: fxToken, at: null, time: null,
-      gridId: '', gridX: null, gridY: null, office: '', updated: '',
+      gridId: '', gridX: null, gridY: null, office: '', updated: '', timeZone: '',
       zoneName: '', zoneId: '', zoneError: '', cell: null, zone: null,
-      elements: {}, order: [], periods: [], textError: ''
+      elements: {}, order: [], periods: [], textError: '', callLL: null, callKey: ''
     };
     clearFxShapes();
     stopCamMedia();
@@ -2647,7 +2965,9 @@
           }
         });
         if (any) restack();
+        placeCallout();
       });
+      window.map.on('move zoom resize', placeCallout);
     }
   }
 
@@ -2707,6 +3027,23 @@
       + '.wx-fx-play{position:absolute;top:-3px;bottom:-3px;width:2px;background:#111;margin-left:-1px;box-shadow:0 0 0 1px #fff;}'
       + '.wx-fx-period{border-top:1px solid #ddd;padding:4px 0;}'
       + '.wx-fx-period-on{background:#f5f4ea;border:1px solid #113d43;padding:4px;}'
+      + '.wx-call{position:absolute;z-index:800;width:214px;box-sizing:border-box;background:#f5f4ea;border:1px solid #808080;color:#222;font:11px/1.35 Tahoma,Geneva,sans-serif;padding:4px 7px 5px;box-shadow:1px 1px 4px rgba(0,0,0,.28);pointer-events:auto;}'
+      + '.wx-call-kicker{font-size:10px;font-weight:bold;color:#808080;letter-spacing:0;}'
+      + '.wx-call-time{font-weight:bold;color:#113d43;font-size:12px;}'
+      + '.wx-call-dnrow{display:flex;align-items:center;gap:6px;margin:3px 0 4px;}'
+      + '.wx-call-dnrow b{width:38px;font-size:12px;color:#113d43;}'
+      + '.wx-call-nightword{color:#222;}'
+      + '.wx-call-bar{position:relative;flex:1;height:12px;border:1px solid #808080;background:#111;}'
+      + '.wx-call-seg{position:absolute;top:0;bottom:0;display:block;}'
+      + '.wx-call-day{background:#fff;}'
+      + '.wx-call-night{background:#111;}'
+      + '.wx-call-play{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#113d43;box-shadow:0 0 0 1px #fff;z-index:2;}'
+      + '.wx-call-temp{margin:1px 0;}'
+      + '.wx-call-temp b{font-size:18px;line-height:1.1;color:#113d43;}'
+      + '.wx-call-h{color:#8a3412;font-weight:bold;margin-left:6px;}'
+      + '.wx-call-l{color:#2456b0;font-weight:bold;margin-left:6px;}'
+      + '.wx-call-line{color:#333;}'
+      + '.wx-call-tip{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;}'
       + '.wx-raw{white-space:pre-wrap;word-break:break-word;font:11px Consolas,Menlo,monospace;background:#f5f4ea;border:1px solid #ccc;padding:4px;margin:4px 0 0;}';
     var style = document.createElement('style');
     style.id = 'wx-style';

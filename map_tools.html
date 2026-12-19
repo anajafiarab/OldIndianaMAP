@@ -627,7 +627,7 @@ html, body {
     </div>
   </div>
 
-  
+
   <!-- Right-side tools (always visible) -->
   <div class="tool-right">
     <div class="tool-tab" id="identify-btn" title="Identify">
@@ -5073,11 +5073,14 @@ if (map.hasLayer(lidarHS)) {
  // sidebar content for adding layers   
     sidebar.innerHTML = `
       <h3>Add Content</h3>
+      <div style="font-weight:bold; margin:12px 0 4px;">Aerial Imagery</div>
+      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Earth Explorer (Coming Soon)</div>
+
       <div style="font-weight:bold; margin:8px 0 4px;">Boundaries</div> 
       <div class="basemap-item" data-add="counties">Indiana Counties</div>
       <div class="basemap-item" data-add="plss">PLSS Townships</div>
 
-          <div style="font-weight:bold; margin:12px 0 4px;">Elevation</div>
+      <div style="font-weight:bold; margin:12px 0 4px;">Elevation</div>
       <div class="basemap-item" data-add="lidarhs">Lidar Hillshade (2016-2020)</div>
       <div class="basemap-item" data-add="hillshade">World Hillshade (Esri)</div>
 
@@ -5092,6 +5095,7 @@ if (map.hasLayer(lidarHS)) {
       <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
 
       <div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
+      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Coming Soon</div>
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Geology</div>
@@ -5120,7 +5124,10 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="southbendEast">South Bend Quaternary East (2021)</div>
         <div class="basemap-item" data-add="southbendQ">South Bend Quaternary West (2021)</div>
 
-        <div style="font-weight:bold; margin:12px 0 4px;">Geology Overlays (250K Maps)</div>
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Bedrock Overlays (250K Maps)</div>
+        <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Coming Soon</div>
+
+        <div style="font-weight:bold; margin:12px 0 4px;">Geology Unconsolidated Overlays (250K Maps)</div>
         <div class="basemap-item" data-add="chicago250k">Chicago Unconsolidated (1970)</div>
         <div class="basemap-item" data-add="cincinnati250k">Cincinnati Unconsolidated (1972)</div>
         <div class="basemap-item" data-add="danville250k">Danville Unconsolidated (1966)</div>      
@@ -5138,7 +5145,6 @@ if (map.hasLayer(lidarHS)) {
         <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
         <div class="basemap-item" data-add="wells">IDNR Water Wells</div>
         <div class="basemap-item" data-add="unconsolidatedPSM">Unconsolidated Potentiometric Surface</div>
-
 
 
         <div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
