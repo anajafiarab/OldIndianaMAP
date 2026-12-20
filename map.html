@@ -5092,7 +5092,7 @@ if (map.hasLayer(lidarHS)) {
     sidebar.innerHTML = `
       <h3>Add Content</h3>
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Aerial Imagery</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Sources</summary>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Earth Explorer (link to AOI)</div>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">IHAPI Historical Aerials (IGWS)</div>
@@ -5100,7 +5100,7 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Boundaries</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">County GIS Portals</div>
   <div class="basemap-item" data-add="counties" style="margin-left:12px; font-size:12px;">Indiana Counties</div>
@@ -5108,14 +5108,14 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="lidarhs" style="margin-left:12px; font-size:12px;">Lidar Hillshade (2016-2020)</div>
   <div class="basemap-item" data-add="hillshade" style="margin-left:12px; font-size:12px;">World Hillshade (Esri)</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Engineering</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="boreholes" style="margin-left:12px; font-size:12px;">INDOT BoreRecords</div>
   <div class="basemap-item" data-add="cores" style="margin-left:12px; font-size:12px;">INDOT Pavement Cores</div>
@@ -5131,7 +5131,7 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Facilities</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Landfills & Waste Sites (IDEM)</div>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Dams & Levees (IDNR)</div>
@@ -5139,10 +5139,8 @@ if (map.hasLayer(lidarHS)) {
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Waterways / Streams (NHD)</div>
 </details>
 
-
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Geology</div>
-
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Statewide & Regional</summary>
   <div class="basemap-item" data-add="bedrock250" style="margin-left:12px; font-size:12px;">250K Bedrock Geology</div>
   <div class="basemap-item" data-add="bedrock" style="margin-left:12px; font-size:12px;">Bedrock Geology (MM48)</div>
@@ -5192,14 +5190,14 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Historical Maps</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="peat" style="margin-left:12px; font-size:12px;">Peat Resources (1978)</div>
   <div class="basemap-item" data-add="sanborn" style="margin-left:12px; font-size:12px;">Sanborn Fire Insurance Maps</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Hydrogeology</div>
-<details open style="margin:2px 0 4px 6px;">
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="hydrogeo" style="margin-left:12px; font-size:12px;">Hydrogeologic Settings</div>
   <div class="basemap-item" data-add="wells" style="margin-left:12px; font-size:12px;">IDNR Water Wells</div>
@@ -5207,16 +5205,20 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Soils</div>
-<details open style="margin:2px 0 4px 6px;">
+
+<details style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Soil Survey (SSURGO)</summary>
+  <div class="basemap-item" data-add="soils" style="margin-left:12px; font-size:12px;">SSURGO Soil Map Units</div>
+  <div style="margin-left:12px; font-size:11px; color:#666; margin-top:2px;">
+    Click a unit for Web Soil Survey link
+  </div>
+</details>
+
+<details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Engineering Soils Maps (JTRP)</summary>
   <div class="basemap-item" data-add="daviessEng" style="margin-left:12px; font-size:12px;">Daviess Co. Engineering Soils Map (1984)</div>
   <div class="basemap-item" data-add="daviessLoess" style="margin-left:12px; font-size:12px;">Daviess Co. Loess Thickness</div>
   <div style="margin-left:12px; font-size:12px; color:#888; font-style:italic;">Additional county maps coming soon</div>
-</details>
-
-<details style="margin:2px 0 4px 6px;">
-  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Other Soils Layers</summary>
-  <div class="basemap-item" data-add="soils" style="margin-left:12px; font-size:12px;">SSURGO Soil Map Units</div>
 </details>
 
          <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
