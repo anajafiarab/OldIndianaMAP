@@ -148,9 +148,9 @@
   ];
 
   var COMING = [
-    ['Base velocity', 'Wind toward or away from the radar. Not on this service in a form we can draw yet.'],
-    ['Citizen weather stations', 'The dense backyard stations. They are not in the airport or road lists. A free Synoptic token is what unlocks them.'],
-    ['USGS stream gages', 'A click will list discharge and gage height.']
+    { id: 'soon-vel', group: 'SOON', name: 'Base velocity', about: 'Wind toward or away from the radar. Not on this service in a form we can draw yet.' },
+    { id: 'soon-pws', group: 'STA', name: 'Citizen weather stations', about: 'The dense backyard stations. They are not in the airport or road lists. A free Synoptic token is what unlocks them.' },
+    { id: 'soon-usgs', group: 'SOON', name: 'USGS stream gages', about: 'A click will list discharge and gage height.' }
   ];
 
   var state = loadState();
@@ -835,6 +835,12 @@
         blurb: 'Official NWS maps from nowCOAST, plus the grid forecast. Base reflectivity is the radar mosaic. The forecast is not a picture. Turn it on and click the map.'
       };
     }
+    if (service === 'STA') {
+      return {
+        title: 'Stations',
+        blurb: 'Airport and road sensors are drawn from this list. The backyard stations are not, until a Synoptic token is added.'
+      };
+    }
     if (service === 'INDOT') {
       return {
         title: 'INDOT TrafficWise',
@@ -847,40 +853,71 @@
     };
   }
 
+  function optionGroup(p) {
+    if (p.kind === 'stations') return 'STA';
+    return p.service;
+  }
+
+  function aboutHtml(id, text) {
+    var open = state.aboutOpen && state.aboutOpen[id];
+    return '<p class="wx-about' + (open ? ' wx-about-on' : '') + '" id="wx-about-' + id + '">' + esc(text) + '</p>';
+  }
+
   function renderOptions() {
     state.view = 'options';
     save();
     setWeatherButton('radar-btn');
     var sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
+    if (!state.aboutOpen) state.aboutOpen = {};
 
     var html = '<h3>Options</h3>'
       + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
       + '<p class="wx-help">Turn layers on here. Opacity, the time slider, and playback are under Settings. '
-      + 'NWS and Iowa State (IEM) are separate pictures. If one does not answer, it stays failed. Pick the other yourself.</p>';
+      + 'NWS and Iowa State (IEM) are separate pictures. If one does not answer, it stays failed. Pick the other yourself. '
+      + 'Click a name to read what that layer is.</p>';
 
-    var lastService = '';
-    PRODUCTS.slice().sort(function (a, b) { return a.menu - b.menu; }).forEach(function (p) {
-      if (p.service !== lastService) {
-        lastService = p.service;
-        var head = serviceHead(p.service);
-        html += '<div class="wx-sec">' + esc(head.title) + '</div>';
-        html += '<p class="wx-help">' + esc(head.blurb) + '</p>';
-      }
-      html += '<div class="wx-card">'
-        + '<label class="layer-item"><input type="checkbox" data-wx="' + p.id + '"'
-        + (state.on[p.id] ? ' checked' : '') + '><span>' + esc(p.name) + '</span></label>'
-        + '<p class="wx-help">' + esc(p.about) + '</p>'
-        + '<p class="wx-err" data-wx-err="' + p.id + '">' + esc(state.errors[p.id] || '') + '</p>'
-        + (p.id === 'nws-fx' ? fxOptionsExtra() : '')
-        + '</div>';
+    var groups = ['NWS', 'IEM', 'STA', 'INDOT'];
+    var ordered = PRODUCTS.slice().sort(function (a, b) { return a.menu - b.menu; });
+    groups.forEach(function (service) {
+      var rows = ordered.filter(function (p) { return optionGroup(p) === service; });
+      var soon = COMING.filter(function (row) { return row.group === service; });
+      if (!rows.length && !soon.length) return;
+      var head = serviceHead(service);
+      html += '<div class="wx-sec">' + esc(head.title) + '</div>';
+      html += '<p class="wx-help">' + esc(head.blurb) + '</p>';
+      rows.forEach(function (p) {
+        html += '<div class="wx-card">'
+          + '<div class="wx-pick"><input type="checkbox" data-wx="' + p.id + '"'
+          + (state.on[p.id] ? ' checked' : '') + '>'
+          + '<button type="button" class="wx-name" data-wx-about="' + p.id + '">' + esc(p.name) + '</button></div>'
+          + aboutHtml(p.id, p.about)
+          + '<p class="wx-err" data-wx-err="' + p.id + '">' + esc(state.errors[p.id] || '') + '</p>'
+          + (p.id === 'nws-fx' ? fxOptionsExtra() : '')
+          + '</div>';
+      });
+      soon.forEach(function (row) {
+        html += '<div class="wx-card">'
+          + '<div class="wx-pick"><input type="checkbox" disabled>'
+          + '<button type="button" class="wx-name" data-wx-about="' + row.id + '">'
+          + esc(row.name) + ' <em>coming soon</em></button></div>'
+          + aboutHtml(row.id, row.about)
+          + '</div>';
+      });
     });
 
-    html += '<div class="wx-sec">Coming soon</div>';
-    COMING.forEach(function (row) {
-      html += '<div class="wx-soon"><strong>' + esc(row[0]) + '</strong> <em>(coming soon)</em>'
-        + '<div class="wx-help">' + esc(row[1]) + '</div></div>';
-    });
+    var later = COMING.filter(function (row) { return row.group === 'SOON'; });
+    if (later.length) {
+      html += '<div class="wx-sec">Coming soon</div>';
+      later.forEach(function (row) {
+        html += '<div class="wx-card">'
+          + '<div class="wx-pick"><input type="checkbox" disabled>'
+          + '<button type="button" class="wx-name" data-wx-about="' + row.id + '">'
+          + esc(row.name) + ' <em>coming soon</em></button></div>'
+          + aboutHtml(row.id, row.about)
+          + '</div>';
+      });
+    }
     html += '<p class="wx-foot">Reset on this tab turns NWS base reflectivity back on and restores the Settings controls. It does not clear Map Viewer layers.</p>';
 
     sidebar.innerHTML = html;
@@ -896,6 +933,14 @@
         save();
         ensureClock(true, false);
         if (id === 'nws-fx' && state.view === 'options') renderOptions();
+      };
+    });
+    sidebar.querySelectorAll('[data-wx-about]').forEach(function (el) {
+      el.onclick = function () {
+        var id = el.getAttribute('data-wx-about');
+        state.aboutOpen[id] = !state.aboutOpen[id];
+        var body = document.getElementById('wx-about-' + id);
+        if (body) body.className = 'wx-about' + (state.aboutOpen[id] ? ' wx-about-on' : '');
       };
     });
     sidebar.querySelectorAll('[data-fxel]').forEach(function (el) {
@@ -3338,7 +3383,14 @@
       + '.wx-help{font-size:11px;color:#555;margin:4px 0 0;line-height:1.35;}'
       + '.wx-err{font-size:11px;color:#6b2a2a;margin:2px 0 0;line-height:1.35;}'
       + '.wx-err:empty{display:none;}'
-      + '.wx-card{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #ddd;}'
+      + '.wx-card{margin:0 0 1px;padding:0;border:none;}'
+      + '.wx-pick{display:flex;align-items:flex-start;gap:6px;margin:1px 0;}'
+      + '.wx-pick input{margin:2px 0 0;flex:0 0 auto;}'
+      + '.wx-name{font:12px Tahoma,Geneva,sans-serif;color:#111;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;line-height:1.35;}'
+      + '.wx-name em{font-style:italic;color:#777;font-weight:normal;}'
+      + '.wx-name:hover{text-decoration:underline;}'
+      + '.wx-about{display:none;margin:2px 0 4px 22px;font-size:11px;color:#555;line-height:1.35;}'
+      + '.wx-about-on{display:block;}'
       + '.wx-foot{font-size:11px;color:#555;margin:12px 0 0;padding-top:8px;border-top:1px solid #ccc;line-height:1.35;}'
       + '.wx-time{font-size:12px;margin-bottom:2px;}'
       + '.wx-field{display:block;font-size:12px;margin-top:8px;}'
