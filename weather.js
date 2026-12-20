@@ -769,6 +769,17 @@
     buildFrames();
     keepIndex(state.follow ? null : state._holdT);
     syncLayers();
+    if (state.view === 'options') {
+      if (state.nwsError) {
+        PRODUCTS.forEach(function (p) {
+          if (!state.on[p.id] || p.clock !== 'nws') return;
+          var el = document.querySelector('[data-wx-err="' + p.id + '"]');
+          if (el && !el.textContent) el.textContent = state.nwsError;
+        });
+      }
+      paintLiveReadout();
+      return;
+    }
     if (soft && document.getElementById('wx-status')) {
       document.getElementById('wx-status').textContent = statusText();
       paintLiveReadout();
@@ -872,7 +883,6 @@
     if (!state.aboutOpen) state.aboutOpen = {};
 
     var html = '<h3>Options</h3>'
-      + '<p id="wx-status" class="wx-status">' + esc(statusText()) + '</p>'
       + '<p class="wx-help">Turn layers on here. Opacity, the time slider, and playback are under Settings. '
       + 'NWS and Iowa State (IEM) are separate pictures. If one does not answer, it stays failed. Pick the other yourself. '
       + 'Click a name to read what that layer is.</p>';
