@@ -5091,38 +5091,53 @@ if (map.hasLayer(lidarHS)) {
  // sidebar content for adding layers   
     sidebar.innerHTML = `
       <h3>Add Content</h3>
-<div style="font-weight:bold; margin:12px 0 4px;">Aerial Imagery</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Earth Explorer (link to AOI)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">IHAPI Historical Aerials (IGWS)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Statewide Orthoimagery (IGIO) – Coming Soon</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Aerial Imagery</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Sources</summary>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Earth Explorer (link to AOI)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">IHAPI Historical Aerials (IGWS)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Statewide Orthoimagery (IGIO) – Coming Soon</div>
+</details>
 
-      <div style="font-weight:bold; margin:8px 0 4px;">Boundaries</div> 
-      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">County GIS Portals</div>
-      <div class="basemap-item" data-add="counties">Indiana Counties</div>
-      <div class="basemap-item" data-add="plss">PLSS Townships</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Boundaries</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">County GIS Portals</div>
+  <div class="basemap-item" data-add="counties" style="margin-left:12px; font-size:12px;">Indiana Counties</div>
+  <div class="basemap-item" data-add="plss" style="margin-left:12px; font-size:12px;">PLSS Townships</div>
+</details>
 
-      <div style="font-weight:bold; margin:12px 0 4px;">Elevation</div>
-      <div class="basemap-item" data-add="lidarhs">Lidar Hillshade (2016-2020)</div>
-      <div class="basemap-item" data-add="hillshade">World Hillshade (Esri)</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="lidarhs" style="margin-left:12px; font-size:12px;">Lidar Hillshade (2016-2020)</div>
+  <div class="basemap-item" data-add="hillshade" style="margin-left:12px; font-size:12px;">World Hillshade (Esri)</div>
+</details>
 
-      <div style="font-weight:bold; margin:12px 0 4px;">Engineering</div>
-      <div class="basemap-item" data-add="boreholes">INDOT BoreRecords</div>
-      <div class="basemap-item" data-add="cores">INDOT Pavement Cores</div>
-      <div class="basemap-item" data-add="spms">INDOT Projects (SPMS)</div>
-      <div class="basemap-item" data-add="spmsActive">INDOT PROJECTS (Current FY)</div>
-      <div class="basemap-item" data-add="liq">Liquefaction Potential</div>
-      <div class="basemap-item" data-add="nbi">National Bridge Inventory</div>
-      <div class="basemap-item" data-add="roadLife">Road Life History Logs</div>
-      <div class="basemap-item" data-add="piletests">PDA & Static Test Data</div>
-      <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Railroads (FRA / NTAD)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Floodplains (FEMA NFHL / INFIP)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Floodplains (DNR)</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Engineering</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="boreholes" style="margin-left:12px; font-size:12px;">INDOT BoreRecords</div>
+  <div class="basemap-item" data-add="cores" style="margin-left:12px; font-size:12px;">INDOT Pavement Cores</div>
+  <div class="basemap-item" data-add="spms" style="margin-left:12px; font-size:12px;">INDOT Projects (SPMS)</div>
+  <div class="basemap-item" data-add="spmsActive" style="margin-left:12px; font-size:12px;">INDOT PROJECTS (Current FY)</div>
+  <div class="basemap-item" data-add="liq" style="margin-left:12px; font-size:12px;">Liquefaction Potential</div>
+  <div class="basemap-item" data-add="nbi" style="margin-left:12px; font-size:12px;">National Bridge Inventory</div>
+  <div class="basemap-item" data-add="roadLife" style="margin-left:12px; font-size:12px;">Road Life History Logs</div>
+  <div class="basemap-item" data-add="piletests" style="margin-left:12px; font-size:12px;">PDA & Static Test Data</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Railroads (FRA / NTAD)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Floodplains (FEMA NFHL / INFIP)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Floodplains (DNR)</div>
+</details>
 
-<div style="font-weight:bold; margin:12px 0 4px;">Facilities</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Landfills & Waste Sites (IDEM)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Dams & Levees (IDNR)</div>
-    <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Dams & Levees (USACE)</div>
-  <div style="font-size:12px; color:#aaa; font-style:italic; margin:0 0 4px 2px;">Waterways / Streams (NHD)</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Facilities</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Landfills & Waste Sites (IDEM)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Dams & Levees (IDNR)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Dams & Levees (USACE)</div>
+  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Waterways / Streams (NHD)</div>
+</details>
 
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Geology</div>
@@ -5140,14 +5155,14 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <details style="margin:2px 0 4px 6px;">
-  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">100K Detailed Maps (IJES GIS)</summary>
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">100K Maps (GIS)</summary>
   <div class="basemap-item" data-add="indianapolisBedrock" style="margin-left:12px; font-size:12px;">Indianapolis Bedrock (100K)</div>
   <div class="basemap-item" data-add="princeton" style="margin-left:12px; font-size:12px;">Princeton Bedrock (100K)</div>
   <div class="basemap-item" data-add="washjasper" style="margin-left:12px; font-size:12px;">Quaternary Geology – Washington-Jasper</div>
 </details>
 
 <details style="margin:2px 0 4px 6px;">
-  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Recent Map Overlays (detail + symbology)</summary>
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">100K Maps (Overlays)</summary>
   <div class="basemap-item" data-add="bloomingtonQ" style="margin-left:12px; font-size:12px;">Bloomington Quaternary (2024)</div>
   <div class="basemap-item" data-add="logansportBedrock" style="margin-left:12px; font-size:12px;">Logansport Bedrock (2019)</div>
   <div class="basemap-item" data-add="elkhartQ" style="margin-left:12px; font-size:12px;">Elkhart Quaternary (2019)</div>
@@ -5160,7 +5175,7 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <details style="margin:2px 0 4px 6px;">
-  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">250K Unconsolidated Overlays (1970s B-sheets)</summary>
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">250K Unconsolidated Overlays</summary>
   <div class="basemap-item" data-add="chicago250k" style="margin-left:12px; font-size:12px;">Chicago Unconsolidated (1970)</div>
   <div class="basemap-item" data-add="cincinnati250k" style="margin-left:12px; font-size:12px;">Cincinnati Unconsolidated (1972)</div>
   <div class="basemap-item" data-add="danville250k" style="margin-left:12px; font-size:12px;">Danville Unconsolidated (1966)</div>
@@ -5172,30 +5187,37 @@ if (map.hasLayer(lidarHS)) {
 </details>
 
 <details style="margin:2px 0 4px 6px;">
-  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">250K Bedrock Overlays (A-sheets)</summary>
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">250K Bedrock Overlays</summary>
   <div style="margin-left:12px; font-size:12px; color:#888; font-style:italic;">Coming soon</div>
 </details>
 
-        <div style="font-weight:bold; margin:12px 0 4px;">Historical Maps</div>
-        <div class="basemap-item" data-add="peat">Peat Resources (1978)</div>
-        <div class="basemap-item" data-add="sanborn">Sanborn Fire Insurance Maps</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Historical Maps</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="peat" style="margin-left:12px; font-size:12px;">Peat Resources (1978)</div>
+  <div class="basemap-item" data-add="sanborn" style="margin-left:12px; font-size:12px;">Sanborn Fire Insurance Maps</div>
+</details>
 
-        <div style="font-weight:bold; margin:12px 0 4px;">Hydrogeology</div>
-        <div class="basemap-item" data-add="hydrogeo">Hydrogeologic Settings</div>
-        <div class="basemap-item" data-add="wells">IDNR Water Wells</div>
-        <div class="basemap-item" data-add="unconsolidatedPSM">Unconsolidated Potentiometric Surface</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Hydrogeology</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="hydrogeo" style="margin-left:12px; font-size:12px;">Hydrogeologic Settings</div>
+  <div class="basemap-item" data-add="wells" style="margin-left:12px; font-size:12px;">IDNR Water Wells</div>
+  <div class="basemap-item" data-add="unconsolidatedPSM" style="margin-left:12px; font-size:12px;">Unconsolidated Potentiometric Surface</div>
+</details>
 
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Soils</div>
+<details open style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Engineering Soils Maps (JTRP)</summary>
+  <div class="basemap-item" data-add="daviessEng" style="margin-left:12px; font-size:12px;">Daviess Co. Engineering Soils Map (1984)</div>
+  <div class="basemap-item" data-add="daviessLoess" style="margin-left:12px; font-size:12px;">Daviess Co. Loess Thickness</div>
+  <div style="margin-left:12px; font-size:12px; color:#888; font-style:italic;">Additional county maps coming soon</div>
+</details>
 
-<div style="font-weight:bold; margin:12px 0 4px;">Soils</div>
-
-<div style="font-weight:600; margin:8px 0 2px 8px; font-size:0.95em;">Engineering Soils Maps (JTRP)</div>
-<div class="basemap-item" data-add="daviessEng" style="margin-left:16px;">Daviess Co. Engineering Soils Map (1984)</div>
-<div class="basemap-item" data-add="daviessLoess" style="margin-left:16px;">Daviess Co. Loess Thickness</div>
-<div class="basemap-item" style="margin-left:16px; color:#666; font-style:italic;">Additional county maps coming soon</div>
-
-<div style="font-weight:600; margin:8px 0 2px 8px; font-size:0.95em;">Other Soils Layers</div>
-
-<div class="basemap-item" data-add="soils" style="margin-left:16px;">SSURGO Soil Map Units</div>
+<details style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Other Soils Layers</summary>
+  <div class="basemap-item" data-add="soils" style="margin-left:12px; font-size:12px;">SSURGO Soil Map Units</div>
+</details>
 
          <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
         <button id="add-kmz-btn" style="width:100%; padding:6px;">Add .kmz</button>
