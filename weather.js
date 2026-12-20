@@ -1800,11 +1800,9 @@
   }
 
   function plowResultsHtml() {
+    if (!plowsOn()) return '';
     var html = '<div id="wx-plow"><div class="wx-sec">Plow truck</div>';
     var truck = selectedPlow();
-    if (!truck && !plowsOn()) {
-      return html + '<p class="wx-help">Turn on Plow trucks under Options. A truck shows up only while it is reporting. The picture stays in this pane.</p></div>';
-    }
     if (!truck) {
       var pack = state.plowPacks['indot-plow'];
       var n = pack && pack.rows ? pack.rows.length : 0;
@@ -1859,11 +1857,9 @@
   }
 
   function cameraResultsHtml() {
+    if (!camerasOn()) return '';
     var html = '<div class="wx-sec">Traffic camera</div>';
     var hit = selectedCamera();
-    if (!hit && !camerasOn()) {
-      return html + '<p class="wx-help">Turn on Traffic cameras under Options. Click one. The picture stays in this pane. The map does not go anywhere.</p>';
-    }
     if (!hit) {
       return html + '<p class="wx-help">Click a camera. The still picture shows here and refreshes on its own. Click the picture to open it in a new tab. Play video starts the live stream.</p>';
     }
@@ -1948,11 +1944,9 @@
   }
 
   function stationResultsHtml() {
+    if (!stationsOn()) return '';
     var html = '<div class="wx-sec">Station</div>';
     var s = selectedStation();
-    if (!s && !stationsOn()) {
-      return html + '<p class="wx-help">Turn on Airport stations or Road weather stations under Options. Click one. The observation stays in this pane. The map does not go anywhere.</p>';
-    }
     if (!s) {
       return html + '<p class="wx-help">Click a circle. Temperature is in the circle. The arrow points where the wind is going, and the number on the arrow is miles per hour. A dashed circle is more than three hours old.</p>';
     }
@@ -2046,10 +2040,8 @@
   }
 
   function alertResultsHtml() {
+    if (!state.on['nws-warn']) return '';
     var html = '<div id="wx-alert"><div class="wx-sec">Watch, warning, or advisory</div>';
-    if (!state.on['nws-warn'] && !state.alertAt) {
-      return html + '<p class="wx-help">Turn on Watches, warnings, and advisories. Click a highlighted county. The statement stays in this pane.</p></div>';
-    }
     if (!state.alertAt && !state.alertLoading) {
       return html + '<p class="wx-help">Click a highlighted county. The full NWS statement opens here. One statement often names a whole group of counties. If more than one statement covers that point, Previous and Next walk through them.</p></div>';
     }
@@ -3063,10 +3055,8 @@
   }
 
   function forecastResultsHtml() {
+    if (!state.on || !state.on['nws-fx']) return '';
     var html = '<div id="wx-forecast"><div class="wx-sec">Grid forecast</div>';
-    if (!state.on || !state.on['nws-fx']) {
-      return html + '<p class="wx-help">Turn on Grid forecast under Options. Click the map. The zone and the cell draw on the map. No pin.</p></div>';
-    }
     if (!state.fx || !state.fx.at) {
       return html + '<p class="wx-help">Click the map. One click loads the grid cell, the forecast zone, the values, and the written forecast.</p></div>';
     }
@@ -3156,10 +3146,6 @@
     else if (state.focus === 'alert') html += alertResultsHtml() + forecastResultsHtml() + cameraResultsHtml() + plowResultsHtml() + stationResultsHtml();
     else if (state.focus === 'sta') html += stationResultsHtml() + cameraResultsHtml() + plowResultsHtml() + alertResultsHtml() + forecastResultsHtml();
     else html += cameraResultsHtml() + plowResultsHtml() + stationResultsHtml() + alertResultsHtml() + forecastResultsHtml();
-
-    html += '<div class="wx-sec">Coming soon</div>'
-      + '<p class="wx-help">A click will list a USGS gage the same way Map Viewer lists a boring or a bridge.</p>'
-      + '<div class="wx-soon"><strong>USGS stream gages</strong> <em>(coming soon)</em></div>';
 
     sidebar.innerHTML = html;
     bindCameraResults();
@@ -3385,7 +3371,10 @@
       + '.wx-err:empty{display:none;}'
       + '.wx-card{margin:0 0 1px;padding:0;border:none;}'
       + '.wx-pick{display:flex;align-items:flex-start;gap:6px;margin:1px 0;}'
-      + '.wx-pick input{margin:2px 0 0;flex:0 0 auto;}'
+      + '.wx-pick input[type=checkbox]{appearance:none;-webkit-appearance:none;width:12px;height:12px;min-width:12px;min-height:12px;box-sizing:border-box;border:1px solid #808080;background:#fff;box-shadow:inset -1px -1px 0 #fff,inset 1px 1px 0 #404040;cursor:pointer;position:relative;margin:1px 0 0;flex:0 0 auto;padding:0;}'
+      + '.wx-pick input[type=checkbox]:checked::after{content:"\\2713";position:absolute;top:-3px;left:0;font-size:12px;color:#000;font-weight:bold;line-height:1;}'
+      + '.wx-pick input[type=checkbox]:active{background:#e0e0e0;}'
+      + '.wx-pick input[type=checkbox]:disabled{background:#eee;cursor:default;box-shadow:inset 1px 1px 0 #c8c8c8;}'
       + '.wx-name{font:12px Tahoma,Geneva,sans-serif;color:#111;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;line-height:1.35;}'
       + '.wx-name em{font-style:italic;color:#777;font-weight:normal;}'
       + '.wx-name:hover{text-decoration:underline;}'
