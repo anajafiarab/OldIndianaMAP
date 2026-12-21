@@ -1329,10 +1329,10 @@ function resetCrossSection() {
     return `
       <div style="margin:0 0 10px 0; padding:8px; border:1px solid #8a6d3b; background:#fff8e8; font-size:12px; color:#333; line-height:1.45;">
         <strong>Not for design use.</strong>
-        This tool is a screening aid. It requests values from a USGS web service and applies the specification you select. It is not the AASHTO specifications, and it is not a USGS product.
-        Site class is your input from the upper 100 ft. This tool does not determine it.
-        Confirm values against the USGS link and the the specifications before design use.
-        Old Indiana Map accepts no responsibility for the use of these numbers.
+        This tool is a preliminary screening aid. It requests values from a USGS web service and applies the specification you select. It is not the specifications, and it is not a USGS product.
+        Site class is your input from the upper 100 ft. This tool does not determine it. Site Class F is not offered.
+        Confirm all values against the USGS link and the specifications before use.
+        Old Indiana Map accepts no responsibility for the use of these numbers or for their accuracy.
       </div>
     `;
   }
