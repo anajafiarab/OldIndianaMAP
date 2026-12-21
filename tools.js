@@ -1306,18 +1306,37 @@ function resetCrossSection() {
   // ---------- SEISMIC TOOL ----------
   // All state and rendering for this tool lives below.
   // Settings writes into seisTool; Results only reads it.
+  //
+  // One specification drives the request:
+  //   9th  -> USGS AASHTO-2009, classes A–E, SD1 = Fv × S1
+  //   10th -> USGS multi-period curve, classes include BC/CD/DE
+  //          2023 is the adopted map; 2026 is a beta of the same procedure
 
-    window.seisTool = window.seisTool || {
+  window.seisTool = window.seisTool || {
     lat: null,
     lng: null,
     siteClass: 'D',
-    edition: 'aashto-2023',
     pin: null,
     placing: false,
-    result: null,      // { D: {...}, E: {...} } or { D: {...} }
+    result: null,
     error: null,
-    specRef: '--'   // '--' or 'lrfd-bridge-10'
+    specRef: '--',          // '--', 'lrfd-bridge-9', or 'lrfd-bridge-10'
+    mapRef: 'aashto-2023'   // used only with the 10th edition
   };
+  if (!window.seisTool.mapRef) window.seisTool.mapRef = 'aashto-2023';
+
+  function seisDisclaimerHtml() {
+    return `
+      <div style="margin:0 0 10px 0; padding:8px; border:1px solid #8a6d3b; background:#fff8e8; font-size:12px; color:#333; line-height:1.45;">
+        <strong>Not for design use.</strong>
+        This tool is a screening aid. It requests values from a USGS web service and applies the specification you select. It is not the AASHTO specifications, and it is not a USGS product.
+        Site class is your input from the upper 100 ft. This tool does not determine it.
+        Confirm values against the USGS link and the the specifications before design use.
+        Old Indiana Map accepts no responsibility for the use of these numbers.
+      </div>
+    `;
+  }
+
   function seisRules(specRef) {
     if (specRef === 'lrfd-bridge-9') {
       return {
@@ -1328,19 +1347,40 @@ function resetCrossSection() {
     if (specRef === 'lrfd-bridge-10') {
       return {
         classes: ['A', 'B', 'BC', 'C', 'CD', 'D', 'DE', 'E'],
-        note: 'USGS AASHTO-2023. Classes include BC, CD, and DE. SD1 comes from the curve.'
+        note: 'Classes include BC, CD, and DE. SD1 comes from the curve. The 10th edition adopted the 2023 maps.'
       };
     }
     return null;
   }
 
-    function renderSeismicSettings(sidebar) {
+  function renderSeismicSettings(sidebar) {
     const s = window.seisTool;
+    const rules = seisRules(s.specRef);
+
+    const mapHtml = s.specRef === 'lrfd-bridge-10' ? `
+      <label style="display:block; margin-top:8px;">Ground-motion reference</label>
+      <select id="seis-map" style="margin-top:4px;">
+        <option value="aashto-2023" ${s.mapRef !== 'aashto-2026' ? 'selected' : ''}>
+          AASHTO 2023 (adopted in the 10th edition)
+        </option>
+        <option value="aashto-2026" ${s.mapRef === 'aashto-2026' ? 'selected' : ''}>
+          AASHTO 2026 (beta, not adopted)
+        </option>
+      </select>
+    ` : '';
+
+    const classOptions = rules
+      ? rules.classes.map(c =>
+          `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
+        ).join('')
+      : '<option value="">Choose a specification first</option>';
+
     sidebar.innerHTML = `
       <div style="padding:10px; font-size:13px;">
         <h3 style="margin:0 0 8px 0;">Seismic Response — Settings</h3>
+        ${seisDisclaimerHtml()}
         <p style="color:#555; font-size:12px; margin-bottom:8px;">
-          Drop a pin at the site, choose the site class for the upper 100 ft, then get the spectrum.
+          Drop a pin at the site, choose the specification, then the site class for the upper 100 ft.
         </p>
 
         <div style="margin-bottom:8px;">
@@ -1353,8 +1393,6 @@ function resetCrossSection() {
             : 'No pin yet.'}
         </div>
 
-
-       
         <div style="margin-bottom:8px;">
           <label>Specifications reference:</label><br>
           <select id="seis-spec" style="margin-top:4px;">
@@ -1367,25 +1405,22 @@ function resetCrossSection() {
             </option>
           </select>
           <p style="font-size:11px; color:#777; margin:4px 0 0 0;">
-            ${seisRules(s.specRef)
-              ? seisRules(s.specRef).note
-              : 'Choose a specification before choosing a site class.'}
+            ${rules ? rules.note : 'Choose a specification before choosing a site class.'}
           </p>
+          ${mapHtml}
         </div>
 
         <div style="margin-bottom:8px;">
           <label>Site class</label><br>
-          <select id="seis-class" style="margin-top:4px;" ${seisRules(s.specRef) ? '' : 'disabled'}>
-          ${(seisRules(s.specRef) ? seisRules(s.specRef).classes : ['']).map(c =>
-            `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c || 'Choose a specification first'}</option>`
-          ).join('')}
+          <select id="seis-class" style="margin-top:4px;" ${rules ? '' : 'disabled'}>
+            ${classOptions}
           </select>
         </div>
 
         <button id="seis-run" style="width:100%; padding:6px;"
-          ${seisRules(s.specRef) && s.lat != null ? '' : 'disabled'}>Get spectrum</button>
+          ${rules && s.lat != null ? '' : 'disabled'}>Get spectrum</button>
         <p style="font-size:12px; color:#555; margin:6px 0 0 0;">
-          ${!seisRules(s.specRef)
+          ${!rules
             ? 'Choose a specification.'
             : (s.lat == null ? 'Drop a pin first.' : 'Ready.')}
         </p>
@@ -1413,14 +1448,24 @@ function resetCrossSection() {
     };
     document.getElementById('seis-spec').onchange = e => {
       s.specRef = e.target.value;
-      const rules = seisRules(s.specRef);
-      if (rules && rules.classes.indexOf(s.siteClass) === -1) s.siteClass = 'D';
+      const next = seisRules(s.specRef);
+      if (next && next.classes.indexOf(s.siteClass) === -1) s.siteClass = 'D';
       s.result = null;
       s.error = null;
       renderSeismicSettings(sidebar);
     };
+    const mapSel = document.getElementById('seis-map');
+    if (mapSel) {
+      mapSel.onchange = e => {
+        s.mapRef = e.target.value === 'aashto-2026' ? 'aashto-2026' : 'aashto-2023';
+        s.result = null;
+        s.error = null;
+        renderSeismicSettings(sidebar);
+      };
+    }
     document.getElementById('seis-run').onclick = () => runSeismic();
   }
+
   if (window.map && !window._seisClickBound) {
     window._seisClickBound = true;
     window.map.on('click', function (e) {
@@ -1429,38 +1474,34 @@ function resetCrossSection() {
       s.lat = e.latlng.lat;
       s.lng = e.latlng.lng;
       if (s.pin) window.map.removeLayer(s.pin);
-const pinIcon = L.divIcon({
-  className: 'old-marker',
-  html: `
-    <div style="position:relative; width:20px; height:28px; background:transparent;">
-      <div style="
-        width:16px; height:16px;
-        background:#ffcc00;
-        border:2px solid #333;
-        border-radius:50%;
-        position:absolute; top:0; left:2px;
-        box-shadow:1px 1px 2px rgba(0,0,0,0.4);
-      "></div>
-      <div style="
-        width:2px; height:20px;
-        background:#333;
-        position:absolute; top:14px; left:9px;
-      "></div>
-    </div>`,
-  iconSize: [20, 28],
-  iconAnchor: [10, 28]
-});
-
-s.pin = L.marker(e.latlng, { icon: pinIcon }).addTo(window.map);
-
-// kill any default marker background Leaflet paints on top
-const el = s.pin.getElement();
-if (el) {
-  el.style.background = 'none';
-  el.style.backgroundImage = 'none';
-  el.style.border = 'none';
-}
-
+      const pinIcon = L.divIcon({
+        className: 'old-marker',
+        html: `
+          <div style="position:relative; width:20px; height:28px; background:transparent;">
+            <div style="
+              width:16px; height:16px;
+              background:#ffcc00;
+              border:2px solid #333;
+              border-radius:50%;
+              position:absolute; top:0; left:2px;
+              box-shadow:1px 1px 2px rgba(0,0,0,0.4);
+            "></div>
+            <div style="
+              width:2px; height:20px;
+              background:#333;
+              position:absolute; top:14px; left:9px;
+            "></div>
+          </div>`,
+        iconSize: [20, 28],
+        iconAnchor: [10, 28]
+      });
+      s.pin = L.marker(e.latlng, { icon: pinIcon }).addTo(window.map);
+      const el = s.pin.getElement();
+      if (el) {
+        el.style.background = 'none';
+        el.style.backgroundImage = 'none';
+        el.style.border = 'none';
+      }
       s.placing = false;
       window.seisPlacing = false;
       if (window.currentToolsView === 'settings' && window.activeTool === 'seismic') {
@@ -1468,6 +1509,7 @@ if (el) {
       }
     });
   }
+
   function saAt(xs, ys, t) {
     for (let i = 0; i < xs.length; i++) {
       if (Math.abs(xs[i] - t) < 1e-6) return ys[i];
@@ -1481,10 +1523,9 @@ if (el) {
     return ys[ys.length - 1];
   }
 
-  // 10th edition. Sa = SD1 / T on the long-period branch, so T × Sa is SD1.
-  // The code takes 90% of the largest product, and never less than Sa at 1 s.
-  // Stiff sites (Vs > 1,450 ft/s: A, B, BC, C) use T = 1 to 2 s.
-  // Softer sites use T = 1 to 5 s.
+  // 10th-edition procedure. Compare Sa at 1 s with 0.9 × T × Sa.
+  // Keep the larger value. Stiff sites use T = 1, 1.5, 2 s.
+  // Softer sites also use T = 3, 4, 5 s.
   function sd1FromMultiPeriod(xs, ys, siteClass) {
     const stiff = ['A', 'B', 'BC', 'C'].indexOf(siteClass) !== -1;
     const periods = stiff ? [1, 1.5, 2] : [1, 1.5, 2, 3, 4, 5];
@@ -1506,7 +1547,7 @@ if (el) {
     };
   }
 
-  async function fetchSpectrum(lat, lng, siteClass, specRef) {
+  async function fetchSpectrum(lat, lng, siteClass, specRef, mapRef) {
     if (specRef === 'lrfd-bridge-9') {
       const url = 'https://earthquake.usgs.gov/ws/building-codes/aashto-2009/calculate'
         + `?latitude=${lat}&longitude=${lng}&siteClass=${siteClass}&title=oldindianamap`;
@@ -1518,8 +1559,9 @@ if (el) {
       return {
         edition: '9th',
         specLabel: 'AASHTO LRFD Bridge Design Specifications, 9th Edition (2020)',
-                siteClass: siteClass,
+        siteClass: siteClass,
         specRef: specRef,
+        mapRef: 'aashto-2009',
         PGA: d.pga, FPGA: d.fpga, As: d.as,
         Ss: d.ss, Fa: d.fa, SDS: d.sds,
         S1: d.s1, Fv: d.fv, SD1: d.sd1,
@@ -1529,7 +1571,8 @@ if (el) {
       };
     }
 
-    const url = 'https://earthquake.usgs.gov/ws/building-codes/aashto-2023/spectra'
+    const ref = mapRef === 'aashto-2026' ? 'aashto-2026' : 'aashto-2023';
+    const url = 'https://earthquake.usgs.gov/ws/building-codes/' + ref + '/spectra'
       + `?latitude=${lat}&longitude=${lng}&siteClass=${siteClass}&title=oldindianamap`;
     const res = await fetch(url);
     if (!res.ok) throw new Error('USGS ' + res.status);
@@ -1539,9 +1582,12 @@ if (el) {
     const sd = sd1FromMultiPeriod(xs, ys, siteClass);
     return {
       edition: '10th',
-      specLabel: 'AASHTO LRFD Bridge Design Specifications, 10th Edition (2024)',
-              siteClass: siteClass,
-        specRef: specRef,
+      mapRef: ref,
+      specLabel: ref === 'aashto-2026'
+        ? '10th-edition procedure on USGS AASHTO-2026 beta maps. These maps are not adopted in the 10th edition.'
+        : 'AASHTO LRFD Bridge Design Specifications, 10th Edition (2024). Ground motions: USGS AASHTO-2023.',
+      siteClass: siteClass,
+      specRef: specRef,
       As: saAt(xs, ys, 0),
       sa1: sd.sa1,
       SD1: sd.SD1,
@@ -1575,7 +1621,9 @@ if (el) {
 
     try {
       const out = {};
-            out[s.siteClass] = await fetchSpectrum(s.lat, s.lng, s.siteClass, s.specRef);
+      out[s.siteClass] = await fetchSpectrum(
+        s.lat, s.lng, s.siteClass, s.specRef, s.mapRef
+      );
       s.result = out;
       if (status) status.textContent = 'Done. Open Results.';
       window.showToolsResults();
@@ -1585,122 +1633,127 @@ if (el) {
     }
   }
 
-  // AASHTO LRFD Table 3.10.6-1, based on SD1
-function aashtoSeismicZone(sd1) {
-  if (sd1 <= 0.15) return { zone: 1, rule: 'SD1 ≤ 0.15' };
-  if (sd1 <= 0.30) return { zone: 2, rule: '0.15 < SD1 ≤ 0.30' };
-  if (sd1 <= 0.50) return { zone: 3, rule: '0.30 < SD1 ≤ 0.50' };
-  return { zone: 4, rule: 'SD1 > 0.50' };
-}
-
-function renderSeismicResults(sidebar) {
-  const s = window.seisTool;
-  if (!s.result) {
-    sidebar.innerHTML = `
-      <div style="padding:10px; font-size:13px;">
-        <h3>Seismic Response — Results</h3>
-        <p style="color:#555;">${s.error || 'Run a spectrum from Settings first.'}</p>
-      </div>`;
-    return;
+  function aashtoSeismicZone(sd1) {
+    if (sd1 <= 0.15) return { zone: 1, rule: 'SD1 ≤ 0.15' };
+    if (sd1 <= 0.30) return { zone: 2, rule: '0.15 < SD1 ≤ 0.30' };
+    if (sd1 <= 0.50) return { zone: 3, rule: '0.30 < SD1 ≤ 0.50' };
+    return { zone: 4, rule: 'SD1 > 0.50' };
   }
 
-  const c = Object.keys(s.result)[0];
-  const r = s.result[c];
-  const z = aashtoSeismicZone(r.SD1);
-  const g = v => Number(v).toFixed(3);
-    if (r.specRef !== s.specRef) {
-    sidebar.innerHTML = `
-      <div style="padding:10px; font-size:13px;">
-        <h3>Seismic Response — Results</h3>
-        <p style="color:#555;">The specification changed. Run the spectrum again.</p>
-      </div>`;
-    return;
-  }
+  function renderSeismicResults(sidebar) {
+    const s = window.seisTool;
+    if (!s.result) {
+      sidebar.innerHTML = `
+        <div style="padding:10px; font-size:13px;">
+          <h3>Seismic Response — Results</h3>
+          ${seisDisclaimerHtml()}
+          <p style="color:#555;">${s.error || 'Run a spectrum from Settings first.'}</p>
+        </div>`;
+      return;
+    }
 
-  let numbersHtml = '';
-  if (r.edition === '9th') {
-    numbersHtml = `
-      <p style="margin:0 0 2px 0;"><strong>As:</strong> ${g(r.As)} g</p>
-      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        As = FPGA × PGA = ${g(r.FPGA)} × ${g(r.PGA)}.
-        Peak ground acceleration adjusted for site class.
-      </p>
-      <p style="margin:0 0 2px 0;"><strong>SDS:</strong> ${g(r.SDS)} g</p>
-      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        SDS = Fa × Ss = ${g(r.Fa)} × ${g(r.Ss)}.
-        Short-period design acceleration. Top of the two-period spectrum.
-      </p>
-      <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
-      <p style="margin:0; font-size:12px; color:#555;">
-        SD1 = Fv × S1 = ${g(r.Fv)} × ${g(r.S1)}.
-        S1 is the mapped rock value at 1 second. Fv is the site factor.
-        This is the number used for the seismic zone.
-      </p>
-    `;
-  } else {
-    numbersHtml = `
-      <p style="margin:0 0 2px 0;"><strong>As (T = 0):</strong> ${g(r.As)} g</p>
-      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        Spectral acceleration at zero period, already for this site class.
-      </p>
-      <p style="margin:0 0 2px 0;"><strong>Sa (T = 1.0 s):</strong> ${g(r.sa1)} g</p>
-      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        Spectral acceleration read off the curve at 1 second.
-        Shown for comparison. The zone is not taken from this reading alone.
-      </p>
-      <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
-      <p style="margin:0; font-size:12px; color:#555;">
-        Zone coefficient. Equals Sa at 1 second unless 0.9 × T × Sa is larger
-        at T = ${r.sd1Periods.join(', ')} s.
-        This site: ${r.sd1Note}.
-      </p>
-    `;
-  }
+    const c = Object.keys(s.result)[0];
+    const r = s.result[c];
+    const liveMap = s.specRef === 'lrfd-bridge-9'
+      ? 'aashto-2009'
+      : (s.mapRef === 'aashto-2026' ? 'aashto-2026' : 'aashto-2023');
+    if (r.specRef !== s.specRef || r.mapRef !== liveMap) {
+      sidebar.innerHTML = `
+        <div style="padding:10px; font-size:13px;">
+          <h3>Seismic Response — Results</h3>
+          ${seisDisclaimerHtml()}
+          <p style="color:#555;">The specification or the ground-motion reference changed. Run the spectrum again.</p>
+        </div>`;
+      return;
+    }
 
-  const rows = r.xs.map((x, i) =>
-    `<tr><td>${x}</td><td>${Number(r.ys[i]).toFixed(4)}</td></tr>`
-  ).join('');
-
-  sidebar.innerHTML = `
-    <div style="padding:10px; font-size:13px;">
-      <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
-      <p style="font-size:12px; color:#555; margin-bottom:8px;">
-        ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
-        ${r.specLabel}<br>
-        Site class ${r.siteClass}
-      </p>
-
-      <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
-        ${numbersHtml}
-        <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
+    const z = aashtoSeismicZone(r.SD1);
+    const g = v => Number(v).toFixed(3);
+    let numbersHtml = '';
+    if (r.edition === '9th') {
+      numbersHtml = `
+        <p style="margin:0 0 2px 0;"><strong>As:</strong> ${g(r.As)} g</p>
+        <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+          As = FPGA × PGA = ${g(r.FPGA)} × ${g(r.PGA)}.
+          Peak ground acceleration adjusted for site class.
+        </p>
+        <p style="margin:0 0 2px 0;"><strong>SDS:</strong> ${g(r.SDS)} g</p>
+        <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+          SDS = Fa × Ss = ${g(r.Fa)} × ${g(r.Ss)}.
+          Short-period design acceleration. Top of the two-period spectrum.
+        </p>
+        <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
         <p style="margin:0; font-size:12px; color:#555;">
-          Table 3.10.6-1, based on SD1.<br>
-          Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
-          Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.<br>
-          This site falls in Zone ${z.zone} (${z.rule}).
+          SD1 = Fv × S1 = ${g(r.Fv)} × ${g(r.S1)}.
+          S1 is the mapped rock value at 1 second. Fv is the site factor.
+          This is the number used for the seismic zone.
+        </p>
+      `;
+    } else {
+      numbersHtml = `
+        <p style="margin:0 0 2px 0;"><strong>As (T = 0):</strong> ${g(r.As)} g</p>
+        <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+          Spectral acceleration at zero period, already for this site class.
+        </p>
+        <p style="margin:0 0 2px 0;"><strong>Sa (T = 1.0 s):</strong> ${g(r.sa1)} g</p>
+        <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+          Spectral acceleration read off the curve at 1 second.
+          Shown for comparison. The zone is not taken from this reading alone.
+        </p>
+        <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
+        <p style="margin:0; font-size:12px; color:#555;">
+          Zone coefficient. Equals Sa at 1 second unless 0.9 × T × Sa is larger
+          at T = ${r.sd1Periods.join(', ')} s.
+          This site: ${r.sd1Note}.
+        </p>
+      `;
+    }
+
+    const rows = r.xs.map((x, i) =>
+      `<tr><td>${x}</td><td>${Number(r.ys[i]).toFixed(4)}</td></tr>`
+    ).join('');
+
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
+        ${seisDisclaimerHtml()}
+        <p style="font-size:12px; color:#555; margin-bottom:8px;">
+          ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
+          ${r.specLabel}<br>
+          Site class ${r.siteClass}
+        </p>
+
+        <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
+          ${numbersHtml}
+          <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
+          <p style="margin:0; font-size:12px; color:#555;">
+            Table 3.10.6-1, based on SD1.<br>
+            Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
+            Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.<br>
+            This site falls in Zone ${z.zone} (${z.rule}).
+          </p>
+        </div>
+
+        <h4 style="margin:10px 0 4px 0;">${r.edition === '9th' ? 'Two-period design spectrum' : 'Multi-period spectrum'}</h4>
+        <div style="max-height:220px; overflow:auto; border:1px solid #ddd;">
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead>
+              <tr style="background:#f0f0f0;">
+                <th style="text-align:left; padding:3px 6px;">T (s)</th>
+                <th style="text-align:left; padding:3px 6px;">Sa (g)</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+
+        <p style="font-size:11px; color:#777; margin-top:8px;">
+          Source: USGS. Accelerations in g.
+          <a href="${r.url}" target="_blank" rel="noopener">View USGS request</a>
         </p>
       </div>
-
-      <h4 style="margin:10px 0 4px 0;">${r.edition === '9th' ? 'Two-period design spectrum' : 'Multi-period spectrum'}</h4>
-      <div style="max-height:220px; overflow:auto; border:1px solid #ddd;">
-        <table style="width:100%; border-collapse:collapse; font-size:12px;">
-          <thead>
-            <tr style="background:#f0f0f0;">
-              <th style="text-align:left; padding:3px 6px;">T (s)</th>
-              <th style="text-align:left; padding:3px 6px;">Sa (g)</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-
-      <p style="font-size:11px; color:#777; margin-top:8px;">
-        Source: USGS. Accelerations in g.
-        <a href="${r.url}" target="_blank" rel="noopener">View USGS request</a>
-      </p>
-    </div>
-  `;
-}
+    `;
+  }
 
   function resetSeismic() {
     const s = window.seisTool;
