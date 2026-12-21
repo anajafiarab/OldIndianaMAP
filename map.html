@@ -1748,6 +1748,18 @@ jasperTellCity: {
       url: 'https://docs.lib.purdue.edu/jtrp/1449/'
     }
   },
+  indiana1886: {
+  name: 'State of Indiana (1886)',
+  lazy: true,
+  load: loadIndiana1886,
+  group: 'Historical Maps',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Mayo and Hendges (1886)',
+    url: 'https://iuidigital.contentdm.oclc.org/digital/collection/HIM/id/19/rec/149'
+  }
+},
 
 };
 
@@ -2423,7 +2435,16 @@ const overlaySheets = {
       label: 'Yeh (1984)',
       url: 'https://docs.lib.purdue.edu/jtrp/1449/'
     }
+  },
+  indiana1886: {
+  title: 'State of Indiana (1886)',
+  note: 'Statewide General Land Office map compiled by Geo. U. Mayo and drawn by M. Hendges. Counties, townships, towns, railroads, and drainage as of 1886. Scale 1 inch = 12 miles.',
+  disclaimer: 'Georeferenced for web use from a scan in the IU Historic Indiana Maps collection. This sheet was not published as a GIS layer and was not intended to be used as an overlay. Placement was fit to PLSS corners and is approximate.',
+  source: {
+    label: 'GLO (1886)',
+    url: 'https://iuidigital.contentdm.oclc.org/digital/collection/HIM/id/19/rec/149'
   }
+},
 };
 const overlayUnits = {};
 
@@ -2716,6 +2737,14 @@ async function loadDaviessEng() {
   return loadGeoTiffOverlay('daviessEng', [
     'Daviess_eng_T.tif',
     'Daviess_eng_B.tif'
+  ]);
+}
+async function loadIndiana1886() {
+  return loadGeoTiffOverlay('indiana1886', [
+    'Indiana_1886_1_web.tif',
+    'Indiana_1886_2_web.tif',
+    'Indiana_1886_3_web.tif',
+    'Indiana_1886_4_web.tif'
   ]);
 }
 //Glacial Loader
@@ -4040,6 +4069,7 @@ async function addLayer(id) {
   if (id === 'daviessLoess') await loadDaviessLoess();
   if (id === 'daviessEng') await loadDaviessEng();
   if (id === 'roadLife') await loadRoadLife();
+  if (id === 'indiana1886') await loadIndiana1886();
 
 
   const def = layerDefs[id];
@@ -5196,6 +5226,7 @@ if (map.hasLayer(lidarHS)) {
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="peat" style="margin-left:12px; font-size:12px;">Peat Resources (1978)</div>
   <div class="basemap-item" data-add="sanborn" style="margin-left:12px; font-size:12px;">Sanborn Fire Insurance Maps</div>
+  <div class="basemap-item" data-add="indiana1886" style="margin-left:12px; font-size:12px;">State of Indiana (1886)</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Hydrogeology</div>
