@@ -2602,37 +2602,65 @@ async function loadGeoTiffOverlay(id, urlOrUrls) {
         opacity: def.opacity || 0.75,
         interactive: false
       });
-    } else {
-      // Stitch. One image, so zoom cannot shift one half against the other.
-      const xmin = Math.min(...tiles.map(t => t.xmin));
-      const xmax = Math.max(...tiles.map(t => t.xmax));
-      const ymin = Math.min(...tiles.map(t => t.ymin));
-      const ymax = Math.max(...tiles.map(t => t.ymax));
-      const dLon = xmax - xmin;
-      const dLat = ymax - ymin;
-      const pxPerDeg = Math.max(...tiles.map(t => t.canvas.width / (t.xmax - t.xmin)));
-      const W = Math.round(dLon * pxPerDeg);
-      const H = Math.round(dLat * pxPerDeg);
+} else {
+  const xmin = Math.min(...tiles.map(t => t.xmin));
+  const xmax = Math.max(...tiles.map(t => t.xmax));
+  const ymin = Math.min(...tiles.map(t => t.ymin));
+  const ymax = Math.max(...tiles.map(t => t.ymax));
+  const dLon = xmax - xmin;
+  const dLat = ymax - ymin;
+  const pxPerDegLon = Math.max(...tiles.map(t => t.canvas.width / (t.xmax - t.xmin)));
+  const srcW = Math.max(1, Math.round(dLon * pxPerDegLon));
+  const pxPerDegLat = Math.max(...tiles.map(t => t.canvas.height / (t.ymax - t.ymin)));
+  const srcH = Math.max(1, Math.round(dLat * pxPerDegLat));
 
-      const sheet = document.createElement('canvas');
-      sheet.width = W;
-      sheet.height = H;
-      const sctx = sheet.getContext('2d');
-      tiles.forEach(t => {
-        const x = (t.xmin - xmin) / dLon * W;
-        const y = (ymax - t.ymax) / dLat * H;
-        const w = (t.xmax - t.xmin) / dLon * W;
-        const h = (t.ymax - t.ymin) / dLat * H;
-        sctx.drawImage(t.canvas, x, y, w, h);
-      });
+  const src = document.createElement('canvas');
+  src.width = srcW;
+  src.height = srcH;
+  const sctx = src.getContext('2d');
+  tiles.forEach(t => {
+    const x = (t.xmin - xmin) / dLon * srcW;
+    const y = (ymax - t.ymax) / dLat * srcH;
+    const w = (t.xmax - t.xmin) / dLon * srcW;
+    const h = (t.ymax - t.ymin) / dLat * srcH;
+    sctx.drawImage(t.canvas, x, y, w, h);
+  });
 
-      bounds = [[ymin, xmin], [ymax, xmax]];
-      overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
-        opacity: def.opacity || 0.75,
-        interactive: false
-      });
-      console.log(id, 'stitched', tiles.length, 'pieces at', bounds);
-    }
+  // Leaflet stretches an overlay in a straight line between the corners.
+  // Web Mercator does not. Equal degrees of latitude must be resampled
+  // or a statewide sheet is shoved north by about two miles in the middle.
+  const mercY = (lat) => {
+    const r = lat * Math.PI / 180;
+    return Math.log(Math.tan(Math.PI / 4 + r / 2));
+  };
+  const latFromMercY = (y) => (180 / Math.PI) * (2 * Math.atan(Math.exp(y)) - Math.PI / 2);
+  const yN = mercY(ymax);
+  const yS = mercY(ymin);
+
+  const sheet = document.createElement('canvas');
+  sheet.width = srcW;
+  sheet.height = srcH;
+  const dctx = sheet.getContext('2d');
+  const srcData = sctx.getImageData(0, 0, srcW, srcH);
+  const dstData = dctx.createImageData(srcW, srcH);
+  for (let row = 0; row < srcH; row++) {
+    const f = srcH === 1 ? 0 : row / (srcH - 1);
+    const lat = latFromMercY(yN + f * (yS - yN));
+    let srcRow = Math.round((ymax - lat) / dLat * (srcH - 1));
+    if (srcRow < 0) srcRow = 0;
+    if (srcRow > srcH - 1) srcRow = srcH - 1;
+    const dstOff = row * srcW * 4;
+    dstData.data.set(srcData.data.subarray(srcRow * srcW * 4, srcRow * srcW * 4 + srcW * 4), dstOff);
+  }
+  dctx.putImageData(dstData, 0, 0);
+
+  bounds = [[ymin, xmin], [ymax, xmax]];
+  overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
+    opacity: def.opacity || 0.75,
+    interactive: false
+  });
+  console.log(id, 'stitched', tiles.length, 'pieces at', bounds);
+}
 
     def.layer = overlay;
     map.fitBounds(bounds);
