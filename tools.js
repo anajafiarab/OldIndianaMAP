@@ -1597,32 +1597,37 @@ function renderSeismicResults(sidebar) {
     numbersHtml = `
       <p style="margin:0 0 2px 0;"><strong>As:</strong> ${g(r.As)} g</p>
       <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        As = FPGA × PGA = ${g(r.FPGA)} × ${g(r.PGA)}. Article 3.10.4.2.
+        As = FPGA × PGA = ${g(r.FPGA)} × ${g(r.PGA)}.
+        Peak ground acceleration adjusted for site class.
       </p>
       <p style="margin:0 0 2px 0;"><strong>SDS:</strong> ${g(r.SDS)} g</p>
       <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
         SDS = Fa × Ss = ${g(r.Fa)} × ${g(r.Ss)}.
+        Short-period design acceleration. Top of the two-period spectrum.
       </p>
       <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
       <p style="margin:0; font-size:12px; color:#555;">
-        SD1 = Fv × S1 = ${g(r.Fv)} × ${g(r.S1)}. Mapped S1 is the rock value. Fv is the site factor.
+        SD1 = Fv × S1 = ${g(r.Fv)} × ${g(r.S1)}.
+        S1 is the mapped rock value at 1 second. Fv is the site factor.
+        This is the number used for the seismic zone.
       </p>
     `;
   } else {
     numbersHtml = `
-      <p style="margin:0 0 2px 0;"><strong>As (T = 0 s):</strong> ${g(r.As)} g</p>
+      <p style="margin:0 0 2px 0;"><strong>As (T = 0):</strong> ${g(r.As)} g</p>
       <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        Spectrum value at zero period.
+        Spectral acceleration at zero period, already for this site class.
       </p>
-      <p style="margin:0 0 2px 0;"><strong>Sa at 1.0 s:</strong> ${g(r.sa1)} g</p>
+      <p style="margin:0 0 2px 0;"><strong>Sa (T = 1.0 s):</strong> ${g(r.sa1)} g</p>
       <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
-        This is not SD1. It is one input to it.
+        Spectral acceleration read off the curve at 1 second.
+        Shown for comparison. The zone is not taken from this reading alone.
       </p>
       <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
       <p style="margin:0; font-size:12px; color:#555;">
-        Greater of Sa at 1.0 s and the largest 0.9 × T × Sa
-        for T = ${r.sd1Periods.join(', ')} s.
-        Governed by ${r.sd1Note}.
+        Zone coefficient. Equals Sa at 1 second unless 0.9 × T × Sa is larger
+        at T = ${r.sd1Periods.join(', ')} s.
+        This site: ${r.sd1Note}.
       </p>
     `;
   }
