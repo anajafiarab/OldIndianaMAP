@@ -589,47 +589,46 @@ function addBoringFromMarker(marker) {
     return;
   }
 
-cs.borings.push({
-  name: name,
-  latlng: ll,
-  station: '',          // text like "1010+55" (only used in stationing mode)
-  groundElev: null,
-  totalDepth: 20,          // ft
-  int1Size: 2.5,           // ft
-  int1To: 15,              // ft (Interval 1 stops here)
-  int2Size: 5,             // ft (Interval 2 runs from int1To to totalDepth)
-  ssBottoms: [],            // filled by the generator
-  elevSource: 'dem'        // 'dem' or 'manual'
-});
-
-generateSSBottoms(cs.borings[cs.borings.length - 1]);   // ← add this
-  // Auto-fill ground elevation from DEM (user can override)
-  sampleDEM(ll).then(elev => {
-    if (elev != null) {
-      const b = cs.borings[cs.borings.length - 1];
-      if (b && b.elevSource !== 'manual' && b.groundElev == null) {
-        b.groundElev = elev;
-        b.elevSource = 'dem';
-  const list = document.getElementById('cs-boring-list');
-  if (list) {
-    list.innerHTML = renderBoringListHTML();
-    wireBoringEditors();
-    list.scrollTop = list.scrollHeight;   // jump to the newest boring
-  }
-      }
-    }
+  cs.borings.push({
+    name: name,
+    latlng: ll,
+    station: '',
+    groundElev: null,
+    totalDepth: 20,
+    int1Size: 2.5,
+    int1To: 15,
+    int2Size: 5,
+    ssBottoms: [],
+    elevSource: 'dem'
   });
 
-  const list = document.getElementById('cs-boring-list');
-        if (list) {
-          list.innerHTML = renderBoringListHTML();
-          wireBoringEditors();
-          list.scrollTop = list.scrollHeight;
-        }
+  const boring = cs.borings[cs.borings.length - 1];
+  generateSSBottoms(boring);
+
+  function refreshList() {
+    const list = document.getElementById('cs-boring-list');
+    if (!list) return;
+    list.innerHTML = renderBoringListHTML();
+    wireBoringEditors();
+    list.scrollTop = list.scrollHeight;
+  }
+
+  refreshList();
+
   const status = document.getElementById('cs-status');
   if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
-
   updateSelectionLine();
+
+  // Write the elevation onto this boring, not whichever one is last when the answer arrives.
+  sampleDEM(ll).then(elev => {
+    if (elev == null) return;
+    if (!cs.borings.includes(boring)) return;
+    if (boring.elevSource === 'manual') return;
+    if (boring.groundElev != null) return;
+    boring.groundElev = elev;
+    boring.elevSource = 'dem';
+    refreshList();
+  });
 }
 function generateSSBottoms(b) {
   const bottoms = [];
