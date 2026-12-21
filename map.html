@@ -2438,6 +2438,7 @@ const overlaySheets = {
   },
   indiana1886: {
   title: 'State of Indiana (1886)',
+  unitsUrl: 'indiana_1886_units.json',
   note: 'Statewide General Land Office map compiled by Geo. U. Mayo and drawn by M. Hendges. Counties, townships, towns, railroads, and drainage as of 1886. Scale 1 inch = 12 miles.',
   disclaimer: 'Georeferenced for web use from a scan in the IU Historic Indiana Maps collection. This sheet was not published as a GIS layer and was not intended to be used as an overlay. Placement was fit to PLSS corners and is approximate.',
   source: {
@@ -2741,10 +2742,10 @@ async function loadDaviessEng() {
 }
 async function loadIndiana1886() {
   return loadGeoTiffOverlay('indiana1886', [
-    'Indiana_1886_1_web.tif',
-    'Indiana_1886_2_web.tif',
-    'Indiana_1886_3_web.tif',
-    'Indiana_1886_4_web.tif'
+    'Indiana_1886_spline_1_web.tif',
+    'Indiana_1886_spline_2_web.tif',
+    'Indiana_1886_spline_3_web.tif',
+    'Indiana_1886_spline_4_web.tif'
   ]);
 }
 //Glacial Loader
