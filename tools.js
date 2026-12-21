@@ -1318,6 +1318,21 @@ function resetCrossSection() {
     error: null,
     specRef: '--'   // '--' or 'lrfd-bridge-10'
   };
+  function seisRules(specRef) {
+    if (specRef === 'lrfd-bridge-9') {
+      return {
+        classes: ['A', 'B', 'C', 'D', 'E'],
+        note: 'USGS AASHTO-2009. Classes A–E. SD1 = Fv × S1.'
+      };
+    }
+    if (specRef === 'lrfd-bridge-10') {
+      return {
+        classes: ['A', 'B', 'BC', 'C', 'CD', 'D', 'DE', 'E'],
+        note: 'USGS AASHTO-2023. Classes include BC, CD, and DE. SD1 comes from the curve.'
+      };
+    }
+    return null;
+  }
 
     function renderSeismicSettings(sidebar) {
     const s = window.seisTool;
@@ -1338,18 +1353,8 @@ function resetCrossSection() {
             : 'No pin yet.'}
         </div>
 
-        <div style="margin-bottom:8px;">
-        <div style="margin-bottom:8px;">
-          <label>Site class</label><br>
-          <select id="seis-class" style="margin-top:4px;">
-          ${(s.specRef === 'lrfd-bridge-9'
-              ? ['A','B','C','D','E']
-              : ['A','B','BC','C','CD','D','DE','E']
-            ).map(c =>
-              `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
-            ).join('')}
-          </select>
-        </div>
+
+       
         <div style="margin-bottom:8px;">
           <label>Specifications reference:</label><br>
           <select id="seis-spec" style="margin-top:4px;">
@@ -1362,25 +1367,28 @@ function resetCrossSection() {
             </option>
           </select>
           <p style="font-size:11px; color:#777; margin:4px 0 0 0;">
-            ${s.specRef === 'lrfd-bridge-9'
-              ? 'USGS AASHTO-2009. Classes A–E. SD1 = Fv × S1.'
-              : s.specRef === 'lrfd-bridge-10'
-              ? 'USGS AASHTO-2023. Classes A–E, including BC, CD, DE. SD1 is taken from the spectrum, not read at 1 s.'
-              : 'Choose a specification. Site classes and the SD1 formula follow.'}
+            ${seisRules(s.specRef)
+              ? seisRules(s.specRef).note
+              : 'Choose a specification before choosing a site class.'}
           </p>
         </div>
 
         <div style="margin-bottom:8px;">
-          <label>Design standard</label><br>
-<select id="seis-edition" style="margin-top:4px;">
-          <option value="aashto-2023" ${s.edition === 'aashto-2023' ? 'selected' : ''}>AASHTO 2023</option>
-          <option value="aashto-2026" ${s.edition === 'aashto-2026' ? 'selected' : ''}>AASHTO 2026 (beta)</option>
-          <option value="aashto-2017" ${s.edition === 'aashto-2017' ? 'selected' : ''}>AASHTO 2017</option>
-          <option value="aashto-2015" ${s.edition === 'aashto-2015' ? 'selected' : ''}>AASHTO 2015</option>
-        </select>
+          <label>Site class</label><br>
+          <select id="seis-class" style="margin-top:4px;" ${seisRules(s.specRef) ? '' : 'disabled'}>
+          ${(seisRules(s.specRef) ? seisRules(s.specRef).classes : ['']).map(c =>
+            `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c || 'Choose a specification first'}</option>`
+          ).join('')}
+          </select>
         </div>
 
-        <button id="seis-run" style="width:100%; padding:6px;">Get spectrum</button>
+        <button id="seis-run" style="width:100%; padding:6px;"
+          ${seisRules(s.specRef) && s.lat != null ? '' : 'disabled'}>Get spectrum</button>
+        <p style="font-size:12px; color:#555; margin:6px 0 0 0;">
+          ${!seisRules(s.specRef)
+            ? 'Choose a specification.'
+            : (s.lat == null ? 'Drop a pin first.' : 'Ready.')}
+        </p>
         <div id="seis-status" style="font-size:12px; color:#555; margin-top:6px;"></div>
       </div>
     `;
@@ -1399,17 +1407,19 @@ function resetCrossSection() {
       s.result = null;
       renderSeismicSettings(sidebar);
     };
-    document.getElementById('seis-class').onchange = e => s.siteClass = e.target.value;
-    document.getElementById('seis-run').onclick = () => runSeismic();
+    document.getElementById('seis-class').onchange = e => {
+      s.siteClass = e.target.value;
+      s.result = null;
+    };
     document.getElementById('seis-spec').onchange = e => {
       s.specRef = e.target.value;
-      const allowed = s.specRef === 'lrfd-bridge-9'
-        ? ['A','B','C','D','E']
-        : ['A','B','BC','C','CD','D','DE','E'];
-      if (allowed.indexOf(s.siteClass) === -1) s.siteClass = 'D';
+      const rules = seisRules(s.specRef);
+      if (rules && rules.classes.indexOf(s.siteClass) === -1) s.siteClass = 'D';
       s.result = null;
+      s.error = null;
       renderSeismicSettings(sidebar);
     };
+    document.getElementById('seis-run').onclick = () => runSeismic();
   }
   if (window.map && !window._seisClickBound) {
     window._seisClickBound = true;
@@ -1508,7 +1518,8 @@ if (el) {
       return {
         edition: '9th',
         specLabel: 'AASHTO LRFD Bridge Design Specifications, 9th Edition (2020)',
-        siteClass: siteClass,
+                siteClass: siteClass,
+        specRef: specRef,
         PGA: d.pga, FPGA: d.fpga, As: d.as,
         Ss: d.ss, Fa: d.fa, SDS: d.sds,
         S1: d.s1, Fv: d.fv, SD1: d.sd1,
@@ -1529,7 +1540,8 @@ if (el) {
     return {
       edition: '10th',
       specLabel: 'AASHTO LRFD Bridge Design Specifications, 10th Edition (2024)',
-      siteClass: siteClass,
+              siteClass: siteClass,
+        specRef: specRef,
       As: saAt(xs, ys, 0),
       sa1: sd.sa1,
       SD1: sd.SD1,
@@ -1544,8 +1556,13 @@ if (el) {
   async function runSeismic() {
     const s = window.seisTool;
     const status = document.getElementById('seis-status');
-    if (s.specRef !== 'lrfd-bridge-10' && s.specRef !== 'lrfd-bridge-9') {
+    const rules = seisRules(s.specRef);
+    if (!rules) {
       if (status) status.textContent = 'Choose a specification first.';
+      return;
+    }
+    if (rules.classes.indexOf(s.siteClass) === -1) {
+      if (status) status.textContent = 'That site class is not in this edition.';
       return;
     }
     if (s.lat == null) {
@@ -1558,7 +1575,7 @@ if (el) {
 
     try {
       const out = {};
-      out[s.siteClass] = await fetchSpectrum(s.lat, s.lng, s.siteClass, s.specRef);
+            out[s.siteClass] = await fetchSpectrum(s.lat, s.lng, s.siteClass, s.specRef);
       s.result = out;
       if (status) status.textContent = 'Done. Open Results.';
       window.showToolsResults();
@@ -1591,6 +1608,14 @@ function renderSeismicResults(sidebar) {
   const r = s.result[c];
   const z = aashtoSeismicZone(r.SD1);
   const g = v => Number(v).toFixed(3);
+    if (r.specRef !== s.specRef) {
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3>Seismic Response — Results</h3>
+        <p style="color:#555;">The specification changed. Run the spectrum again.</p>
+      </div>`;
+    return;
+  }
 
   let numbersHtml = '';
   if (r.edition === '9th') {
