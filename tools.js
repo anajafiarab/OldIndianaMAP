@@ -1339,22 +1339,36 @@ function resetCrossSection() {
         </div>
 
         <div style="margin-bottom:8px;">
+        <div style="margin-bottom:8px;">
           <label>Site class</label><br>
           <select id="seis-class" style="margin-top:4px;">
-          ${['A','B','BC','C','CD','D','DE','E'].map(c =>
-            `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
-          ).join('')}
+          ${(s.specRef === 'lrfd-bridge-9'
+              ? ['A','B','C','D','E']
+              : ['A','B','BC','C','CD','D','DE','E']
+            ).map(c =>
+              `<option value="${c}" ${s.siteClass === c ? 'selected' : ''}>${c}</option>`
+            ).join('')}
           </select>
         </div>
         <div style="margin-bottom:8px;">
-        <label>Specifications reference:</label><br>
-        <select id="seis-spec" style="margin-top:4px;">
-          <option value="--" ${s.specRef === '--' ? 'selected' : ''}>--</option>
-          <option value="lrfd-bridge-10" ${s.specRef === 'lrfd-bridge-10' ? 'selected' : ''}>
-            AASHTO LRFD Bridge 10th
-          </option>
-        </select>
-      </div>
+          <label>Specifications reference:</label><br>
+          <select id="seis-spec" style="margin-top:4px;">
+            <option value="--" ${s.specRef === '--' ? 'selected' : ''}>--</option>
+            <option value="lrfd-bridge-10" ${s.specRef === 'lrfd-bridge-10' ? 'selected' : ''}>
+              AASHTO LRFD Bridge 10th
+            </option>
+            <option value="lrfd-bridge-9" ${s.specRef === 'lrfd-bridge-9' ? 'selected' : ''}>
+              AASHTO LRFD Bridge 9th
+            </option>
+          </select>
+          <p style="font-size:11px; color:#777; margin:4px 0 0 0;">
+            ${s.specRef === 'lrfd-bridge-9'
+              ? 'USGS AASHTO-2009. Classes A–E. SD1 = Fv × S1.'
+              : s.specRef === 'lrfd-bridge-10'
+              ? 'USGS AASHTO-2023. Classes A–E, including BC, CD, DE. SD1 is taken from the spectrum, not read at 1 s.'
+              : 'Choose a specification. Site classes and the SD1 formula follow.'}
+          </p>
+        </div>
 
         <div style="margin-bottom:8px;">
           <label>Design standard</label><br>
@@ -1386,11 +1400,16 @@ function resetCrossSection() {
       renderSeismicSettings(sidebar);
     };
     document.getElementById('seis-class').onchange = e => s.siteClass = e.target.value;
-    document.getElementById('seis-edition').onchange = e => s.edition = e.target.value;
     document.getElementById('seis-run').onclick = () => runSeismic();
     document.getElementById('seis-spec').onchange = e => {
-    window.seisTool.specRef = e.target.value;
-};
+      s.specRef = e.target.value;
+      const allowed = s.specRef === 'lrfd-bridge-9'
+        ? ['A','B','C','D','E']
+        : ['A','B','BC','C','CD','D','DE','E'];
+      if (allowed.indexOf(s.siteClass) === -1) s.siteClass = 'D';
+      s.result = null;
+      renderSeismicSettings(sidebar);
+    };
   }
   if (window.map && !window._seisClickBound) {
     window._seisClickBound = true;
@@ -1439,31 +1458,96 @@ if (el) {
       }
     });
   }
-    async function fetchSpectrum(lat, lng, siteClass, edition) {
-    const url = `https://earthquake.usgs.gov/ws/building-codes/${edition}/spectra`
+  function saAt(xs, ys, t) {
+    for (let i = 0; i < xs.length; i++) {
+      if (Math.abs(xs[i] - t) < 1e-6) return ys[i];
+    }
+    for (let i = 0; i < xs.length - 1; i++) {
+      if (xs[i] <= t && t <= xs[i + 1]) {
+        const f = (t - xs[i]) / (xs[i + 1] - xs[i]);
+        return ys[i] * (1 - f) + ys[i + 1] * f;
+      }
+    }
+    return ys[ys.length - 1];
+  }
+
+  // 10th edition. Sa = SD1 / T on the long-period branch, so T × Sa is SD1.
+  // The code takes 90% of the largest product, and never less than Sa at 1 s.
+  // Stiff sites (Vs > 1,450 ft/s: A, B, BC, C) use T = 1 to 2 s.
+  // Softer sites use T = 1 to 5 s.
+  function sd1FromMultiPeriod(xs, ys, siteClass) {
+    const stiff = ['A', 'B', 'BC', 'C'].indexOf(siteClass) !== -1;
+    const periods = stiff ? [1, 1.5, 2] : [1, 1.5, 2, 3, 4, 5];
+    const sa1 = saAt(xs, ys, 1);
+    let maxProd = -Infinity;
+    let govT = periods[0];
+    periods.forEach(t => {
+      const prod = 0.9 * t * saAt(xs, ys, t);
+      if (prod > maxProd) { maxProd = prod; govT = t; }
+    });
+    if (sa1 >= maxProd) {
+      return { SD1: sa1, sa1: sa1, governedBy: 'Sa at 1.0 s', periods: periods };
+    }
+    return {
+      SD1: maxProd,
+      sa1: sa1,
+      governedBy: '0.9 × T × Sa at T = ' + govT + ' s',
+      periods: periods
+    };
+  }
+
+  async function fetchSpectrum(lat, lng, siteClass, specRef) {
+    if (specRef === 'lrfd-bridge-9') {
+      const url = 'https://earthquake.usgs.gov/ws/building-codes/aashto-2009/calculate'
+        + `?latitude=${lat}&longitude=${lng}&siteClass=${siteClass}&title=oldindianamap`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('USGS ' + res.status);
+      const data = await res.json();
+      const d = data.response.data;
+      const pts = d.twoPeriodDesignSpectrum || [];
+      return {
+        edition: '9th',
+        specLabel: 'AASHTO LRFD Bridge Design Specifications, 9th Edition (2020)',
+        siteClass: siteClass,
+        PGA: d.pga, FPGA: d.fpga, As: d.as,
+        Ss: d.ss, Fa: d.fa, SDS: d.sds,
+        S1: d.s1, Fv: d.fv, SD1: d.sd1,
+        xs: pts.map(p => p[0]),
+        ys: pts.map(p => p[1]),
+        url: url
+      };
+    }
+
+    const url = 'https://earthquake.usgs.gov/ws/building-codes/aashto-2023/spectra'
       + `?latitude=${lat}&longitude=${lng}&siteClass=${siteClass}&title=oldindianamap`;
     const res = await fetch(url);
     if (!res.ok) throw new Error('USGS ' + res.status);
     const data = await res.json();
     const xs = data.response.data.xs;
     const ys = data.response.data.ys;
-    const at = (t) => {
-      let i = 0, best = Infinity;
-      xs.forEach((x, idx) => { const d = Math.abs(x - t); if (d < best) { best = d; i = idx; } });
-      return ys[i];
-    };
+    const sd = sd1FromMultiPeriod(xs, ys, siteClass);
     return {
-      siteClass,
-      As: at(0),
-      SD1: at(1.0),
-      xs, ys,
-      url
+      edition: '10th',
+      specLabel: 'AASHTO LRFD Bridge Design Specifications, 10th Edition (2024)',
+      siteClass: siteClass,
+      As: saAt(xs, ys, 0),
+      sa1: sd.sa1,
+      SD1: sd.SD1,
+      sd1Note: sd.governedBy,
+      sd1Periods: sd.periods,
+      xs: xs,
+      ys: ys,
+      url: url
     };
   }
 
   async function runSeismic() {
     const s = window.seisTool;
     const status = document.getElementById('seis-status');
+    if (s.specRef !== 'lrfd-bridge-10' && s.specRef !== 'lrfd-bridge-9') {
+      if (status) status.textContent = 'Choose a specification first.';
+      return;
+    }
     if (s.lat == null) {
       if (status) status.textContent = 'Drop a pin first.';
       return;
@@ -1473,11 +1557,8 @@ if (el) {
     s.result = null;
 
     try {
-      const classes = [s.siteClass];   // A, B, BC, C, CD, D, DE, or E
       const out = {};
-      for (const c of classes) {
-        out[c] = await fetchSpectrum(s.lat, s.lng, c, s.edition);
-      }
+      out[s.siteClass] = await fetchSpectrum(s.lat, s.lng, s.siteClass, s.specRef);
       s.result = out;
       if (status) status.textContent = 'Done. Open Results.';
       window.showToolsResults();
@@ -1486,6 +1567,7 @@ if (el) {
       if (status) status.textContent = 'USGS request failed.';
     }
   }
+
   // AASHTO LRFD Table 3.10.6-1, based on SD1
 function aashtoSeismicZone(sd1) {
   if (sd1 <= 0.15) return { zone: 1, rule: 'SD1 ≤ 0.15' };
@@ -1508,24 +1590,45 @@ function renderSeismicResults(sidebar) {
   const c = Object.keys(s.result)[0];
   const r = s.result[c];
   const z = aashtoSeismicZone(r.SD1);
+  const g = v => Number(v).toFixed(3);
 
-// Build the zone block only when a spec is selected
-let zoneHtml = '';
-if (s.specRef === 'lrfd-bridge-10') {
-  const z = aashtoSeismicZone(r.SD1);
-  zoneHtml = `
-    <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
-    <p style="margin:0; font-size:12px; color:#555;">
-      AASHTO LRFD Bridge Design Specifications, 10th Edition, Table 3.10.6-1, based on SD1.<br>
-      Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
-      Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.<br>
-      This site falls in Zone ${z.zone} (${z.rule}).
-    </p>
-  `;
-}
+  let numbersHtml = '';
+  if (r.edition === '9th') {
+    numbersHtml = `
+      <p style="margin:0 0 2px 0;"><strong>As:</strong> ${g(r.As)} g</p>
+      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+        As = FPGA × PGA = ${g(r.FPGA)} × ${g(r.PGA)}. Article 3.10.4.2.
+      </p>
+      <p style="margin:0 0 2px 0;"><strong>SDS:</strong> ${g(r.SDS)} g</p>
+      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+        SDS = Fa × Ss = ${g(r.Fa)} × ${g(r.Ss)}.
+      </p>
+      <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
+      <p style="margin:0; font-size:12px; color:#555;">
+        SD1 = Fv × S1 = ${g(r.Fv)} × ${g(r.S1)}. Mapped S1 is the rock value. Fv is the site factor.
+      </p>
+    `;
+  } else {
+    numbersHtml = `
+      <p style="margin:0 0 2px 0;"><strong>As (T = 0 s):</strong> ${g(r.As)} g</p>
+      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+        Spectrum value at zero period.
+      </p>
+      <p style="margin:0 0 2px 0;"><strong>Sa at 1.0 s:</strong> ${g(r.sa1)} g</p>
+      <p style="margin:0 0 6px 0; font-size:12px; color:#555;">
+        This is not SD1. It is one input to it.
+      </p>
+      <p style="margin:0 0 2px 0;"><strong>SD1:</strong> ${g(r.SD1)} g</p>
+      <p style="margin:0; font-size:12px; color:#555;">
+        Greater of Sa at 1.0 s and the largest 0.9 × T × Sa
+        for T = ${r.sd1Periods.join(', ')} s.
+        Governed by ${r.sd1Note}.
+      </p>
+    `;
+  }
 
   const rows = r.xs.map((x, i) =>
-    `<tr><td>${x}</td><td>${r.ys[i].toFixed(4)}</td></tr>`
+    `<tr><td>${x}</td><td>${Number(r.ys[i]).toFixed(4)}</td></tr>`
   ).join('');
 
   sidebar.innerHTML = `
@@ -1533,29 +1636,22 @@ if (s.specRef === 'lrfd-bridge-10') {
       <h3 style="margin:0 0 8px 0;">Seismic Response — Results</h3>
       <p style="font-size:12px; color:#555; margin-bottom:8px;">
         ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}<br>
-        ${s.edition.toUpperCase()} · Site class ${s.siteClass}
+        ${r.specLabel}<br>
+        Site class ${r.siteClass}
       </p>
 
       <div style="border:1px solid #ccc; border-radius:4px; padding:8px; margin-bottom:8px; background:#fafafa;">
-        <p style="margin:0 0 2px 0;"><strong>As (PGA, T = 0 s):</strong> ${r.As.toFixed(3)} g</p>
-        <p style="margin:0 0 8px 0; font-size:12px; color:#555;">
-          Peak ground acceleration — the spectrum at zero period.
-          Units are g (fraction of gravity). 0.10 g means 10% of gravity.
-          Used for many LRFD seismic checks.
-        </p>
-        <p style="margin:0 0 2px 0;"><strong>SD1 (T = 1.0 s):</strong> ${r.SD1.toFixed(3)} g</p>
+        ${numbersHtml}
+        <p style="margin:8px 0 2px 0;"><strong>Seismic Zone:</strong> ${z.zone}</p>
         <p style="margin:0; font-size:12px; color:#555;">
-          Spectral acceleration at a 1-second period, also in g.
-          Reported with the site class for bridge and LRFD site classification.
-          Longer-period motion; often controls taller or more flexible structures.
+          Table 3.10.6-1, based on SD1.<br>
+          Zone 1: SD1 ≤ 0.15 · Zone 2: 0.15 &lt; SD1 ≤ 0.30 ·
+          Zone 3: 0.30 &lt; SD1 ≤ 0.50 · Zone 4: SD1 &gt; 0.50.<br>
+          This site falls in Zone ${z.zone} (${z.rule}).
         </p>
-        ${zoneHtml}
       </div>
 
-      <h4 style="margin:10px 0 4px 0;">Full spectrum</h4>
-      <p style="font-size:11px; color:#777; margin:0 0 4px 0;">
-        Period (s) and spectral acceleration (g). As is the first row; SD1 is the row at 1.0 s.
-      </p>
+      <h4 style="margin:10px 0 4px 0;">${r.edition === '9th' ? 'Two-period design spectrum' : 'Multi-period spectrum'}</h4>
       <div style="max-height:220px; overflow:auto; border:1px solid #ddd;">
         <table style="width:100%; border-collapse:collapse; font-size:12px;">
           <thead>
@@ -1569,7 +1665,7 @@ if (s.specRef === 'lrfd-bridge-10') {
       </div>
 
       <p style="font-size:11px; color:#777; margin-top:8px;">
-        Source: USGS Design Maps. All accelerations are in g.
+        Source: USGS. Accelerations in g.
         <a href="${r.url}" target="_blank" rel="noopener">View USGS request</a>
       </p>
     </div>
