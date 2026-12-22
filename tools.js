@@ -188,7 +188,7 @@ el.onclick = () => {
     selecting: false,
     hScale: 20,             // 1" = X ft horizontal
     vScale: 5,              // 1" = X ft vertical
-    mode: 'station',        // 'station' or 'straight'
+    mode: 'straight',        // 'station' or 'straight'
     startingStation: 0,            // numeric feet (used for straight-line and calculations)
     startingStationText: '1+00',   // display text for stationing mode
     kmzName: '',             // optional label for the KMZ source
@@ -608,25 +608,72 @@ function labLabel(r) {
   return [r.lab, r.classification].filter(Boolean).join(' ');
 }
 
-// Stick reaches the boring depth and any lab sample deeper than that.
+// Description over the lab number. One line each, so bunched borings stay narrow.
+function labStackLines(r) {
+  const lines = [];
+  if (r && r.classification) lines.push(String(r.classification));
+  if (r && r.lab) lines.push(String(r.lab));
+  return lines;
+}
+
+// Nudge stacks that would land on top of each other. Dots stay at true depth.
+function placeLabLabels(items, lineH) {
+  const sorted = items.slice().sort((a, b) => a.py - b.py);
+  let lastBottom = -1e9;
+  return sorted.map(it => {
+    const h = Math.max(lineH, it.lines.length * lineH);
+    let top = it.py - h / 2;
+    if (top < lastBottom + 1) top = lastBottom + 1;
+    lastBottom = top + h;
+    return { py: it.py, lines: it.lines, top: top, h: h };
+  });
+}
+
+// Sheets advance by the plotted width, not the paper width.
+// The old step included the margins, so a boring could fall past the right
+// match of one sheet and short of the left match of the next.
+function crossSectionFrames() {
+  const cs = window.csTool;
+  computeXPositions();
+  const hScale = cs.hScale || 20;
+  const xs = cs.borings.map(b => b.x).filter(v => isFinite(v));
+  let dataMin = Math.min.apply(null, xs);
+  const maxX = Math.max.apply(null, xs);
+  if (cs.mode === 'station') {
+    const origin = stationToFeet(cs.startingStationText || '0+00');
+    if (origin < dataMin) dataMin = origin;
+  }
+  let minX = dataMin;
+  const leftmost = cs.borings.filter(b => isFinite(b.x) && b.x <= dataMin + 0.51);
+  let longest = 0;
+  leftmost.forEach(b => {
+    labsForBoring(b).forEach(r => {
+      labStackLines(r).forEach(line => {
+        if (line.length > longest) longest = line.length;
+      });
+    });
+  });
+  if (longest) {
+    const inches = Math.min(2.2, Math.max(0.9, longest * 10 * 0.58 / 96 + 0.4));
+    minX = dataMin - inches * hScale;
+  }
+  const plotIn = (15.5 * 96 - 60 - 80) / 96;
+  const plotFeet = plotIn * hScale;
+  const sheets = [];
+  let start = minX;
+  do {
+    sheets.push({ start: start, end: start + plotFeet, dataMin: dataMin });
+    start += plotFeet;
+  } while (start < maxX - 0.05);
+  return { dataMin: dataMin, maxX: maxX, plotFeet: plotFeet, sheets: sheets };
+}
+
 function boringPlotDepth(b) {
   let d = parseFloat(b.totalDepth) || 0;
   labsForBoring(b).forEach(r => {
     if (r.depth > d) d = r.depth;
   });
   return d;
-}
-
-// Nudge labels that would land on top of each other. Dots stay at true depth.
-function placeLabLabels(items, minGap) {
-  const sorted = items.slice().sort((a, b) => a.py - b.py);
-  let last = -1e9;
-  return sorted.map(it => {
-    let labelY = it.py;
-    if (labelY - last < minGap) labelY = last + minGap;
-    last = labelY;
-    return { py: it.py, text: it.text, labelY: labelY };
-  });
 }
 
 function updateClassStatus() {
@@ -1104,22 +1151,14 @@ function drawCrossSectionTo(canvas) {
     return;
   }
 
-  const xs = cs.borings.map(b => b.x);
-  let minX = Math.min(...xs);
-  let maxX = Math.max(...xs);
-  if (cs.mode === 'station') {
-    const origin = stationToFeet(cs.startingStationText || '0+00');
-    if (origin < minX) minX = origin;
-  }
-
+  const frames = crossSectionFrames();
+  const hScale = cs.hScale || 20;
+  const vScale = cs.vScale || 5;
   const { maxY } = computeGlobalYRange();
   if (!cs.borings.some(b => b.groundElev != null)) {
     if (status && canvas.id === 'cs-canvas') status.textContent = 'Need at least one elevation.';
     return;
   }
-
-  const hScale = cs.hScale || 20;
-  const vScale = cs.vScale || 5;
 
   // Fit one sheet in the canvas. The full-preview box is letterboxed to this ratio.
   const sheetAspect = 15.5 / 9.5;
@@ -1153,19 +1192,18 @@ function drawCrossSectionTo(canvas) {
   const plotW = dw - padL - padR;
   const plotH = dh - padT - padB;
 
-  const feetAcross = (plotW / dw) * 15.5 * hScale;
+  const feetAcross = frames.plotFeet;
   const feetOfHeight = (plotH / dh) * 9.5 * vScale;
 
-  // Same slice the SVG uses: one full sheet is 15.5 in × horizontal scale.
-  const sliceFeet = 15.5 * hScale;
- const sheetCount = Math.max(1, Math.ceil((maxX - minX) / (15.5 * hScale) - 1e-9));
+  const sheetCount = frames.sheets.length;
   let sheetIndex = cs.previewSheet || 0;
   if (sheetIndex > sheetCount - 1) sheetIndex = sheetCount - 1;
   if (sheetIndex < 0) sheetIndex = 0;
   cs.previewSheet = sheetIndex;
 
-  const x0 = minX + sheetIndex * sliceFeet;
-  const x1 = x0 + feetAcross;
+  const x0 = frames.sheets[sheetIndex].start;
+  const x1 = frames.sheets[sheetIndex].end;
+  const dataMin = frames.dataMin;
   const bottomElev = maxY - feetOfHeight;
 
   const xPix = x => plotL + ((x - x0) / feetAcross) * plotW;
@@ -1200,6 +1238,7 @@ function drawCrossSectionTo(canvas) {
   // 100 ft lines across this sheet only
   ctx.strokeStyle = '#eee';
   for (let x = Math.ceil(x0 / 100) * 100; x <= x1; x += 100) {
+    if (x < dataMin - 0.01) continue;
     const px = xPix(x);
     ctx.beginPath();
     ctx.moveTo(px, plotT);
@@ -1214,6 +1253,7 @@ function drawCrossSectionTo(canvas) {
   ctx.textAlign = 'center';
   ctx.strokeStyle = '#666';
   for (let x = Math.ceil(x0 / xStep) * xStep; x <= x1; x += xStep) {
+    if (x < dataMin - 0.01) continue;
     const px = xPix(x);
     ctx.beginPath();
     ctx.moveTo(px, plotT + plotH);
@@ -1267,7 +1307,7 @@ function drawCrossSectionTo(canvas) {
 
   cs.borings.forEach(b => {
     if (b.groundElev == null) return;
-    if (b.x < x0 - 1 || b.x > x1 + 1) return;
+    if (b.x < x0 - 0.05 || b.x > x1 + 0.05) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
     const bottomY = yPix(b.groundElev - boringPlotDepth(b));
@@ -1303,7 +1343,7 @@ function drawCrossSectionTo(canvas) {
 
   cs.borings.forEach(b => {
     if (b.groundElev == null) return;
-    if (b.x < x0 - 1 || b.x > x1 + 1) return;
+    if (b.x < x0 - 0.05 || b.x > x1 + 0.05) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
 
@@ -1322,9 +1362,10 @@ function drawCrossSectionTo(canvas) {
 
     const labItems = labsForBoring(b).map(r => ({
       py: yPix(b.groundElev - r.depth),
-      text: labLabel(r)
-    })).filter(it => it.text);
-    const placed = placeLabLabels(labItems, 11);
+      lines: labStackLines(r)
+    })).filter(it => it.lines.length);
+    const lineH = 11;
+    const placed = placeLabLabels(labItems, lineH);
     ctx.font = '9px Tahoma';
     ctx.textAlign = 'right';
     ctx.lineWidth = 3;
@@ -1332,16 +1373,19 @@ function drawCrossSectionTo(canvas) {
     ctx.fillStyle = '#6a1b9a';
     placed.forEach(it => {
       const tx = px - 8;
-      const ty = it.labelY + 3;
-      ctx.strokeText(it.text, tx, ty);
-      ctx.fillText(it.text, tx, ty);
-      if (Math.abs(it.labelY - it.py) > 2) {
+      it.lines.forEach((line, li) => {
+        const ty = it.top + (li + 0.85) * lineH;
+        ctx.strokeText(line, tx, ty);
+        ctx.fillText(line, tx, ty);
+      });
+      const mid = it.top + it.h / 2;
+      if (Math.abs(mid - it.py) > 4) {
         ctx.save();
         ctx.strokeStyle = '#6a1b9a';
         ctx.lineWidth = 0.7;
         ctx.beginPath();
         ctx.moveTo(px - 4, it.py);
-        ctx.lineTo(tx, it.labelY);
+        ctx.lineTo(tx, mid);
         ctx.stroke();
         ctx.restore();
       }
@@ -1365,53 +1409,26 @@ function drawCrossSectionTo(canvas) {
 
 function exportCrossSectionSheets() {
   const cs = window.csTool;
-  computeXPositions();
-
   if (cs.borings.length < 2) {
     alert('Need at least two borings.');
     return;
   }
 
-  const hScale = cs.hScale || 20;   // 1" = hScale ft
-  const vScale = cs.vScale || 5;    // 1" = vScale ft
-
-  // 11x17 landscape, ~0.75" margins → usable area
-  const sheetW = 15.5;   // inches
-  const sheetH = 9.5;    // inches
-  const feetPerSheet = sheetW * hScale;
-
-  computeXPositions();
-
-  const xs = cs.borings.map(b => b.x);
-  let minX = Math.min(...xs);
-  let maxX = Math.max(...xs);
-
-  // Stationing mode: honor the Start sta as the true origin
-  if (cs.mode === 'station') {
-    const origin = stationToFeet(cs.startingStationText || '0+00');
-    if (origin < minX) minX = origin;
-  }
-
-  // Build sheet ranges
-  const sheets = [];
-  let start = minX;
-  while (start < maxX - 1) {
-    const end = Math.min(start + feetPerSheet, maxX);
-    sheets.push({ start, end });
-    start = end;
-  }
-  if (!sheets.length) sheets.push({ start: minX, end: maxX });
-
+  const frames = crossSectionFrames();
+  const hScale = cs.hScale || 20;
+  const vScale = cs.vScale || 5;
+  const sheetW = 15.5;
+  const sheetH = 9.5;
   const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
-  sheets.forEach((sheet, idx) => {
-    const svg = buildSheetSVG(sheet, idx + 1, sheets.length, hScale, vScale, sheetW, sheetH);
+  frames.sheets.forEach((sheet, idx) => {
+    const svg = buildSheetSVG(sheet, idx + 1, frames.sheets.length, hScale, vScale, sheetW, sheetH);
     downloadText(svg, `${base}-sheet-${idx + 1}.svg`, 'image/svg+xml');
   });
 }
 
 function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, sheetH) {
   const cs = window.csTool;
-  const borings = cs.borings.filter(b => b.x >= sheet.start - 1 && b.x <= sheet.end + 1);
+  const borings = cs.borings.filter(b => b.x >= sheet.start - 0.05 && b.x <= sheet.end + 0.05);
 
   // Same vertical range on every sheet
   const { minY, maxY } = computeGlobalYRange();
@@ -1426,11 +1443,10 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   // Constant horizontal scale across all sheets and inside plot area
   const plotWidthIn  = pw / PPI;
   const plotHeightIn = ph / PPI;
-
-  const feetPerSheet = plotWidthIn  * hScale;
+  const feetSpan = (sheet.end - sheet.start) || (plotWidthIn * hScale);
   const feetOfHeight = plotHeightIn * vScale;
 
-  const xPix = x => pad.l + ((x - sheet.start) / feetPerSheet) * pw;
+  const xPix = x => pad.l + ((x - sheet.start) / feetSpan) * pw;
   const yPix = y => pad.t + ((maxY - y) / feetOfHeight) * ph;
 
   let body = '';
@@ -1449,6 +1465,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const xGrid = 100;
   const firstGrid = Math.ceil(sheet.start / xGrid) * xGrid;
   for (let x = firstGrid; x <= sheet.end; x += xGrid) {
+    if (sheet.dataMin != null && x < sheet.dataMin - 0.01) continue;
     const px = xPix(x).toFixed(1);
     body += `<line x1="${px}" y1="${pad.t}" x2="${px}" y2="${H - pad.b}" stroke="#eee" stroke-width="1"/>`;
   }
@@ -1456,6 +1473,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
   const xStep = 50;
   const firstTick = Math.ceil(sheet.start / xStep) * xStep;
   for (let x = firstTick; x <= sheet.end; x += xStep) {
+    if (sheet.dataMin != null && x < sheet.dataMin - 0.01) continue;
     const px = xPix(x).toFixed(1);
     const label = (cs.mode === 'station') ? formatSta(x) : Math.round(x);
     body += `<line x1="${px}" y1="${H - pad.b}" x2="${px}" y2="${H - pad.b + 5}" stroke="#666" stroke-width="1"/>`;
@@ -1504,25 +1522,32 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
 
     const labItems = labsForBoring(b).map(r => ({
       py: yPix(b.groundElev - r.depth),
-      text: labLabel(r)
-    })).filter(it => it.text);
-    const placed = placeLabLabels(labItems, 12);
+      lines: labStackLines(r)
+    })).filter(it => it.lines.length);
+    const lineH = 12;
+    const placed = placeLabLabels(labItems, lineH);
     labsForBoring(b).forEach(r => {
       const py = yPix(b.groundElev - r.depth);
       body += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.4" fill="#6a1b9a" stroke="#fff" stroke-width="1"/>`;
     });
     placed.forEach(it => {
       const tx = px - 8;
-      body += `<text x="${tx.toFixed(1)}" y="${(it.labelY + 3).toFixed(1)}" font-family="Tahoma" font-size="10" text-anchor="end" fill="#6a1b9a" stroke="#fff" stroke-width="3" paint-order="stroke">${csEscapeXml(it.text)}</text>`;
-      if (Math.abs(it.labelY - it.py) > 2) {
-        body += `<line x1="${(px - 4).toFixed(1)}" y1="${it.py.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${it.labelY.toFixed(1)}" stroke="#6a1b9a" stroke-width="0.7"/>`;
+      it.lines.forEach((line, li) => {
+        const ty = it.top + (li + 0.85) * lineH;
+        body += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-family="Tahoma" font-size="10" text-anchor="end" fill="#6a1b9a" stroke="#fff" stroke-width="3" paint-order="stroke">${csEscapeXml(line)}</text>`;
+      });
+      const mid = it.top + it.h / 2;
+      if (Math.abs(mid - it.py) > 4) {
+        body += `<line x1="${(px - 4).toFixed(1)}" y1="${it.py.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${mid.toFixed(1)}" stroke="#6a1b9a" stroke-width="0.7"/>`;
       }
     });
   });
 
   // Title
   const kmz = cs.kmzName || 'cross-section';
-  const title = `${kmz}   Sheet ${sheetNum} of ${totalSheets}   Sta ${formatSta(sheet.start)} to ${formatSta(sheet.end)}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'`;
+  const xA = (cs.mode === 'station') ? formatSta(sheet.start) : Math.round(sheet.start);
+  const xB = (cs.mode === 'station') ? formatSta(sheet.end) : Math.round(sheet.end);
+  const title = `${kmz}   Sheet ${sheetNum} of ${totalSheets}   ${xA} to ${xB}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'`;
   body += `<text x="20" y="24" font-family="Tahoma" font-size="14">${title}</text>`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
