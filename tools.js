@@ -28,7 +28,7 @@
   const tools = {
     'cross-section': {
       name: 'Cross Section',
-      description: 'Upload .kmz of borings, select points on the map, and plot a cross section.',
+      description: 'Upload .kmz of borings, select points on the map, and plot split spoons plus lab classifications.',
       settings: renderCrossSectionSettings,
       results:  renderCrossSectionResults,
       reset:    resetCrossSection
@@ -193,8 +193,13 @@ el.onclick = () => {
     startingStationText: '1+00',   // display text for stationing mode
     kmzName: '',             // optional label for the KMZ source
     demSpacing: 10,          // ft, straight-line DEM sampling
-    groundProfile: null      // [{x, elev}] once built
+    groundProfile: null,     // [{x, elev}] once built
+    labClassText: '',        // raw Boring, Depth, Lab, Classification table
+    labClasses: [],          // parsed rows: {boring, depth, lab, classification}
+    labClassSkipped: 0
   };
+  if (typeof window.csTool.labClassText !== 'string') window.csTool.labClassText = '';
+  if (!Array.isArray(window.csTool.labClasses)) window.csTool.labClasses = [];
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
 
@@ -234,6 +239,7 @@ let selectionLine = null;   // the polyline that connects selected borings
          value="${cs.mode === 'station' ? (cs.startingStationText || '1+00') : (cs.startingStation || 0)}"
          style="width:70px;">
 </div>
+        </div>
 
         <div style="margin-bottom:8px;">
           <button id="cs-select-mode">${window.csSelecting ? 'Selecting… (click markers)' : 'Click borings on map to add'}</button>
@@ -243,6 +249,18 @@ let selectionLine = null;   // the polyline that connects selected borings
         <div id="cs-boring-list" style="border:1px solid #999; background:#fff; min-height:60px; max-height:180px; overflow:auto; margin-bottom:8px; padding:4px; font-size:12px;">
           ${renderBoringListHTML()}
         </div>
+
+        <label for="cs-class-table" style="display:block; margin:10px 0 4px 0;">Lab classifications</label>
+        <p style="font-size:11px; color:#666; margin:0 0 4px 0; line-height:1.4;">
+          One sample per line: Boring, Depth (ft below ground), Lab number, Classification.
+          A selected boring is matched by name (TB-1 matches TB-1). The depth places a dot on that stick.
+          The lab number and classification are drawn to the left, in purple.
+        </p>
+        <textarea id="cs-class-table" rows="7" spellcheck="false"
+          placeholder="TB-1, 8.5, 43504, A-6 (8) Clay Loam
+TB-3, 13.5, 43511, A-4 (5) Silt Loam"
+          style="width:100%; box-sizing:border-box; font-family:ui-monospace, Consolas, monospace; font-size:12px; padding:6px; resize:vertical;"></textarea>
+        <div id="cs-class-status" style="font-size:11px; color:#555; min-height:16px; margin-top:4px;"></div>
 
         <p style="font-size:11px; color:#777;">
           After selecting borings, use Results for the plot and export.
@@ -341,9 +359,25 @@ if (clearBtn) {
     const status = document.getElementById('cs-status');
     if (status) status.textContent = 'List cleared.';
     updateSelectionLine()
+    updateClassStatus();
   };
 }
  wireBoringEditors();
+
+  const classBox = document.getElementById('cs-class-table');
+  if (classBox) {
+    classBox.value = cs.labClassText || '';
+    const applyClasses = () => {
+      cs.labClassText = classBox.value;
+      const parsed = parseLabClasses(cs.labClassText);
+      cs.labClasses = parsed.rows;
+      cs.labClassSkipped = parsed.skipped;
+      updateClassStatus();
+      refreshPlotIfVisible();
+    };
+    classBox.oninput = applyClasses;
+    applyClasses();
+  }
   }
 
 function renderBoringListHTML() {
@@ -373,6 +407,108 @@ function renderBoringListHTML() {
     </div>
   `).join('');
 }
+
+// Boring name match: TB-1 matches TB-1. Case and dash style do not matter.
+// TB-1 does not match TB-10.
+function normBoringName(s) {
+  return String(s || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+function parseLabClasses(text) {
+  const rows = [];
+  let skipped = 0;
+  let seenData = false;
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const raw = line.trim();
+    if (!raw || raw.startsWith('#') || raw.startsWith('//')) return;
+    const useTab = raw.indexOf('\t') !== -1;
+    const parts = (useTab ? raw.split('\t') : raw.split(',')).map(s => s.trim());
+    if (!seenData) {
+      const h0 = (parts[0] || '').toLowerCase();
+      const h1 = (parts[1] || '').toLowerCase();
+      if (/boring|hole|name/.test(h0) && /depth/.test(h1)) return;
+    }
+    seenData = true;
+    const boring = parts[0] || '';
+    const depth = parseFloat(parts[1]);
+    if (!boring || !isFinite(depth)) {
+      skipped++;
+      return;
+    }
+    rows.push({
+      boring: boring,
+      depth: depth,
+      lab: parts[2] || '',
+      classification: parts.slice(3).join(useTab ? ' ' : ', ').trim()
+    });
+  });
+  return { rows: rows, skipped: skipped };
+}
+
+function labsForBoring(b) {
+  const key = normBoringName(b && b.name);
+  if (!key) return [];
+  return (window.csTool.labClasses || []).filter(r =>
+    normBoringName(r.boring) === key && isFinite(r.depth)
+  );
+}
+
+function labLabel(r) {
+  return [r.lab, r.classification].filter(Boolean).join(' ');
+}
+
+// Stick reaches the boring depth and any lab sample deeper than that.
+function boringPlotDepth(b) {
+  let d = parseFloat(b.totalDepth) || 0;
+  labsForBoring(b).forEach(r => {
+    if (r.depth > d) d = r.depth;
+  });
+  return d;
+}
+
+// Nudge labels that would land on top of each other. Dots stay at true depth.
+function placeLabLabels(items, minGap) {
+  const sorted = items.slice().sort((a, b) => a.py - b.py);
+  let last = -1e9;
+  return sorted.map(it => {
+    let labelY = it.py;
+    if (labelY - last < minGap) labelY = last + minGap;
+    last = labelY;
+    return { py: it.py, text: it.text, labelY: labelY };
+  });
+}
+
+function updateClassStatus() {
+  const el = document.getElementById('cs-class-status');
+  if (!el) return;
+  const cs = window.csTool;
+  const rows = cs.labClasses || [];
+  const skipped = cs.labClassSkipped || 0;
+  if (!rows.length && !skipped) {
+    el.textContent = '';
+    return;
+  }
+  const names = new Set((cs.borings || []).map(b => normBoringName(b.name)));
+  const matched = rows.filter(r => names.has(normBoringName(r.boring))).length;
+  const bits = [rows.length + ' lab row' + (rows.length === 1 ? '' : 's')];
+  bits.push(matched + ' on selected boring' + (matched === 1 ? '' : 's'));
+  if (skipped) bits.push(skipped + ' skipped');
+  el.textContent = bits.join(' · ');
+}
+
+function csEscapeXml(s) {
+  return String(s)
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
+}
+
 function stationToFeet(text) {
   if (!text) return 0;
   const parts = String(text).split('+');
@@ -420,6 +556,7 @@ function computeGlobalYRange() {
     if (b.groundElev != null) {
       elevs.push(b.groundElev);
       (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
+      labsForBoring(b).forEach(r => elevs.push(b.groundElev - r.depth));
     }
   });
   if (!elevs.length) return { minY: 0, maxY: 100 };
@@ -611,6 +748,7 @@ function addBoringFromMarker(marker) {
     list.innerHTML = renderBoringListHTML();
     wireBoringEditors();
     list.scrollTop = list.scrollHeight;
+    updateClassStatus();
   }
 
   refreshList();
@@ -990,7 +1128,7 @@ function drawCrossSectionTo(canvas) {
     if (b.x < x0 - 1 || b.x > x1 + 1) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
-    const bottomY = yPix(b.groundElev - (b.totalDepth || 0));
+    const bottomY = yPix(b.groundElev - boringPlotDepth(b));
 
     ctx.beginPath();
     ctx.moveTo(px, gy);
@@ -1005,6 +1143,17 @@ function drawCrossSectionTo(canvas) {
       ctx.moveTo(px - 5, py);
       ctx.lineTo(px + 5, py);
       ctx.strokeStyle = '#c00';
+      ctx.stroke();
+    });
+
+    labsForBoring(b).forEach(r => {
+      const py = yPix(b.groundElev - r.depth);
+      ctx.beginPath();
+      ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#6a1b9a';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#fff';
       ctx.stroke();
     });
   });
@@ -1027,6 +1176,33 @@ function drawCrossSectionTo(canvas) {
     (b.ssBottoms || []).forEach((d, si) => {
       const py = yPix(b.groundElev - d);
       ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 6, py + 3);
+    });
+
+    const labItems = labsForBoring(b).map(r => ({
+      py: yPix(b.groundElev - r.depth),
+      text: labLabel(r)
+    })).filter(it => it.text);
+    const placed = placeLabLabels(labItems, 11);
+    ctx.font = '9px Tahoma';
+    ctx.textAlign = 'right';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = '#6a1b9a';
+    placed.forEach(it => {
+      const tx = px - 8;
+      const ty = it.labelY + 3;
+      ctx.strokeText(it.text, tx, ty);
+      ctx.fillText(it.text, tx, ty);
+      if (Math.abs(it.labelY - it.py) > 2) {
+        ctx.save();
+        ctx.strokeStyle = '#6a1b9a';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(px - 4, it.py);
+        ctx.lineTo(tx, it.labelY);
+        ctx.stroke();
+        ctx.restore();
+      }
     });
   });
 
@@ -1173,7 +1349,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
     if (b.groundElev == null) return;
     const px = xPix(b.x);
     const gy = yPix(b.groundElev);
-    const by = yPix(b.groundElev - (b.totalDepth || 0));
+    const by = yPix(b.groundElev - boringPlotDepth(b));
 
     body += `<line x1="${px}" y1="${gy}" x2="${px}" y2="${by}" stroke="#444" stroke-width="1"/>`;
     body += `<text x="${px - 12}" y="${gy - 6}" font-family="Tahoma" font-size="12" font-weight="bold">${b.name || ''}</text>`;
@@ -1182,6 +1358,23 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
       const py = yPix(b.groundElev - d);
       body += `<line x1="${px - 5}" y1="${py}" x2="${px + 5}" y2="${py}" stroke="#c00" stroke-width="1"/>`;
       body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1} (${d})</text>`;
+    });
+
+    const labItems = labsForBoring(b).map(r => ({
+      py: yPix(b.groundElev - r.depth),
+      text: labLabel(r)
+    })).filter(it => it.text);
+    const placed = placeLabLabels(labItems, 12);
+    labsForBoring(b).forEach(r => {
+      const py = yPix(b.groundElev - r.depth);
+      body += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.4" fill="#6a1b9a" stroke="#fff" stroke-width="1"/>`;
+    });
+    placed.forEach(it => {
+      const tx = px - 8;
+      body += `<text x="${tx.toFixed(1)}" y="${(it.labelY + 3).toFixed(1)}" font-family="Tahoma" font-size="10" text-anchor="end" fill="#6a1b9a" stroke="#fff" stroke-width="3" paint-order="stroke">${csEscapeXml(it.text)}</text>`;
+      if (Math.abs(it.labelY - it.py) > 2) {
+        body += `<line x1="${(px - 4).toFixed(1)}" y1="${it.py.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${it.labelY.toFixed(1)}" stroke="#6a1b9a" stroke-width="0.7"/>`;
+      }
     });
   });
 
@@ -1235,6 +1428,20 @@ function exportCrossSectionCSV() {
     });
   });
 
+  const labs = cs.labClasses || [];
+  if (labs.length) {
+    csv += '\nLabBoring,Depth_ft,Elevation_ft,LabNo,Classification,OnSection\n';
+    labs.forEach(r => {
+      const match = cs.borings.find(b =>
+        normBoringName(b.name) === normBoringName(r.boring) && b.groundElev != null
+      );
+      const elev = match ? Math.round((match.groundElev - r.depth) * 10) / 10 : '';
+      const on = match ? 'yes' : 'no';
+      const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
+      csv += `${q(r.boring)},${r.depth},${elev},${q(r.lab)},${q(r.classification)},${on}\n`;
+    });
+  }
+
   const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -1283,6 +1490,10 @@ document.addEventListener('click', e => {
 
 function resetCrossSection() {
   window.csTool.borings = [];
+  window.csTool.labClassText = '';
+  window.csTool.labClasses = [];
+  window.csTool.labClassSkipped = 0;
+  window.csTool.groundProfile = null;
   window.csSelecting = false;
   unbindKMZMarkers();
   if (selectionLine && window.map) {
