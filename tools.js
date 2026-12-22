@@ -194,11 +194,10 @@ el.onclick = () => {
     kmzName: '',             // optional label for the KMZ source
     demSpacing: 10,          // ft, straight-line DEM sampling
     groundProfile: null,     // [{x, elev}] once built
-    labClassText: '',        // raw Boring, Depth, Lab, Classification table
-    labClasses: [],          // parsed rows: {boring, depth, lab, classification}
+    labRows: null,            // entry grid, strings, always one blank row at the end
+    labClasses: [],          // complete rows: {boring, depth, lab, classification}
     labClassSkipped: 0
   };
-  if (typeof window.csTool.labClassText !== 'string') window.csTool.labClassText = '';
   if (!Array.isArray(window.csTool.labClasses)) window.csTool.labClasses = [];
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
@@ -250,17 +249,10 @@ let selectionLine = null;   // the polyline that connects selected borings
           ${renderBoringListHTML()}
         </div>
 
-        <label for="cs-class-table" style="display:block; margin:10px 0 4px 0;">Lab classifications</label>
-        <p style="font-size:11px; color:#666; margin:0 0 4px 0; line-height:1.4;">
-          One sample per line: Boring, Depth (ft below ground), Lab number, Classification.
-          A selected boring is matched by name (TB-1 matches TB-1). The depth places a dot on that stick.
-          The lab number and classification are drawn to the left, in purple.
-        </p>
-        <textarea id="cs-class-table" rows="7" spellcheck="false"
-          placeholder="TB-1, 8.5, 43504, A-6 (8) Clay Loam
-TB-3, 13.5, 43511, A-4 (5) Silt Loam"
-          style="width:100%; box-sizing:border-box; font-family:ui-monospace, Consolas, monospace; font-size:12px; padding:6px; resize:vertical;"></textarea>
-        <div id="cs-class-status" style="font-size:11px; color:#555; min-height:16px; margin-top:4px;"></div>
+        <div style="margin-top:8px; font-size:12px;">Lab classifications</div>
+        <div style="font-size:10px; color:#666; margin:0 0 3px 0;">Plots on a matching boring.</div>
+        <div id="cs-class-grid" style="max-height:210px; overflow:auto; border:1px solid #bbb; background:#fff; padding:3px 4px;"></div>
+        <div id="cs-class-status" style="font-size:10px; color:#555; min-height:14px; margin-top:3px;"></div>
 
         <p style="font-size:11px; color:#777;">
           After selecting borings, use Results for the plot and export.
@@ -297,13 +289,6 @@ if (modeSel) modeSel.onchange = e => {
   cs.groundProfile = null;
   renderCrossSectionSettings(sidebar);   // rebuild so DEM spacing appears/disappears
 };
-
-function refreshPlotIfVisible() {
-  // If the Results canvas is on screen, redraw it with the new scales
-  if (document.getElementById('cs-canvas')) {
-    drawCrossSection();
-  }
-}
 
 const hInput = document.getElementById('cs-hscale');
 if (hInput) hInput.onchange = e => {
@@ -363,21 +348,7 @@ if (clearBtn) {
   };
 }
  wireBoringEditors();
-
-  const classBox = document.getElementById('cs-class-table');
-  if (classBox) {
-    classBox.value = cs.labClassText || '';
-    const applyClasses = () => {
-      cs.labClassText = classBox.value;
-      const parsed = parseLabClasses(cs.labClassText);
-      cs.labClasses = parsed.rows;
-      cs.labClassSkipped = parsed.skipped;
-      updateClassStatus();
-      refreshPlotIfVisible();
-    };
-    classBox.oninput = applyClasses;
-    applyClasses();
-  }
+  paintLabGrid();
   }
 
 function renderBoringListHTML() {
@@ -408,15 +379,190 @@ function renderBoringListHTML() {
   `).join('');
 }
 
-// Boring name match: TB-1 matches TB-1. Case and dash style do not matter.
-// TB-1 does not match TB-10.
+// Boring designation is the leading id: letters, optional hyphen, number,
+// optional single offset letter. Anything after that is ignored.
+// TB-1/PC-1 and TB-1@20 ft are both TB-1. TB-10 is not TB-1. TB-1A stays TB-1A.
 function normBoringName(s) {
-  return String(s || '')
-    .replace(/<[^>]*>/g, '')
+  let t = String(s || '')
+    .replace(/<[^>]*>/g, ' ')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/\s+/g, ' ')
-    .trim()
-    .toUpperCase();
+    .trim();
+  const m = t.match(/^([A-Za-z]{1,12})[\s-]?(\d{1,4})([A-Za-z])?/i);
+  if (!m) return t.toUpperCase();
+  const num = String(parseInt(m[2], 10));
+  return (m[1] + '-' + num + (m[3] || '')).toUpperCase();
+}
+
+const LAB_FIELDS = ['boring', 'depth', 'lab', 'classification'];
+
+function refreshPlotIfVisible() {
+  if (document.getElementById('cs-canvas')) drawCrossSection();
+}
+
+function blankLabRow() {
+  return { boring: '', depth: '', lab: '', classification: '' };
+}
+
+function labRowHasText(r) {
+  if (!r) return false;
+  return LAB_FIELDS.some(k => String(r[k] || '').trim() !== '');
+}
+
+function ensureLabRows() {
+  const cs = window.csTool;
+  if (!Array.isArray(cs.labRows)) {
+    const seed = [];
+    if (cs.labClassText && String(cs.labClassText).trim() && typeof parseLabClasses === 'function') {
+      parseLabClasses(cs.labClassText).rows.forEach(r => {
+        seed.push({
+          boring: r.boring || '',
+          depth: r.depth == null ? '' : String(r.depth),
+          lab: r.lab || '',
+          classification: r.classification || ''
+        });
+      });
+    } else if (Array.isArray(cs.labClasses)) {
+      cs.labClasses.forEach(r => {
+        seed.push({
+          boring: r.boring || '',
+          depth: r.depth == null ? '' : String(r.depth),
+          lab: r.lab || '',
+          classification: r.classification || ''
+        });
+      });
+    }
+    cs.labRows = seed;
+  }
+  if (!cs.labRows.length) {
+    for (let i = 0; i < 8; i++) cs.labRows.push(blankLabRow());
+  } else if (labRowHasText(cs.labRows[cs.labRows.length - 1])) {
+    cs.labRows.push(blankLabRow());
+  }
+}
+
+function commitLabRows() {
+  const cs = window.csTool;
+  const rows = [];
+  (cs.labRows || []).forEach(r => {
+    const boring = String(r.boring || '').trim();
+    const depth = parseFloat(r.depth);
+    if (!boring || !isFinite(depth)) return;
+    rows.push({
+      boring: boring,
+      depth: depth,
+      lab: String(r.lab || '').trim(),
+      classification: String(r.classification || '').trim()
+    });
+  });
+  cs.labClasses = rows;
+}
+
+function csEscapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&' + 'amp;')
+    .replace(/</g, '&' + 'lt;')
+    .replace(/>/g, '&' + 'gt;')
+    .replace(/"/g, '&' + 'quot;');
+}
+
+function renderLabGridHTML() {
+  const rows = window.csTool.labRows || [];
+  const example = ['TB-1', '8.5', '43504', 'A-6 (8) Clay Loam'];
+  let html = '<div style="display:grid;grid-template-columns:68px 42px 62px minmax(110px,1fr);gap:2px 3px;align-items:center;min-width:300px;">';
+  example.forEach(ex => {
+    html += '<div style="position:sticky;top:0;background:#fff;color:#9a9a9a;font:10px Tahoma,sans-serif;padding:1px 2px 2px;white-space:nowrap;overflow:hidden;border-bottom:1px solid #e4e4e4;">' + csEscapeHtml(ex) + '</div>';
+  });
+  rows.forEach((r, i) => {
+    LAB_FIELDS.forEach(k => {
+      html += '<input class="cs-lab" spellcheck="false" autocomplete="off" data-row="' + i + '" data-field="' + k + '" value="' + csEscapeHtml(r[k] == null ? '' : r[k]) + '" style="width:100%;box-sizing:border-box;font:11px Tahoma,sans-serif;padding:1px 3px;border:1px solid #ccc;">';
+    });
+  });
+  html += '</div>';
+  return html;
+}
+
+function focusLabCell(row, field, caret) {
+  const el = document.querySelector('#cs-class-grid .cs-lab[data-row="' + row + '"][data-field="' + field + '"]');
+  if (!el) return;
+  el.focus();
+  const n = caret == null ? el.value.length : Math.max(0, Math.min(caret, el.value.length));
+  try { el.setSelectionRange(n, n); } catch (err) { /* number inputs have no caret */ }
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+}
+
+function paintLabGrid(focusRow, focusField, caret) {
+  ensureLabRows();
+  const grid = document.getElementById('cs-class-grid');
+  if (!grid) return;
+  grid.innerHTML = renderLabGridHTML();
+  wireLabInputs();
+  if (focusRow != null) focusLabCell(focusRow, focusField, caret);
+  updateClassStatus();
+}
+
+function wireLabInputs() {
+  document.querySelectorAll('#cs-class-grid .cs-lab').forEach(input => {
+    input.oninput = () => {
+      const row = +input.dataset.row;
+      const field = input.dataset.field;
+      const rec = window.csTool.labRows[row];
+      if (!rec) return;
+      rec[field] = input.value;
+      const rows = window.csTool.labRows;
+      const grew = row === rows.length - 1 && labRowHasText(rec);
+      if (grew) rows.push(blankLabRow());
+      commitLabRows();
+      updateClassStatus();
+      refreshPlotIfVisible();
+      if (grew) paintLabGrid(row, field, input.selectionStart);
+    };
+    input.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const row = +input.dataset.row;
+      const field = input.dataset.field;
+      const dir = e.key === 'ArrowUp' ? -1 : 1;
+      const next = row + dir;
+      const rows = window.csTool.labRows;
+      if (next < 0) return;
+      if (next >= rows.length) {
+        if (!labRowHasText(rows[rows.length - 1])) return;
+        rows.push(blankLabRow());
+        paintLabGrid(next, field, 0);
+        return;
+      }
+      focusLabCell(next, field, 10000);
+    };
+    input.onpaste = (e) => {
+      const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+      if (!text || (text.indexOf('\n') === -1 && text.indexOf('\r') === -1 && text.indexOf('\t') === -1)) return;
+      e.preventDefault();
+      pasteLabBlock(+input.dataset.row, input.dataset.field, text);
+    };
+  });
+}
+
+function pasteLabBlock(startRow, startField, text) {
+  const lines = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  const startCol = LAB_FIELDS.indexOf(startField);
+  const rows = window.csTool.labRows;
+  lines.forEach((line, li) => {
+    const cells = line.split('\t');
+    const ri = startRow + li;
+    while (rows.length <= ri) rows.push(blankLabRow());
+    cells.forEach((cell, ci) => {
+      const fi = startCol + ci;
+      if (fi < 0 || fi >= LAB_FIELDS.length) return;
+      rows[ri][LAB_FIELDS[fi]] = cell.trim();
+    });
+  });
+  if (labRowHasText(rows[rows.length - 1])) rows.push(blankLabRow());
+  commitLabRows();
+  const last = Math.min(startRow + Math.max(lines.length, 1) - 1, rows.length - 1);
+  paintLabGrid(last, startField, 10000);
+  refreshPlotIfVisible();
 }
 
 function parseLabClasses(text) {
@@ -488,25 +634,21 @@ function updateClassStatus() {
   if (!el) return;
   const cs = window.csTool;
   const rows = cs.labClasses || [];
-  const skipped = cs.labClassSkipped || 0;
-  if (!rows.length && !skipped) {
+  if (!rows.length) {
     el.textContent = '';
     return;
   }
   const names = new Set((cs.borings || []).map(b => normBoringName(b.name)));
   const matched = rows.filter(r => names.has(normBoringName(r.boring))).length;
-  const bits = [rows.length + ' lab row' + (rows.length === 1 ? '' : 's')];
-  bits.push(matched + ' on selected boring' + (matched === 1 ? '' : 's'));
-  if (skipped) bits.push(skipped + ' skipped');
-  el.textContent = bits.join(' · ');
+  el.textContent = rows.length + ' lab' + (rows.length === 1 ? '' : 's') + ' · ' + matched + ' on this section';
 }
 
 function csEscapeXml(s) {
   return String(s)
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
+    .replace(/&/g, '&' + 'amp;')
+    .replace(/</g, '&' + 'lt;')
+    .replace(/>/g, '&' + 'gt;')
+    .replace(/"/g, '&' + 'quot;');
 }
 
 function stationToFeet(text) {
@@ -1490,6 +1632,7 @@ document.addEventListener('click', e => {
 
 function resetCrossSection() {
   window.csTool.borings = [];
+  window.csTool.labRows = [];
   window.csTool.labClassText = '';
   window.csTool.labClasses = [];
   window.csTool.labClassSkipped = 0;
