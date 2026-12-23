@@ -198,10 +198,13 @@ el.onclick = () => {
     labClasses: [],          // complete rows: {boring, depth, lab, classification}
     labClassSkipped: 0,
     lithology: [],           // imported gINT layers: {boring, top, bottom, texture, aashto, lab}
-    lithologyFile: ''
+    lithologyFile: '',
+    spt: [],                 // {boring, depth, label} depth is the bottom of the drive
+    sptFile: ''
   };
   if (!Array.isArray(window.csTool.labClasses)) window.csTool.labClasses = [];
   if (!Array.isArray(window.csTool.lithology)) window.csTool.lithology = [];
+  if (!Array.isArray(window.csTool.spt)) window.csTool.spt = [];
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
 
@@ -260,6 +263,14 @@ let selectionLine = null;   // the polyline that connects selected borings
           <input type="file" id="cs-lith-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
         </div>
         <div id="cs-lith-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:4px;"></div>
+        <div style="margin:6px 0 2px; font-size:12px;">SPT N-value</div>
+        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">SAMPLE sheet. 2nd + 3rd 6 inches, at the bottom of the drive.</div>
+        <div style="margin-bottom:4px;">
+          <button id="cs-import-spt" type="button">Import SPT-N</button>
+          <button id="cs-clear-spt" type="button" style="margin-left:6px;">Clear SPT</button>
+          <input type="file" id="cs-spt-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
+        </div>
+        <div id="cs-spt-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:4px;"></div>
         <div id="cs-class-grid" style="max-height:210px; overflow:auto; border:1px solid #bbb; background:#fff; padding:3px 4px;"></div>
         <div id="cs-class-status" style="font-size:10px; color:#555; min-height:14px; margin-top:3px;"></div>
 
@@ -378,6 +389,26 @@ if (clearBtn) {
     };
   }
   updateLithStatus();
+  const sptBtn = document.getElementById('cs-import-spt');
+  const sptFile = document.getElementById('cs-spt-file');
+  const sptClear = document.getElementById('cs-clear-spt');
+  if (sptBtn && sptFile) {
+    sptBtn.onclick = () => sptFile.click();
+    sptFile.onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) importSptFile(file);
+    };
+  }
+  if (sptClear) {
+    sptClear.onclick = () => {
+      cs.spt = [];
+      cs.sptFile = '';
+      updateSptStatus();
+      refreshPlotIfVisible();
+    };
+  }
+  updateSptStatus();
   }
 
 function renderBoringListHTML() {
@@ -817,6 +848,9 @@ function boringPlotDepth(b) {
     if (r.bottom > d) d = r.bottom;
     if (r.top > d) d = r.top;
   });
+  sptForBoring(b).forEach(r => {
+    if (r.depth > d) d = r.depth;
+  });
   return d;
 }
 
@@ -834,6 +868,7 @@ function updateClassStatus() {
     }
   }
   updateLithStatus();
+  updateSptStatus();
 }
 
 function updateLithStatus() {
@@ -918,6 +953,7 @@ function computeGlobalYRange() {
         elevs.push(b.groundElev - r.top);
         elevs.push(b.groundElev - r.bottom);
       });
+      sptForBoring(b).forEach(r => elevs.push(b.groundElev - r.depth));
     }
   });
   if (!elevs.length) return { minY: 0, maxY: 100 };
@@ -1523,6 +1559,7 @@ function drawCrossSectionTo(canvas) {
       ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 6, py + 3);
     });
 
+    drawSptLabels(ctx, px, d => yPix(b.groundElev - d), sptForBoring(b));
     drawProfileLabels(ctx, px, d => yPix(b.groundElev - d), profileItems(b), 11);
   });
 
@@ -1654,6 +1691,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
       body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1} (${d})</text>`;
     });
 
+    body += sptSvg(px, d => yPix(b.groundElev - d), sptForBoring(b));
     body += profileSvg(px, d => yPix(b.groundElev - d), profileItems(b), 12);
   });
 
@@ -1720,6 +1758,15 @@ function exportCrossSectionCSV() {
       const on = match ? 'yes' : 'no';
       const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
       csv += `${q(r.boring)},${r.depth},${elev},${q(r.lab)},${q(r.classification)},${on}\n`;
+    });
+  }
+
+  const spt = cs.spt || [];
+  if (spt.length) {
+    csv += '\nSptBoring,Bottom_ft,N\n';
+    spt.forEach(r => {
+      const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
+      csv += `${q(r.boring)},${r.depth},${q(r.label)}\n`;
     });
   }
 
@@ -1955,6 +2002,258 @@ async function importLithologyFile(file) {
   }
 }
 
+function sptForBoring(b) {
+  const key = normBoringName(b && b.name);
+  if (!key) return [];
+  return (window.csTool.spt || []).filter(r =>
+    normBoringName(r.boring) === key && isFinite(r.depth)
+  );
+}
+
+function updateSptStatus() {
+  const el = document.getElementById('cs-spt-status');
+  if (!el) return;
+  const rows = window.csTool.spt || [];
+  if (!rows.length) {
+    el.textContent = '';
+    el.style.color = '#555';
+    return;
+  }
+  const ids = {};
+  let errs = 0;
+  rows.forEach(r => {
+    ids[normBoringName(r.boring)] = 1;
+    if (r.label === 'err') errs++;
+  });
+  const selected = new Set((window.csTool.borings || []).map(b => normBoringName(b.name)));
+  let hit = 0;
+  Object.keys(ids).forEach(k => { if (selected.has(k)) hit++; });
+  const file = window.csTool.sptFile ? window.csTool.sptFile + ' · ' : '';
+  el.style.color = '#555';
+  el.textContent = file + rows.length + ' tests · ' + errs + ' err · ' + Object.keys(ids).length + ' borings'
+    + (selected.size ? ' · ' + hit + ' on this section' : '');
+}
+
+// One blow cell. 50/3 means 50 blows in 3 inches. Anything else odd is bad.
+function parseBlowCell(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  if (/^\d+(\.0+)?$/.test(s)) return { kind: 'n', blows: parseInt(s, 10) };
+  const m = s.match(/^(\d+)\s*\/\s*(\d+(?:\.\d+)?)\s*"?$/);
+  if (m) {
+    const inches = parseFloat(m[2]);
+    if (!(inches > 0)) return { kind: 'bad' };
+    return { kind: 'ref', blows: parseInt(m[1], 10), inches: inches };
+  }
+  return { kind: 'bad' };
+}
+
+function sptInches(n) {
+  if (Math.abs(n - Math.round(n)) < 1e-6) return String(Math.round(n));
+  return String(Math.round(n * 10) / 10);
+}
+
+// N is the 2nd and 3rd 6 inches. Never invent the drives that were not made.
+function sptLabel(b1raw, b2raw, b3raw) {
+  const b1 = parseBlowCell(b1raw);
+  const b2 = parseBlowCell(b2raw);
+  const b3 = parseBlowCell(b3raw);
+  if ([b1, b2, b3].some(b => b && b.kind === 'bad')) return 'err';
+  if (!b1 && !b2 && !b3) return null;
+  // 50-over in the seating drive, and the spoon stopped. No N.
+  if (b1 && b1.kind === 'ref' && !b2 && !b3) return 'err';
+  if (b1 && b1.kind === 'ref') return 'err';
+  if (b2 && b2.kind === 'n' && b3 && b3.kind === 'n') return String(b2.blows + b3.blows);
+  // Refusal in the last 6 inches: blows over the inches actually driven in the N-zone.
+  if (b2 && b2.kind === 'n' && b3 && b3.kind === 'ref') {
+    return (b2.blows + b3.blows) + '/' + sptInches(6 + b3.inches);
+  }
+  // Refusal in the 2nd 6 inches. The 3rd drive was not made.
+  if (b2 && b2.kind === 'ref' && !b3) return b2.blows + '/' + sptInches(b2.inches);
+  return 'err';
+}
+
+function placeSptLabels(rows, yAt, lineH) {
+  const items = rows.map(r => ({ py: yAt(r.depth), label: r.label }));
+  items.sort((a, b) => a.py - b.py);
+  let last = -1e9;
+  return items.map(it => {
+    let y = it.py;
+    if (y < last + lineH) y = last + lineH;
+    last = y;
+    return it.label ? { y: y, label: it.label } : it;
+  }).map(it => ({ y: it.y, label: it.label }));
+}
+
+function drawSptLabels(ctx, px, yAt, rows) {
+  if (!rows.length) return;
+  const placed = placeSptLabels(rows, yAt, 9);
+  ctx.font = '8px Tahoma';
+  ctx.textAlign = 'left';
+  ctx.lineWidth = 2;
+  placed.forEach(it => {
+    const color = it.label === 'err' ? '#a30' : '#0d47a1';
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = color;
+    ctx.strokeText(it.label, px + 64, it.y + 3);
+    ctx.fillText(it.label, px + 64, it.y + 3);
+  });
+}
+
+function sptSvg(px, yAt, rows) {
+  if (!rows.length) return '';
+  const placed = placeSptLabels(rows, yAt, 9);
+  let body = '';
+  placed.forEach(it => {
+    const fill = it.label === 'err' ? '#a30' : '#0d47a1';
+    body += `<text x="${(px + 72).toFixed(1)}" y="${(it.y + 3).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${fill}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(it.label)}</text>`;
+  });
+  return body;
+}
+
+async function xlsxRows(buf, wanted) {
+  const zip = await readXlsx(buf);
+  const SS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const wbXml = await zip.read('xl/workbook.xml');
+  const relXml = await zip.read('xl/_rels/workbook.xml.rels');
+  if (!wbXml || !relXml) throw new Error('This workbook has no sheet list.');
+  const wb = new DOMParser().parseFromString(wbXml, 'application/xml');
+  const rels = new DOMParser().parseFromString(relXml, 'application/xml');
+  const want = String(wanted || '').replace(/\s+/g, '').toLowerCase();
+  let rid = '';
+  const sheets = xmlNodes(wb, 'sheet');
+  for (let i = 0; i < sheets.length; i++) {
+    const name = (sheets[i].getAttribute('name') || '').replace(/\s+/g, '').toLowerCase();
+    if (name === want) {
+      rid = sheets[i].getAttributeNS(REL, 'id') || '';
+      if (!rid) {
+        const attrs = sheets[i].attributes;
+        for (let a = 0; a < attrs.length; a++) {
+          if (attrs[a].localName === 'id') rid = attrs[a].value;
+        }
+      }
+    }
+  }
+  if (!rid) throw new Error('No ' + wanted + ' sheet in this workbook.');
+  let target = '';
+  const relNodes = xmlNodes(rels, 'Relationship');
+  for (let i = 0; i < relNodes.length; i++) {
+    if (relNodes[i].getAttribute('Id') === rid) target = relNodes[i].getAttribute('Target') || '';
+  }
+  if (!target) throw new Error(wanted + ' sheet is missing from the file.');
+  const sheetPath = target.charAt(0) === '/' ? target.replace(/^\//, '') : ('xl/' + target.replace(/^\//, ''));
+  const sheetXml = await zip.read(sheetPath);
+  if (!sheetXml) throw new Error('Could not read the ' + wanted + ' sheet.');
+  const ss = [];
+  const ssXml = await zip.read('xl/sharedStrings.xml');
+  if (ssXml) {
+    const ssDoc = new DOMParser().parseFromString(ssXml, 'application/xml');
+    const items = xmlNodes(ssDoc, 'si');
+    for (let i = 0; i < items.length; i++) {
+      const ts = items[i].getElementsByTagNameNS(SS, 't');
+      let text = '';
+      for (let t = 0; t < ts.length; t++) text += ts[t].textContent || '';
+      ss.push(text);
+    }
+  }
+  const sheet = new DOMParser().parseFromString(sheetXml, 'application/xml');
+  const rows = xmlNodes(sheet, 'row');
+  const out = [];
+  for (let r = 0; r < rows.length; r++) {
+    const map = {};
+    const cells = rows[r].getElementsByTagNameNS(SS, 'c');
+    for (let i = 0; i < cells.length; i++) {
+      const ref = cells[i].getAttribute('r') || '';
+      const col = ref.replace(/[0-9]/g, '');
+      const kind = cells[i].getAttribute('t') || '';
+      let val = '';
+      if (kind === 'inlineStr') {
+        const t = cells[i].getElementsByTagNameNS(SS, 't')[0];
+        val = t ? (t.textContent || '') : '';
+      } else {
+        const v = cells[i].getElementsByTagNameNS(SS, 'v')[0];
+        val = v ? (v.textContent || '') : '';
+        if (kind === 's') val = ss[parseInt(val, 10)] || '';
+      }
+      map[col] = val;
+    }
+    out.push(map);
+  }
+  return out;
+}
+
+function sptFieldKey(name) {
+  const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (s === 'pointid' || s === 'point' || s === 'boring' || s === 'holeid') return 'boring';
+  if (s === 'depth') return 'depth';
+  if (s === 'length') return 'length';
+  if (s === 'type' || s === 'sampletype') return 'type';
+  if (s === 'blows1st' || s === 'blows1' || s === 'blow1') return 'b1';
+  if (s === 'blows2nd' || s === 'blows2' || s === 'blow2') return 'b2';
+  if (s === 'blows3rd' || s === 'blows3' || s === 'blow3') return 'b3';
+  return '';
+}
+
+async function parseSampleSpt(buf) {
+  const rows = await xlsxRows(buf, 'SAMPLE');
+  let header = null;
+  let headerRow = -1;
+  for (let r = 0; r < rows.length && r < 8 && !header; r++) {
+    const map = {};
+    Object.keys(rows[r]).forEach(col => {
+      const key = sptFieldKey(rows[r][col]);
+      if (key) map[key] = col;
+    });
+    if (map.boring && map.depth && map.b2 && map.b3) {
+      header = map;
+      headerRow = r;
+    }
+  }
+  if (!header) throw new Error('SAMPLE sheet is missing PointID, Depth, Blows_2nd, or Blows_3rd.');
+  const parsed = [];
+  for (let r = headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const top = parseFloat(cells[header.depth]);
+    if (!boring || !isFinite(top)) continue;
+    const type = header.type ? String(cells[header.type] || '').trim() : '';
+    if (type && !/^ss\b/i.test(type) && !/^spt\b/i.test(type)) continue;
+    const b1 = header.b1 ? cells[header.b1] : '';
+    const b2 = cells[header.b2];
+    const b3 = cells[header.b3];
+    const label = sptLabel(b1, b2, b3);
+    if (!label) continue;
+    const len = header.length ? parseFloat(cells[header.length]) : NaN;
+    const bottom = (isFinite(len) && len > 0 && len < 8)
+      ? Math.round((top + len) * 100) / 100
+      : top;
+    parsed.push({ boring: boring, depth: bottom, label: label });
+  }
+  return parsed;
+}
+
+async function importSptFile(file) {
+  const el = document.getElementById('cs-spt-status');
+  if (el) {
+    el.style.color = '#555';
+    el.textContent = 'Reading ' + file.name + '…';
+  }
+  try {
+    const rows = await parseSampleSpt(await file.arrayBuffer());
+    if (!rows.length) throw new Error('SAMPLE sheet has no split-spoon blows.');
+    window.csTool.spt = rows;
+    window.csTool.sptFile = file.name.replace(/\.xlsx$/i, '');
+    updateSptStatus();
+    refreshPlotIfVisible();
+  } catch (err) {
+    if (el) {
+      el.style.color = '#a30';
+      el.textContent = err && err.message ? err.message : 'Could not read that file.';
+    }
+  }
+}
+
 function resetCrossSection() {
   window.csTool.borings = [];
   window.csTool.labRows = [];
@@ -1963,6 +2262,8 @@ function resetCrossSection() {
   window.csTool.labClassSkipped = 0;
   window.csTool.lithology = [];
   window.csTool.lithologyFile = '';
+  window.csTool.spt = [];
+  window.csTool.sptFile = '';
   window.csTool.groundProfile = null;
   window.csSelecting = false;
   unbindKMZMarkers();
