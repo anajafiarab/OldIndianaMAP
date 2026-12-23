@@ -36,14 +36,29 @@ html, body {
 /* Banner */
 .banner {
   background: #113d43 url('banner1.png') center / cover no-repeat;
-  padding: 6px 12px;
+  padding: 6px 12px 8px;
   border-bottom: 2px solid #0d2e33;
-  min-height: 52px;
+  min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.banner img { height: 40px; width: auto; }
+.banner img { height: 48px; width: auto; }
+.banner-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.about-link {
+  color: #f5f4ea;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1;
+  text-decoration: none;
+  text-shadow: 0 1px 1px rgba(0,0,0,0.6);
+}
+.about-link:hover { text-decoration: underline; }
 
 .search-box {
   display: flex;
@@ -537,10 +552,10 @@ html, body {
   </style>
 </head>
 <body>
-  <div class="banner">
-    <a href="about.html">
-    <img src="logo.png" alt="IndianaMAP">
-    </a>
+<div class="banner">
+  <img src="logo.png" alt="IndianaMAP">
+  <div class="banner-right">
+    <a class="about-link" href="about.html">About</a>
     <div class="search-box">
       <select id="search-type">
         <option value="address">Address</option>
@@ -550,6 +565,7 @@ html, body {
       <button id="search-btn">Go</button>
     </div>
   </div>
+</div>
 
 <div class="tabs">
   <div class="tab active" data-mode="map">Map Viewer</div>
