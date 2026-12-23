@@ -2557,7 +2557,21 @@ function defineIndianaProjections() {
   proj4.defs('EPSG:2966', '+proj=tmerc +lat_0=37.5 +lon_0=-87.08333333333333 +k=0.999966667 +x_0=900000 +y_0=250000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs');
   defineIndianaProjections.done = true;
 }
-
+//Helper for canvasToOverlayUrl to downscale large images before creating a blob URL.
+async function canvasToOverlayUrl(canvas, maxEdge = 4096) {
+  let src = canvas;
+  const longEdge = Math.max(canvas.width, canvas.height);
+  if (longEdge > maxEdge) {
+    const scale = maxEdge / longEdge;
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(canvas.width * scale));
+    c.height = Math.max(1, Math.round(canvas.height * scale));
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    src = c;
+  }
+  const blob = await new Promise(resolve => src.toBlob(resolve, 'image/png'));
+  return URL.createObjectURL(blob);
+}
 // Shared loader for a georeferenced GeoTIFF overlay.
 // Pass one file, or an array of files that together make one sheet.
 // Several files are stitched into one image so Leaflet draws a single overlay.
@@ -2648,11 +2662,11 @@ if (tiles.length === 1) {
   }
   dctx.putImageData(dstData, 0, 0);
 
-  bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
-  overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
-    opacity: def.opacity || 0.75,
-    interactive: false
-  });
+bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
+  opacity: def.opacity || 0.75,
+  interactive: false
+});
 }else {
   const xmin = Math.min(...tiles.map(t => t.xmin));
   const xmax = Math.max(...tiles.map(t => t.xmax));
@@ -2705,11 +2719,11 @@ if (tiles.length === 1) {
   }
   dctx.putImageData(dstData, 0, 0);
 
-  bounds = [[ymin, xmin], [ymax, xmax]];
-  overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
-    opacity: def.opacity || 0.75,
-    interactive: false
-  });
+bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
+  opacity: def.opacity || 0.75,
+  interactive: false
+});
   console.log(id, 'stitched', tiles.length, 'pieces at', bounds);
 }
 
