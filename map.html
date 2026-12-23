@@ -2557,7 +2557,7 @@ function defineIndianaProjections() {
   defineIndianaProjections.done = true;
 }
 //Helper for canvasToOverlayUrl to downscale large images before creating a blob URL.
-async function canvasToOverlayUrl(canvas, maxEdge = 10000) {
+async function canvasToOverlayUrl(canvas, maxEdge = 5000) {
   let src = canvas;
   const longEdge = Math.max(canvas.width, canvas.height);
   if (longEdge > maxEdge) {
