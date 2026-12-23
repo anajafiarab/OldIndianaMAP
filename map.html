@@ -2617,14 +2617,43 @@ async function loadGeoTiffOverlay(id, urlOrUrls) {
     }
 
     let overlay, bounds;
-    if (tiles.length === 1) {
-      const t = tiles[0];
-      bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
-      overlay = L.imageOverlay(t.canvas.toDataURL('image/png'), bounds, {
-        opacity: def.opacity || 0.75,
-        interactive: false
-      });
-} else {
+if (tiles.length === 1) {
+  const t = tiles[0];
+  const srcW = t.canvas.width;
+  const srcH = t.canvas.height;
+  const dLat = t.ymax - t.ymin;
+
+  const mercY = (lat) => {
+    const r = lat * Math.PI / 180;
+    return Math.log(Math.tan(Math.PI / 4 + r / 2));
+  };
+  const latFromMercY = (y) => (180 / Math.PI) * (2 * Math.atan(Math.exp(y)) - Math.PI / 2);
+  const yN = mercY(t.ymax);
+  const yS = mercY(t.ymin);
+
+  const sheet = document.createElement('canvas');
+  sheet.width = srcW;
+  sheet.height = srcH;
+  const dctx = sheet.getContext('2d');
+  const srcData = t.canvas.getContext('2d').getImageData(0, 0, srcW, srcH);
+  const dstData = dctx.createImageData(srcW, srcH);
+  for (let row = 0; row < srcH; row++) {
+    const f = srcH === 1 ? 0 : row / (srcH - 1);
+    const lat = latFromMercY(yN + f * (yS - yN));
+    let srcRow = Math.round((t.ymax - lat) / dLat * (srcH - 1));
+    if (srcRow < 0) srcRow = 0;
+    if (srcRow > srcH - 1) srcRow = srcH - 1;
+    const dstOff = row * srcW * 4;
+    dstData.data.set(srcData.data.subarray(srcRow * srcW * 4, srcRow * srcW * 4 + srcW * 4), dstOff);
+  }
+  dctx.putImageData(dstData, 0, 0);
+
+  bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+  overlay = L.imageOverlay(sheet.toDataURL('image/png'), bounds, {
+    opacity: def.opacity || 0.75,
+    interactive: false
+  });
+}else {
   const xmin = Math.min(...tiles.map(t => t.xmin));
   const xmax = Math.max(...tiles.map(t => t.xmax));
   const ymin = Math.min(...tiles.map(t => t.ymin));
