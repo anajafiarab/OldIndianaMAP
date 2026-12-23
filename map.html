@@ -2662,7 +2662,7 @@ if (tiles.length === 1) {
   }
   dctx.putImageData(dstData, 0, 0);
 
-bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+bounds = [[ymin, xmin], [ymax, xmax]];
 overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
   opacity: def.opacity || 0.75,
   interactive: false
@@ -2719,7 +2719,7 @@ overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
   }
   dctx.putImageData(dstData, 0, 0);
 
-bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
+bounds = [[ymin, xmin], [ymax, xmax]];
 overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
   opacity: def.opacity || 0.75,
   interactive: false
