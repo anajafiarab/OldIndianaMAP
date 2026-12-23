@@ -200,11 +200,22 @@ el.onclick = () => {
     lithology: [],           // imported gINT layers: {boring, top, bottom, texture, aashto, lab}
     lithologyFile: '',
     spt: [],                 // {boring, depth, label} depth is the bottom of the drive
-    sptFile: ''
+    sptFile: '',
+    qp: [],                  // pocket pen, at the recorded depth
+    wc: [],
+    atterberg: [],           // label is PL-LL
+    qu: [],                  // unconfined strength
+    plots: {},               // which loaded series are drawn
+    gintFile: ''
   };
   if (!Array.isArray(window.csTool.labClasses)) window.csTool.labClasses = [];
   if (!Array.isArray(window.csTool.lithology)) window.csTool.lithology = [];
   if (!Array.isArray(window.csTool.spt)) window.csTool.spt = [];
+  if (!Array.isArray(window.csTool.qp)) window.csTool.qp = [];
+  if (!Array.isArray(window.csTool.wc)) window.csTool.wc = [];
+  if (!Array.isArray(window.csTool.atterberg)) window.csTool.atterberg = [];
+  if (!Array.isArray(window.csTool.qu)) window.csTool.qu = [];
+  if (!window.csTool.plots) window.csTool.plots = {};
 let boundMarkers = [];   // tracks which markers we attached click handlers to
 let selectionLine = null;   // the polyline that connects selected borings
 
@@ -256,21 +267,14 @@ let selectionLine = null;   // the polyline that connects selected borings
         </div>
 
         <div style="margin-top:8px; font-size:12px;">Soil profile</div>
-        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">gINT lithology sheet, or type rows below.</div>
+        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">One gINT workbook. Checked items plot. Typed rows are the backup.</div>
         <div style="margin-bottom:4px;">
-          <button id="cs-import-lith" type="button">Import lithology</button>
-          <button id="cs-clear-lith" type="button" style="margin-left:6px;">Clear import</button>
-          <input type="file" id="cs-lith-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
+          <button id="cs-import-gint" type="button">Import gINT</button>
+          <button id="cs-clear-gint" type="button" style="margin-left:6px;">Clear import</button>
+          <input type="file" id="cs-gint-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
         </div>
-        <div id="cs-lith-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:4px;"></div>
-        <div style="margin:6px 0 2px; font-size:12px;">SPT N-value</div>
-        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">SAMPLE sheet. 2nd + 3rd 6 inches, at the bottom of the drive.</div>
-        <div style="margin-bottom:4px;">
-          <button id="cs-import-spt" type="button">Import SPT-N</button>
-          <button id="cs-clear-spt" type="button" style="margin-left:6px;">Clear SPT</button>
-          <input type="file" id="cs-spt-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
-        </div>
-        <div id="cs-spt-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:4px;"></div>
+        <div id="cs-gint-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:2px;"></div>
+        <div id="cs-gint-options" style="font-size:11px; margin-bottom:4px;"></div>
         <div id="cs-class-grid" style="max-height:210px; overflow:auto; border:1px solid #bbb; background:#fff; padding:3px 4px;"></div>
         <div id="cs-class-status" style="font-size:10px; color:#555; min-height:14px; margin-top:3px;"></div>
 
@@ -369,46 +373,20 @@ if (clearBtn) {
 }
  wireBoringEditors();
   paintLabGrid();
-  const lithBtn = document.getElementById('cs-import-lith');
-  const lithFile = document.getElementById('cs-lith-file');
-  const lithClear = document.getElementById('cs-clear-lith');
-  if (lithBtn && lithFile) {
-    lithBtn.onclick = () => lithFile.click();
-    lithFile.onchange = (e) => {
+  const gintBtn = document.getElementById('cs-import-gint');
+  const gintFile = document.getElementById('cs-gint-file');
+  const gintClear = document.getElementById('cs-clear-gint');
+  if (gintBtn && gintFile) {
+    gintBtn.onclick = () => gintFile.click();
+    gintFile.onchange = (e) => {
       const file = e.target.files && e.target.files[0];
       e.target.value = '';
-      if (file) importLithologyFile(file);
+      if (file) importGintFile(file);
     };
   }
-  if (lithClear) {
-    lithClear.onclick = () => {
-      cs.lithology = [];
-      cs.lithologyFile = '';
-      updateLithStatus();
-      refreshPlotIfVisible();
-    };
-  }
-  updateLithStatus();
-  const sptBtn = document.getElementById('cs-import-spt');
-  const sptFile = document.getElementById('cs-spt-file');
-  const sptClear = document.getElementById('cs-clear-spt');
-  if (sptBtn && sptFile) {
-    sptBtn.onclick = () => sptFile.click();
-    sptFile.onchange = (e) => {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = '';
-      if (file) importSptFile(file);
-    };
-  }
-  if (sptClear) {
-    sptClear.onclick = () => {
-      cs.spt = [];
-      cs.sptFile = '';
-      updateSptStatus();
-      refreshPlotIfVisible();
-    };
-  }
-  updateSptStatus();
+  if (gintClear) gintClear.onclick = clearGintImport;
+  paintGintOptions();
+  updateGintStatus();
   }
 
 function renderBoringListHTML() {
@@ -736,9 +714,10 @@ function lithologyForBoring(b) {
   );
 }
 
-// Imported layers win for that boring. Typed rows are the backup.
+// Imported layers win for that boring, and only while Lithology is checked.
 function profileItems(b) {
-  const layers = lithologyForBoring(b);
+  const showLith = window.csTool.plots && window.csTool.plots.lithology;
+  const layers = showLith ? lithologyForBoring(b) : [];
   if (layers.length) {
     const boundaries = [];
     const labels = [];
@@ -844,12 +823,14 @@ function boringPlotDepth(b) {
   labsForBoring(b).forEach(r => {
     if (r.depth > d) d = r.depth;
   });
-  lithologyForBoring(b).forEach(r => {
-    if (r.bottom > d) d = r.bottom;
-    if (r.top > d) d = r.top;
-  });
-  sptForBoring(b).forEach(r => {
-    if (r.depth > d) d = r.depth;
+  if (window.csTool.plots && window.csTool.plots.lithology) {
+    lithologyForBoring(b).forEach(r => {
+      if (r.bottom > d) d = r.bottom;
+      if (r.top > d) d = r.top;
+    });
+  }
+  plottedPointDepths(b).forEach(depth => {
+    if (depth > d) d = depth;
   });
   return d;
 }
@@ -869,6 +850,7 @@ function updateClassStatus() {
   }
   updateLithStatus();
   updateSptStatus();
+  updateGintStatus();
 }
 
 function updateLithStatus() {
@@ -949,11 +931,13 @@ function computeGlobalYRange() {
       elevs.push(b.groundElev);
       (b.ssBottoms || []).forEach(d => elevs.push(b.groundElev - d));
       labsForBoring(b).forEach(r => elevs.push(b.groundElev - r.depth));
-      lithologyForBoring(b).forEach(r => {
-        elevs.push(b.groundElev - r.top);
-        elevs.push(b.groundElev - r.bottom);
-      });
-      sptForBoring(b).forEach(r => elevs.push(b.groundElev - r.depth));
+      if (window.csTool.plots && window.csTool.plots.lithology) {
+        lithologyForBoring(b).forEach(r => {
+          elevs.push(b.groundElev - r.top);
+          elevs.push(b.groundElev - r.bottom);
+        });
+      }
+      plottedPointDepths(b).forEach(d => elevs.push(b.groundElev - d));
     }
   });
   if (!elevs.length) return { minY: 0, maxY: 100 };
@@ -1559,7 +1543,7 @@ function drawCrossSectionTo(canvas) {
       ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 6, py + 3);
     });
 
-    drawSptLabels(ctx, px, d => yPix(b.groundElev - d), sptForBoring(b));
+    drawStrength(ctx, b, px, d => yPix(b.groundElev - d), gy, 50, 34);
     drawProfileLabels(ctx, px, d => yPix(b.groundElev - d), profileItems(b), 11);
   });
 
@@ -1691,7 +1675,7 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
       body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1} (${d})</text>`;
     });
 
-    body += sptSvg(px, d => yPix(b.groundElev - d), sptForBoring(b));
+    body += strengthSvg(b, px, d => yPix(b.groundElev - d), gy, 54, 36);
     body += profileSvg(px, d => yPix(b.groundElev - d), profileItems(b), 12);
   });
 
@@ -2073,16 +2057,17 @@ function sptLabel(b1raw, b2raw, b3raw) {
   return 'err';
 }
 
-function placeSptLabels(rows, yAt, lineH) {
+function placeSptLabels(rows, yAt, lineH, minY) {
   const items = rows.map(r => ({ py: yAt(r.depth), label: r.label }));
   items.sort((a, b) => a.py - b.py);
   let last = -1e9;
   return items.map(it => {
     let y = it.py;
+    if (minY != null && y < minY) y = minY;
     if (y < last + lineH) y = last + lineH;
     last = y;
-    return it.label ? { y: y, label: it.label } : it;
-  }).map(it => ({ y: it.y, label: it.label }));
+    return { y: y, label: it.label };
+  });
 }
 
 function drawSptLabels(ctx, px, yAt, rows) {
@@ -2192,6 +2177,7 @@ function sptFieldKey(name) {
   if (s === 'blows1st' || s === 'blows1' || s === 'blow1') return 'b1';
   if (s === 'blows2nd' || s === 'blows2' || s === 'blow2') return 'b2';
   if (s === 'blows3rd' || s === 'blows3' || s === 'blow3') return 'b3';
+  if (s === 'pocketpen' || s === 'pocketpenetrometer' || s === 'pp' || s === 'qp') return 'pp';
   return '';
 }
 
@@ -2254,6 +2240,427 @@ async function importSptFile(file) {
   }
 }
 
+function strengthLayout() {
+  const cs = window.csTool;
+  const p = cs.plots || {};
+  const all = [
+    { id: 'n', title: 'N', color: '#0d47a1', err: true, list: cs.spt },
+    { id: 'qp', title: 'qp', color: '#00695c', list: cs.qp },
+    { id: 'wc', title: 'wc', color: '#e65100', list: cs.wc },
+    { id: 'atterberg', title: 'PL-LL', color: '#2e7d32', list: cs.atterberg },
+    { id: 'qu', title: 'UCT', color: '#6a1b9a', list: cs.qu }
+  ];
+  return all.filter(s => p[s.id] && (s.list || []).length);
+}
+
+function rowsForSeries(b, list) {
+  const key = normBoringName(b && b.name);
+  if (!key) return [];
+  return (list || []).filter(r => normBoringName(r.boring) === key && isFinite(r.depth) && r.label);
+}
+
+function plottedPointDepths(b) {
+  const depths = [];
+  strengthLayout().forEach(col => {
+    rowsForSeries(b, col.list).forEach(r => depths.push(r.depth));
+  });
+  return depths;
+}
+
+function drawStrength(ctx, b, px, yAt, gy, base, pitch) {
+  const cols = strengthLayout();
+  if (!cols.length) return;
+  ctx.save();
+  ctx.font = '8px Tahoma';
+  ctx.textAlign = 'left';
+  ctx.lineWidth = 2;
+  cols.forEach((col, i) => {
+    const x = px + base + i * pitch;
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = col.color;
+    ctx.strokeText(col.title, x, gy + 10);
+    ctx.fillText(col.title, x, gy + 10);
+    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 9, gy + 16);
+    placed.forEach(it => {
+      const color = (col.err && it.label === 'err') ? '#a30' : col.color;
+      ctx.strokeStyle = '#fff';
+      ctx.fillStyle = color;
+      ctx.strokeText(it.label, x, it.y + 3);
+      ctx.fillText(it.label, x, it.y + 3);
+    });
+  });
+  ctx.restore();
+}
+
+function strengthSvg(b, px, yAt, gy, base, pitch) {
+  const cols = strengthLayout();
+  let body = '';
+  cols.forEach((col, i) => {
+    const x = px + base + i * pitch;
+    body += `<text x="${x.toFixed(1)}" y="${(gy + 10).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${col.color}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(col.title)}</text>`;
+    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 9, gy + 16);
+    placed.forEach(it => {
+      const fill = (col.err && it.label === 'err') ? '#a30' : col.color;
+      body += `<text x="${x.toFixed(1)}" y="${(it.y + 3).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${fill}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(it.label)}</text>`;
+    });
+  });
+  return body;
+}
+
+function formatReading(raw, digits) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return '';
+  const m = s.match(/^([<>])\s*([+-]?\d+(?:\.\d+)?)$/);
+  const prefix = m ? m[1] : '';
+  const num = parseFloat(m ? m[2] : s);
+  if (!isFinite(num)) return '';
+  let t = num.toFixed(digits);
+  t = t.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  return prefix + t;
+}
+
+function sheetHeader(rows, fieldKey, required) {
+  for (let r = 0; r < rows.length && r < 8; r++) {
+    const map = {};
+    Object.keys(rows[r]).forEach(col => {
+      const key = fieldKey(rows[r][col]);
+      if (key && !map[key]) map[key] = col;
+    });
+    if (required.every(k => map[k])) return { map: map, headerRow: r };
+  }
+  return null;
+}
+
+function lithologyFromRows(rows) {
+  function fieldKey(name) {
+    const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (s === 'pointid' || s === 'point' || s === 'boring' || s === 'holeid') return 'boring';
+    if (s === 'depth' || s === 'top' || s === 'depthtop') return 'top';
+    if (s === 'bottom' || s === 'base' || s === 'depthbottom') return 'bottom';
+    if (s === 'texture' || s === 'texturalclassification') return 'texture';
+    if (s === 'aashto') return 'aashto';
+    if (s === 'labnumber' || s === 'labno' || s === 'lab') return 'lab';
+    return '';
+  }
+  const found = sheetHeader(rows, fieldKey, ['boring', 'top', 'bottom']);
+  if (!found) return [];
+  const header = found.map;
+  const parsed = [];
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const top = parseFloat(cells[header.top]);
+    const bottom = parseFloat(cells[header.bottom]);
+    if (!boring || !isFinite(top) || !isFinite(bottom)) continue;
+    let lab = header.lab ? String(cells[header.lab] || '').trim() : '';
+    if (/^\d+\.0+$/.test(lab)) lab = lab.replace(/\.0+$/, '');
+    parsed.push({
+      boring: boring,
+      top: top,
+      bottom: bottom,
+      texture: header.texture ? String(cells[header.texture] || '').trim() : '',
+      aashto: header.aashto ? String(cells[header.aashto] || '').trim() : '',
+      lab: lab
+    });
+  }
+  return parsed;
+}
+
+function sampleFromRows(rows) {
+  const found = sheetHeader(rows, sptFieldKey, ['boring', 'depth']);
+  if (!found) return { spt: [], qp: [] };
+  const header = found.map;
+  const spt = [];
+  const qp = [];
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const top = parseFloat(cells[header.depth]);
+    if (!boring || !isFinite(top)) continue;
+    if (header.pp) {
+      const pen = formatReading(cells[header.pp], 2);
+      if (pen) qp.push({ boring: boring, depth: top, label: pen });
+    }
+    if (header.b2 && header.b3) {
+      const type = header.type ? String(cells[header.type] || '').trim() : '';
+      if (!type || /^ss\b/i.test(type) || /^spt\b/i.test(type)) {
+        const label = sptLabel(header.b1 ? cells[header.b1] : '', cells[header.b2], cells[header.b3]);
+        if (label) {
+          const len = header.length ? parseFloat(cells[header.length]) : NaN;
+          const bottom = (isFinite(len) && len > 0 && len < 8) ? Math.round((top + len) * 100) / 100 : top;
+          spt.push({ boring: boring, depth: bottom, label: label });
+        }
+      }
+    }
+  }
+  return { spt: spt, qp: qp };
+}
+
+function atterbergFromRows(rows) {
+  function fieldKey(name) {
+    const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (s === 'pointid' || s === 'boring' || s === 'holeid') return 'boring';
+    if (s === 'depth') return 'depth';
+    if (s === 'liquidlimit' || s === 'll') return 'll';
+    if (s === 'plasticlimit' || s === 'pl') return 'pl';
+    return '';
+  }
+  const found = sheetHeader(rows, fieldKey, ['boring', 'depth']);
+  if (!found || (!found.map.ll && !found.map.pl)) return [];
+  const header = found.map;
+  const parsed = [];
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const depth = parseFloat(cells[header.depth]);
+    if (!boring || !isFinite(depth)) continue;
+    const pl = header.pl ? formatReading(cells[header.pl], 1) : '';
+    const ll = header.ll ? formatReading(cells[header.ll], 1) : '';
+    if (!pl && !ll) continue;
+    parsed.push({ boring: boring, depth: depth, label: (pl || '—') + '-' + (ll || '—') });
+  }
+  return parsed;
+}
+
+function wcFromRows(rows) {
+  function fieldKey(name) {
+    const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (s === 'pointid' || s === 'boring' || s === 'holeid') return 'boring';
+    if (s === 'depth') return 'depth';
+    if (s === 'watercontent' || s === 'wc' || s === 'moisturecontent') return 'wc';
+    return '';
+  }
+  const found = sheetHeader(rows, fieldKey, ['boring', 'depth', 'wc']);
+  if (!found) return [];
+  const header = found.map;
+  const parsed = [];
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const depth = parseFloat(cells[header.depth]);
+    const label = formatReading(cells[header.wc], 1);
+    if (!boring || !isFinite(depth) || !label) continue;
+    parsed.push({ boring: boring, depth: depth, label: label });
+  }
+  return parsed;
+}
+
+function quFromRows(rows) {
+  function fieldKey(name) {
+    const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (s === 'pointid' || s === 'boring' || s === 'holeid') return 'boring';
+    if (s === 'depth') return 'depth';
+    if (s === 'strength' || s === 'qu' || s === 'unconfined' || s === 'unconfinedstrength') return 'qu';
+    return '';
+  }
+  const found = sheetHeader(rows, fieldKey, ['boring', 'depth', 'qu']);
+  if (!found) return [];
+  const header = found.map;
+  const parsed = [];
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const depth = parseFloat(cells[header.depth]);
+    const label = formatReading(cells[header.qu], 2);
+    if (!boring || !isFinite(depth) || !label) continue;
+    parsed.push({ boring: boring, depth: depth, label: label });
+  }
+  return parsed;
+}
+
+async function readGintBook(buf) {
+  const zip = await readXlsx(buf);
+  const SS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const wanted = { lithology: 1, sample: 1, atterberg: 1, wcdensity: 1, unconfcompr: 1 };
+  const wbXml = await zip.read('xl/workbook.xml');
+  const relXml = await zip.read('xl/_rels/workbook.xml.rels');
+  if (!wbXml || !relXml) throw new Error('This workbook has no sheet list.');
+  const wb = new DOMParser().parseFromString(wbXml, 'application/xml');
+  const rels = new DOMParser().parseFromString(relXml, 'application/xml');
+  const relNodes = xmlNodes(rels, 'Relationship');
+  const byId = {};
+  for (let i = 0; i < relNodes.length; i++) byId[relNodes[i].getAttribute('Id')] = relNodes[i].getAttribute('Target') || '';
+  const ss = [];
+  const ssXml = await zip.read('xl/sharedStrings.xml');
+  if (ssXml) {
+    const ssDoc = new DOMParser().parseFromString(ssXml, 'application/xml');
+    const items = xmlNodes(ssDoc, 'si');
+    for (let i = 0; i < items.length; i++) {
+      const ts = items[i].getElementsByTagNameNS(SS, 't');
+      let text = '';
+      for (let t = 0; t < ts.length; t++) text += ts[t].textContent || '';
+      ss.push(text);
+    }
+  }
+  const book = {};
+  const sheets = xmlNodes(wb, 'sheet');
+  for (let i = 0; i < sheets.length; i++) {
+    const title = sheets[i].getAttribute('name') || '';
+    const key = title.replace(/\s+/g, '').toLowerCase();
+    if (!wanted[key]) continue;
+    let rid = sheets[i].getAttributeNS(REL, 'id') || '';
+    if (!rid) {
+      const attrs = sheets[i].attributes;
+      for (let a = 0; a < attrs.length; a++) if (attrs[a].localName === 'id') rid = attrs[a].value;
+    }
+    const target = byId[rid] || '';
+    if (!target) continue;
+    const sheetPath = target.charAt(0) === '/' ? target.replace(/^\//, '') : ('xl/' + target.replace(/^\//, ''));
+    const sheetXml = await zip.read(sheetPath);
+    if (!sheetXml) continue;
+    const sheet = new DOMParser().parseFromString(sheetXml, 'application/xml');
+    const rows = xmlNodes(sheet, 'row');
+    const out = [];
+    for (let r = 0; r < rows.length; r++) {
+      const map = {};
+      const cells = rows[r].getElementsByTagNameNS(SS, 'c');
+      for (let c = 0; c < cells.length; c++) {
+        const ref = cells[c].getAttribute('r') || '';
+        const col = ref.replace(/[0-9]/g, '');
+        const kind = cells[c].getAttribute('t') || '';
+        let val = '';
+        if (kind === 'inlineStr') {
+          const t = cells[c].getElementsByTagNameNS(SS, 't')[0];
+          val = t ? (t.textContent || '') : '';
+        } else {
+          const v = cells[c].getElementsByTagNameNS(SS, 'v')[0];
+          val = v ? (v.textContent || '') : '';
+          if (kind === 's') val = ss[parseInt(val, 10)] || '';
+        }
+        map[col] = val;
+      }
+      out.push(map);
+    }
+    book[key] = out;
+  }
+  return book;
+}
+
+const GINT_PLOTS = [
+  { id: 'lithology', label: 'Lithology' },
+  { id: 'n', label: 'N' },
+  { id: 'qp', label: 'qp' },
+  { id: 'wc', label: 'wc' },
+  { id: 'atterberg', label: 'PL-LL' },
+  { id: 'qu', label: 'UCT' }
+];
+
+function gintHas(id) {
+  const cs = window.csTool;
+  if (id === 'lithology') return (cs.lithology || []).length > 0;
+  if (id === 'n') return (cs.spt || []).length > 0;
+  if (id === 'qp') return (cs.qp || []).length > 0;
+  if (id === 'wc') return (cs.wc || []).length > 0;
+  if (id === 'atterberg') return (cs.atterberg || []).length > 0;
+  if (id === 'qu') return (cs.qu || []).length > 0;
+  return false;
+}
+
+function paintGintOptions() {
+  const box = document.getElementById('cs-gint-options');
+  if (!box) return;
+  const cs = window.csTool;
+  const opts = GINT_PLOTS.filter(o => gintHas(o.id));
+  if (!opts.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = opts.map(o => {
+    const on = cs.plots && cs.plots[o.id];
+    return `<label style="margin-right:8px; white-space:nowrap;"><input type="checkbox" data-plot="${o.id}" ${on ? 'checked' : ''}> ${o.label}</label>`;
+  }).join('');
+  box.querySelectorAll('input').forEach(inp => {
+    inp.onchange = () => {
+      cs.plots = cs.plots || {};
+      cs.plots[inp.getAttribute('data-plot')] = inp.checked;
+      refreshPlotIfVisible();
+    };
+  });
+}
+
+function updateGintStatus() {
+  const el = document.getElementById('cs-gint-status');
+  if (!el) return;
+  const cs = window.csTool;
+  if (!cs.gintFile) {
+    el.textContent = '';
+    el.style.color = '#555';
+    return;
+  }
+  const bits = [];
+  if (gintHas('lithology')) bits.push('Lithology ' + cs.lithology.length);
+  if (gintHas('n')) bits.push('N ' + cs.spt.length);
+  if (gintHas('qp')) bits.push('qp ' + cs.qp.length);
+  if (gintHas('wc')) bits.push('wc ' + cs.wc.length);
+  if (gintHas('atterberg')) bits.push('PL-LL ' + cs.atterberg.length);
+  if (gintHas('qu')) bits.push('UCT ' + cs.qu.length);
+  const errs = (cs.spt || []).filter(r => r.label === 'err').length;
+  el.style.color = '#555';
+  el.textContent = cs.gintFile + ' · ' + bits.join(' · ') + (errs ? ' · ' + errs + ' N err' : '');
+}
+
+function clearGintImport() {
+  const cs = window.csTool;
+  cs.lithology = [];
+  cs.lithologyFile = '';
+  cs.spt = [];
+  cs.sptFile = '';
+  cs.qp = [];
+  cs.wc = [];
+  cs.atterberg = [];
+  cs.qu = [];
+  cs.plots = {};
+  cs.gintFile = '';
+  paintGintOptions();
+  updateGintStatus();
+  refreshPlotIfVisible();
+}
+
+async function importGintFile(file) {
+  const el = document.getElementById('cs-gint-status');
+  if (el) {
+    el.style.color = '#555';
+    el.textContent = 'Reading ' + file.name + '…';
+  }
+  try {
+    const book = await readGintBook(await file.arrayBuffer());
+    const lith = book.lithology ? lithologyFromRows(book.lithology) : [];
+    const sample = book.sample ? sampleFromRows(book.sample) : { spt: [], qp: [] };
+    const att = book.atterberg ? atterbergFromRows(book.atterberg) : [];
+    const wc = book.wcdensity ? wcFromRows(book.wcdensity) : [];
+    const qu = book.unconfcompr ? quFromRows(book.unconfcompr) : [];
+    if (!lith.length && !sample.spt.length && !sample.qp.length && !att.length && !wc.length && !qu.length) {
+      throw new Error('No lithology, sample, Atterberg, water content, or strength sheet.');
+    }
+    const cs = window.csTool;
+    const prev = cs.plots || {};
+    cs.lithology = lith;
+    cs.spt = sample.spt;
+    cs.qp = sample.qp;
+    cs.wc = wc;
+    cs.atterberg = att;
+    cs.qu = qu;
+    cs.gintFile = file.name.replace(/\.xlsx$/i, '');
+    cs.lithologyFile = cs.gintFile;
+    cs.sptFile = cs.gintFile;
+    const next = {};
+    GINT_PLOTS.forEach(o => {
+      if (!gintHas(o.id)) return;
+      next[o.id] = (prev[o.id] != null) ? !!prev[o.id] : true;
+    });
+    cs.plots = next;
+    paintGintOptions();
+    updateGintStatus();
+    refreshPlotIfVisible();
+  } catch (err) {
+    if (el) {
+      el.style.color = '#a30';
+      el.textContent = err && err.message ? err.message : 'Could not read that file.';
+    }
+  }
+}
+
 function resetCrossSection() {
   window.csTool.borings = [];
   window.csTool.labRows = [];
@@ -2264,6 +2671,12 @@ function resetCrossSection() {
   window.csTool.lithologyFile = '';
   window.csTool.spt = [];
   window.csTool.sptFile = '';
+  window.csTool.qp = [];
+  window.csTool.wc = [];
+  window.csTool.atterberg = [];
+  window.csTool.qu = [];
+  window.csTool.plots = {};
+  window.csTool.gintFile = '';
   window.csTool.groundProfile = null;
   window.csSelecting = false;
   unbindKMZMarkers();
