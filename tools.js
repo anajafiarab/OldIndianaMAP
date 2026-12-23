@@ -267,11 +267,12 @@ let selectionLine = null;   // the polyline that connects selected borings
         </div>
 
         <div style="margin-top:8px; font-size:12px;">Soil profile</div>
-        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">One gINT workbook. Checked items plot. Typed rows are the backup.</div>
+        <div style="font-size:10px; color:#666; margin:0 0 4px 0;">gINT workbook, the blank template, or a CSV with the Custom columns.</div>
         <div style="margin-bottom:4px;">
-          <button id="cs-import-gint" type="button">Import gINT</button>
+          <button id="cs-import-gint" type="button">Import</button>
+          <button id="cs-blank-sheet" type="button" style="margin-left:6px;">Blank template</button>
           <button id="cs-clear-gint" type="button" style="margin-left:6px;">Clear import</button>
-          <input type="file" id="cs-gint-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
+          <input type="file" id="cs-gint-file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none;">
         </div>
         <div id="cs-gint-status" style="font-size:10px; color:#555; min-height:14px; margin-bottom:2px;"></div>
         <div id="cs-gint-options" style="font-size:11px; margin-bottom:4px;"></div>
@@ -385,6 +386,8 @@ if (clearBtn) {
     };
   }
   if (gintClear) gintClear.onclick = clearGintImport;
+  const blankBtn = document.getElementById('cs-blank-sheet');
+  if (blankBtn) blankBtn.onclick = downloadBlankTemplate;
   paintGintOptions();
   updateGintStatus();
   }
@@ -957,6 +960,7 @@ function computeGlobalYRange() {
           ${cs.borings.length} boring(s) selected. 
           Horiz 1" = ${cs.hScale}' &nbsp; Vert 1" = ${cs.vScale}'
         </p>
+        <button id="cs-blank-sheet" style="margin:8px 6px 8px 0;">Blank template</button>
         <button id="cs-export-csv" style="margin:8px 6px 8px 0;">Export CSV</button>
         <button id="cs-export-svg">Export 11×17 SVG</button>
         <button id="cs-preview-btn">Full preview</button>
@@ -987,6 +991,8 @@ if (nextSheet) nextSheet.onclick = () => {
 };
     const csvBtn = document.getElementById('cs-export-csv');
     if (csvBtn) csvBtn.onclick = exportCrossSectionCSV;
+    const blankBtn = document.getElementById('cs-blank-sheet');
+    if (blankBtn) blankBtn.onclick = downloadBlankTemplate;
 
     const svgBtn = document.getElementById('cs-export-svg');
 if (svgBtn) svgBtn.onclick = exportCrossSectionSheets;
@@ -1226,9 +1232,9 @@ async function sampleDEM(latlng) {
     } else if (data.catalogItems && data.catalogItems.features && data.catalogItems.features[0]) {
       elev = parseFloat(data.catalogItems.features[0].attributes.Raster.ServicePixelValue || data.properties?.ProcessInfo);
     }
-    // The service is in meters; convert to feet
+    // Indiana 2016–2020 DEM identify values are feet.
     if (elev != null && !isNaN(elev)) {
-      return Math.round(elev * 10) / 10;   // already feet, one decimal
+      return Math.round(elev * 10) / 10;
     }
   } catch (err) {
     console.warn('DEM sample failed', err);
@@ -1733,58 +1739,238 @@ function downloadText(text, filename, mime) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+const CUSTOM_COLS = ['Boring', 'Depth', 'Bottom', 'Length', 'Texture', 'AASHTO', 'Lab_Number', 'Type', 'Blows_1st', 'Blows_2nd', 'Blows_3rd', 'N', 'Pocket_Pen', 'Liquid_Limit', 'Plastic_Limit', 'Water_Content', 'Strength'];
+
+function csvToRows(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '');
+  const table = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell);
+      table.push(row);
+      row = [];
+      cell = '';
+    } else if (ch !== '\r') {
+      cell += ch;
+    }
+  }
+  if (cell.length || row.length) {
+    row.push(cell);
+    table.push(row);
+  }
+  return table.filter(r => r.some(c => String(c).trim() !== '')).map(r => {
+    const map = {};
+    r.forEach((val, i) => {
+      let n = i + 1;
+      let letters = '';
+      while (n) {
+        const m = (n - 1) % 26;
+        letters = String.fromCharCode(65 + m) + letters;
+        n = Math.floor((n - 1) / 26);
+      }
+      map[letters] = val;
+    });
+    return map;
+  });
+}
+
+function csvEscape(value) {
+  const s = value == null ? '' : String(value);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function splitAtterbergLabel(label) {
+  const parts = String(label || '').split('-');
+  if (parts.length < 2) return ['', ''];
+  const pl = parts[0] === '—' ? '' : parts[0];
+  const ll = parts.slice(1).join('-');
+  return [pl, ll === '—' ? '' : ll];
+}
+
 function exportCrossSectionCSV() {
   const cs = window.csTool;
-  if (!cs.borings.length) return;
-  computeXPositions();
-
-  const xHeader = (cs.mode === 'station') ? 'Station_ft' : 'Distance_ft';
-  let csv = `Boring,GroundElev_ft,${xHeader},SS,SS_Depth_ft\n`;
-
-  cs.borings.forEach(b => {
-    const x = (b.x != null) ? b.x : '';
-    const elev = (b.groundElev != null) ? b.groundElev : '';
-    const spoons = b.ssBottoms || [];
-
-    if (!spoons.length) {
-      // still emit one row so the boring isn't lost
-      csv += `"${b.name || ''}",${elev},${x},,\n`;
-      return;
-    }
-
-    spoons.forEach((d, i) => {
-      csv += `"${b.name || ''}",${elev},${x},SS${i + 1},${d}\n`;
-    });
+  const rows = [];
+  (cs.lithology || []).forEach(r => {
+    rows.push([r.boring, r.top, r.bottom, '', r.texture, r.aashto, r.lab]);
   });
+  (cs.spt || []).forEach(r => {
+    const line = [r.boring, r.depth];
+    line[11] = r.label;
+    rows.push(line);
+  });
+  (cs.qp || []).forEach(r => {
+    const line = [r.boring, r.depth];
+    line[12] = r.label;
+    rows.push(line);
+  });
+  (cs.atterberg || []).forEach(r => {
+    const parts = splitAtterbergLabel(r.label);
+    const line = [r.boring, r.depth];
+    line[13] = parts[1];
+    line[14] = parts[0];
+    rows.push(line);
+  });
+  (cs.wc || []).forEach(r => {
+    const line = [r.boring, r.depth];
+    line[15] = r.label;
+    rows.push(line);
+  });
+  (cs.qu || []).forEach(r => {
+    const line = [r.boring, r.depth];
+    line[16] = r.label;
+    rows.push(line);
+  });
+  const csv = [CUSTOM_COLS.join(',')].concat(rows.map(line => {
+    const cells = [];
+    for (let i = 0; i < CUSTOM_COLS.length; i++) cells.push(csvEscape(line[i] == null ? '' : line[i]));
+    return cells.join(',');
+  })).join('\n');
+  const base = (cs.gintFile || cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
+  downloadText(csv, base + '-profile.csv', 'text/csv');
+}
 
-  const labs = cs.labClasses || [];
-  if (labs.length) {
-    csv += '\nLabBoring,Depth_ft,Elevation_ft,LabNo,Classification,OnSection\n';
-    labs.forEach(r => {
-      const match = cs.borings.find(b =>
-        normBoringName(b.name) === normBoringName(r.boring) && b.groundElev != null
-      );
-      const elev = match ? Math.round((match.groundElev - r.depth) * 10) / 10 : '';
-      const on = match ? 'yes' : 'no';
-      const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
-      csv += `${q(r.boring)},${r.depth},${elev},${q(r.lab)},${q(r.classification)},${on}\n`;
-    });
+function xmlEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
+}
+
+function crc32(data) {
+  if (!crc32.table) {
+    const table = [];
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+    crc32.table = table;
   }
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i++) crc = crc32.table[(crc ^ data[i]) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
 
-  const spt = cs.spt || [];
-  if (spt.length) {
-    csv += '\nSptBoring,Bottom_ft,N\n';
-    spt.forEach(r => {
-      const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
-      csv += `${q(r.boring)},${r.depth},${q(r.label)}\n`;
-    });
-  }
+function zipStore(files) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const u16 = n => Uint8Array.of(n & 255, (n >> 8) & 255);
+  const u32 = n => Uint8Array.of(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255);
+  files.forEach(file => {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.data);
+    const crc = crc32(data);
+    const local = [
+      Uint8Array.of(0x50, 0x4b, 0x03, 0x04),
+      u16(20), u16(0), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length),
+      u16(name.length), u16(0),
+      name, data
+    ];
+    let size = 0;
+    local.forEach(p => size += p.length);
+    const cen = [
+      Uint8Array.of(0x50, 0x4b, 0x01, 0x02),
+      u16(20), u16(20), u16(0), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length),
+      u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0),
+      u32(offset),
+      name
+    ];
+    parts.push.apply(parts, local);
+    central.push(cen);
+    offset += size;
+  });
+  const centralStart = offset;
+  let centralSize = 0;
+  central.forEach(chunks => chunks.forEach(p => centralSize += p.length));
+  const end = [
+    Uint8Array.of(0x50, 0x4b, 0x05, 0x06),
+    u16(0), u16(0), u16(files.length), u16(files.length),
+    u32(centralSize), u32(centralStart), u16(0)
+  ];
+  const chunks = parts.concat(central.reduce((a, c) => a.concat(c), []), end);
+  let total = 0;
+  chunks.forEach(c => total += c.length);
+  const out = new Uint8Array(total);
+  let at = 0;
+  chunks.forEach(c => { out.set(c, at); at += c.length; });
+  return out;
+}
 
-  const base = (cs.kmzName || 'cross-section').replace(/[^a-z0-9_-]/gi, '_');
+function worksheetXml(rows) {
+  const body = rows.map((row, ri) => {
+    const cells = row.map((val, ci) => {
+      if (val == null || val === '') return '';
+      let n = ci + 1;
+      let letters = '';
+      while (n) {
+        const m = (n - 1) % 26;
+        letters = String.fromCharCode(65 + m) + letters;
+        n = Math.floor((n - 1) / 26);
+      }
+      return `<c r="${letters}${ri + 1}" t="inlineStr"><is><t>${xmlEsc(val)}</t></is></c>`;
+    }).join('');
+    return `<row r="${ri + 1}">${cells}</row>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function downloadBlankTemplate() {
+  const sheets = [
+    ['LITHOLOGY', [['PointID', 'Depth', 'Bottom', 'Texture', 'AASHTO', 'Lab_Number']]],
+    ['SAMPLE', [['PointID', 'Depth', 'Length', 'Type', 'Blows_1st', 'Blows_2nd', 'Blows_3rd', 'Pocket Pen']]],
+    ['ATTERBERG', [['PointID', 'Depth', 'Liquid_Limit', 'Plastic_Limit']]],
+    ['WC DENSITY', [['PointID', 'Depth', 'Water_Content']]],
+    ['UNCONF COMPR', [['PointID', 'Depth', 'Strength']]],
+    ['CUSTOM', [CUSTOM_COLS]],
+    ['NOTES', [[
+      'Fill the gINT-named sheets or the Custom sheet, not both. Depth is feet. On Custom, N is plotted at Depth, or at Depth plus Length when Length is the drive. Pocket pen, water content, Atterberg, and strength use Depth. Lithology uses Depth and Bottom. A CSV uses the Custom header.'
+    ]]]
+  ];
+  const files = [
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
+</Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>
+${sheets.map((s, i) => `<sheet name="${xmlEsc(s[0])}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}
+</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}
+</Relationships>` }
+  ];
+  sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: worksheetXml(s[1]) }));
+  const bytes = zipStore(files);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = base + '-ss.csv';
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'cross-section-template.xlsx';
   a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function openPreviewModal() {
@@ -2537,12 +2723,11 @@ async function readGintBook(buf) {
       ss.push(text);
     }
   }
-  const book = {};
+  const book = { extra: [] };
   const sheets = xmlNodes(wb, 'sheet');
   for (let i = 0; i < sheets.length; i++) {
     const title = sheets[i].getAttribute('name') || '';
     const key = title.replace(/\s+/g, '').toLowerCase();
-    if (!wanted[key]) continue;
     let rid = sheets[i].getAttributeNS(REL, 'id') || '';
     if (!rid) {
       const attrs = sheets[i].attributes;
@@ -2576,7 +2761,8 @@ async function readGintBook(buf) {
       }
       out.push(map);
     }
-    book[key] = out;
+    if (wanted[key]) book[key] = out;
+    else book.extra.push({ key: key, rows: out });
   }
   return book;
 }
@@ -2661,6 +2847,107 @@ function clearGintImport() {
   refreshPlotIfVisible();
 }
 
+function customFieldKey(name) {
+  const s = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (s === 'pointid' || s === 'point' || s === 'boring' || s === 'holeid' || s === 'boringid') return 'boring';
+  if (s === 'depth' || s === 'top' || s === 'depthtop') return 'depth';
+  if (s === 'bottom' || s === 'base' || s === 'depthbottom' || s === 'to') return 'bottom';
+  if (s === 'length') return 'length';
+  if (s === 'texture' || s === 'texturalclassification') return 'texture';
+  if (s === 'aashto') return 'aashto';
+  if (s === 'labnumber' || s === 'labno' || s === 'lab') return 'lab';
+  if (s === 'type' || s === 'sampletype') return 'type';
+  if (s === 'blows1st' || s === 'blows1' || s === 'blow1') return 'b1';
+  if (s === 'blows2nd' || s === 'blows2' || s === 'blow2') return 'b2';
+  if (s === 'blows3rd' || s === 'blows3' || s === 'blow3') return 'b3';
+  if (s === 'n' || s === 'nvalue' || s === 'sptn' || s === 'sptnvalue') return 'n';
+  if (s === 'pocketpen' || s === 'pocketpenetrometer' || s === 'pp' || s === 'qp') return 'pp';
+  if (s === 'liquidlimit' || s === 'll') return 'll';
+  if (s === 'plasticlimit' || s === 'pl') return 'pl';
+  if (s === 'watercontent' || s === 'wc' || s === 'moisturecontent') return 'wc';
+  if (s === 'strength' || s === 'qu' || s === 'uct' || s === 'unconfined' || s === 'unconfinedstrength') return 'qu';
+  return '';
+}
+
+function nAsTyped(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return '';
+  if (/^err$/i.test(s)) return 'err';
+  const ref = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (ref) return ref[1].replace(/\.0+$/, '') + '/' + ref[2].replace(/\.0+$/, '');
+  return formatReading(s, 1) || s;
+}
+
+function customFromRows(rows) {
+  const found = sheetHeader(rows, customFieldKey, ['boring', 'depth']);
+  if (!found) return null;
+  const header = found.map;
+  const dataKeys = ['bottom', 'texture', 'aashto', 'lab', 'b1', 'b2', 'b3', 'n', 'pp', 'll', 'pl', 'wc', 'qu'];
+  if (!dataKeys.some(k => header[k])) return null;
+  const out = { lithology: [], spt: [], qp: [], wc: [], atterberg: [], qu: [] };
+  for (let r = found.headerRow + 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const boring = String(cells[header.boring] || '').trim();
+    const top = parseFloat(cells[header.depth]);
+    if (!boring || !isFinite(top)) continue;
+    const len = header.length ? parseFloat(cells[header.length]) : NaN;
+    const bottom = (isFinite(len) && len > 0 && len < 8) ? Math.round((top + len) * 100) / 100 : top;
+    const texture = header.texture ? String(cells[header.texture] || '').trim() : '';
+    const aashto = header.aashto ? String(cells[header.aashto] || '').trim() : '';
+    let lab = header.lab ? String(cells[header.lab] || '').trim() : '';
+    if (/^\d+\.0+$/.test(lab)) lab = lab.replace(/\.0+$/, '');
+    const layerBottom = header.bottom ? parseFloat(cells[header.bottom]) : NaN;
+    if ((texture || aashto || lab) && isFinite(layerBottom)) {
+      out.lithology.push({ boring: boring, top: top, bottom: layerBottom, texture: texture, aashto: aashto, lab: lab });
+    } else if (texture || aashto || lab) {
+      out.lithology.push({ boring: boring, top: top, bottom: top, texture: texture, aashto: aashto, lab: lab });
+    }
+    const type = header.type ? String(cells[header.type] || '').trim() : '';
+    const blowsOk = !type || /^ss\b/i.test(type) || /^spt\b/i.test(type);
+    if (blowsOk && header.b2 && header.b3 && (String(cells[header.b2] || '').trim() || String(cells[header.b3] || '').trim() || (header.b1 && String(cells[header.b1] || '').trim()))) {
+      const label = sptLabel(header.b1 ? cells[header.b1] : '', cells[header.b2], cells[header.b3]);
+      if (label) out.spt.push({ boring: boring, depth: bottom, label: label });
+    } else if (header.n) {
+      const label = nAsTyped(cells[header.n]);
+      if (label) out.spt.push({ boring: boring, depth: bottom, label: label });
+    }
+    if (header.pp) {
+      const pen = formatReading(cells[header.pp], 2);
+      if (pen) out.qp.push({ boring: boring, depth: top, label: pen });
+    }
+    if (header.wc) {
+      const water = formatReading(cells[header.wc], 1);
+      if (water) out.wc.push({ boring: boring, depth: top, label: water });
+    }
+    if (header.ll || header.pl) {
+      const pl = header.pl ? formatReading(cells[header.pl], 1) : '';
+      const ll = header.ll ? formatReading(cells[header.ll], 1) : '';
+      if (pl || ll) out.atterberg.push({ boring: boring, depth: top, label: (pl || '—') + '-' + (ll || '—') });
+    }
+    if (header.qu) {
+      const strength = formatReading(cells[header.qu], 2);
+      if (strength) out.qu.push({ boring: boring, depth: top, label: strength });
+    }
+  }
+  return out;
+}
+
+function takeCustom(book) {
+  const named = !!(book.lithology || book.sample || book.atterberg || book.wcdensity || book.unconfcompr);
+  const out = { lithology: [], spt: [], qp: [], wc: [], atterberg: [], qu: [] };
+  let sawHeader = false;
+  (book.extra || []).forEach(sheet => {
+    if (sheet.key === 'notes' || sheet.key === 'note') return;
+    if (named && sheet.key !== 'custom' && sheet.key !== 'profile' && sheet.key !== 'input') return;
+    const got = customFromRows(sheet.rows);
+    if (!got) return;
+    sawHeader = true;
+    ['lithology', 'spt', 'qp', 'wc', 'atterberg', 'qu'].forEach(k => out[k].push.apply(out[k], got[k]));
+  });
+  out.sawHeader = sawHeader;
+  return out;
+}
+
 async function importGintFile(file) {
   const el = document.getElementById('cs-gint-status');
   if (el) {
@@ -2668,24 +2955,57 @@ async function importGintFile(file) {
     el.textContent = 'Reading ' + file.name + '…';
   }
   try {
-    const book = await readGintBook(await file.arrayBuffer());
-    const lith = book.lithology ? lithologyFromRows(book.lithology) : [];
-    const sample = book.sample ? sampleFromRows(book.sample) : { spt: [], qp: [] };
-    const att = book.atterberg ? atterbergFromRows(book.atterberg) : [];
-    const wc = book.wcdensity ? wcFromRows(book.wcdensity) : [];
-    const qu = book.unconfcompr ? quFromRows(book.unconfcompr) : [];
-    if (!lith.length && !sample.spt.length && !sample.qp.length && !att.length && !wc.length && !qu.length) {
-      throw new Error('No lithology, sample, Atterberg, water content, or strength sheet.');
+    const isCsv = /\.csv$/i.test(file.name || '') || /csv/i.test(file.type || '');
+    let lith = [];
+    let spt = [];
+    let qp = [];
+    let att = [];
+    let wc = [];
+    let qu = [];
+    let sawHeader = false;
+    if (isCsv) {
+      const got = customFromRows(csvToRows(await file.text()));
+      if (!got) throw new Error('CSV needs Boring, Depth, and one data column.');
+      sawHeader = true;
+      lith = got.lithology;
+      spt = got.spt;
+      qp = got.qp;
+      att = got.atterberg;
+      wc = got.wc;
+      qu = got.qu;
+    } else {
+      const book = await readGintBook(await file.arrayBuffer());
+      lith = book.lithology ? lithologyFromRows(book.lithology) : [];
+      const sample = book.sample ? sampleFromRows(book.sample) : { spt: [], qp: [] };
+      spt = sample.spt;
+      qp = sample.qp;
+      att = book.atterberg ? atterbergFromRows(book.atterberg) : [];
+      wc = book.wcdensity ? wcFromRows(book.wcdensity) : [];
+      qu = book.unconfcompr ? quFromRows(book.unconfcompr) : [];
+      sawHeader = !!(book.lithology || book.sample || book.atterberg || book.wcdensity || book.unconfcompr);
+      const extra = takeCustom(book);
+      if (extra.sawHeader) sawHeader = true;
+      lith = lith.concat(extra.lithology);
+      spt = spt.concat(extra.spt);
+      qp = qp.concat(extra.qp);
+      att = att.concat(extra.atterberg);
+      wc = wc.concat(extra.wc);
+      qu = qu.concat(extra.qu);
+    }
+    if (!lith.length && !spt.length && !qp.length && !att.length && !wc.length && !qu.length) {
+      throw new Error(sawHeader
+        ? 'Headers only. Add data rows and import again.'
+        : 'No lithology, sample, Atterberg, water content, strength, or Custom sheet.');
     }
     const cs = window.csTool;
     const prev = cs.plots || {};
     cs.lithology = lith;
-    cs.spt = sample.spt;
-    cs.qp = sample.qp;
+    cs.spt = spt;
+    cs.qp = qp;
     cs.wc = wc;
     cs.atterberg = att;
     cs.qu = qu;
-    cs.gintFile = file.name.replace(/\.xlsx$/i, '');
+    cs.gintFile = file.name.replace(/\.(xlsx|csv)$/i, '');
     cs.lithologyFile = cs.gintFile;
     cs.sptFile = cs.gintFile;
     const next = {};
