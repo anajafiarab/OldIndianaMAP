@@ -701,13 +701,9 @@ html, body {
 </div> <!-- end tool-wrap -->
 
 <div class="main">
-  <div class="sidebar" id="sidebar">
-    <h3>Error</h3>
-    <p style="color:#666; padding:8px;">Refresh the page or email <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6d0e0203190c0e192d020109040309040c030c000c1d430e0200">[email&#160;protected]</a></p>
-  </div>
-  <div id="map">
-    <!-- map content -->
-  </div>
+<div class="sidebar" id="sidebar">
+  <h3>Error</h3>
+  <p style="color:#666; padding:8px;">Refresh the page or email <a href="mailto:admin@oldindianamap.com">admin@oldindianamap.com</a></p>
 </div>
 
 
@@ -2662,7 +2658,7 @@ if (tiles.length === 1) {
   }
   dctx.putImageData(dstData, 0, 0);
 
-bounds = [[ymin, xmin], [ymax, xmax]];
+bounds = [[t.ymin, t.xmin], [t.ymax, t.xmax]];
 overlay = L.imageOverlay(await canvasToOverlayUrl(sheet), bounds, {
   opacity: def.opacity || 0.75,
   interactive: false
