@@ -1543,8 +1543,8 @@ function drawCrossSectionTo(canvas) {
       ctx.fillText('SS' + (si + 1) + ' (' + d + ')', px + 6, py + 3);
     });
 
-    drawStrength(ctx, b, px, d => yPix(b.groundElev - d), gy, 50, 34);
-    drawProfileLabels(ctx, px, d => yPix(b.groundElev - d), profileItems(b), 11);
+    drawStrength(ctx, b, px, d => yPix(b.groundElev - d), gy, 46);
+    drawProfileLabels(ctx, px, d => yPix(b.groundElev - d), profileItems(b), 9);
   });
 
   if (padT >= 14) {
@@ -1675,8 +1675,8 @@ function buildSheetSVG(sheet, sheetNum, totalSheets, hScale, vScale, sheetW, she
       body += `<text x="${px + 7}" y="${py + 3}" font-family="Tahoma" font-size="10" fill="#c00">SS${si + 1} (${d})</text>`;
     });
 
-    body += strengthSvg(b, px, d => yPix(b.groundElev - d), gy, 54, 36);
-    body += profileSvg(px, d => yPix(b.groundElev - d), profileItems(b), 12);
+    body += strengthSvg(b, px, d => yPix(b.groundElev - d), gy, 50);
+    body += profileSvg(px, d => yPix(b.groundElev - d), profileItems(b), 10);
   });
 
   // Title
@@ -2267,20 +2267,37 @@ function plottedPointDepths(b) {
   return depths;
 }
 
-function drawStrength(ctx, b, px, yAt, gy, base, pitch) {
+function strengthXs(b, px, base, fontPx) {
+  const gap = 1;
+  const charW = fontPx * 0.62;
+  let x = px + base;
+  return strengthLayout().map(col => {
+    const at = x;
+    let n = col.title.length;
+    rowsForSeries(b, col.list).forEach(r => {
+      const len = String(r.label || '').length;
+      if (len > n) n = len;
+    });
+    x += Math.max(fontPx * 0.7, n * charW) + gap;
+    return at;
+  });
+}
+
+function drawStrength(ctx, b, px, yAt, gy, base) {
   const cols = strengthLayout();
   if (!cols.length) return;
+  const xs = strengthXs(b, px, base, 8);
   ctx.save();
   ctx.font = '8px Tahoma';
   ctx.textAlign = 'left';
   ctx.lineWidth = 2;
   cols.forEach((col, i) => {
-    const x = px + base + i * pitch;
+    const x = xs[i];
     ctx.strokeStyle = '#fff';
     ctx.fillStyle = col.color;
-    ctx.strokeText(col.title, x, gy + 10);
-    ctx.fillText(col.title, x, gy + 10);
-    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 9, gy + 16);
+    ctx.strokeText(col.title, x, gy + 9);
+    ctx.fillText(col.title, x, gy + 9);
+    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 8, gy + 13);
     placed.forEach(it => {
       const color = (col.err && it.label === 'err') ? '#a30' : col.color;
       ctx.strokeStyle = '#fff';
@@ -2292,13 +2309,14 @@ function drawStrength(ctx, b, px, yAt, gy, base, pitch) {
   ctx.restore();
 }
 
-function strengthSvg(b, px, yAt, gy, base, pitch) {
+function strengthSvg(b, px, yAt, gy, base) {
   const cols = strengthLayout();
+  const xs = strengthXs(b, px, base, 8);
   let body = '';
   cols.forEach((col, i) => {
-    const x = px + base + i * pitch;
-    body += `<text x="${x.toFixed(1)}" y="${(gy + 10).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${col.color}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(col.title)}</text>`;
-    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 9, gy + 16);
+    const x = xs[i];
+    body += `<text x="${x.toFixed(1)}" y="${(gy + 9).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${col.color}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(col.title)}</text>`;
+    const placed = placeSptLabels(rowsForSeries(b, col.list), yAt, 8, gy + 13);
     placed.forEach(it => {
       const fill = (col.err && it.label === 'err') ? '#a30' : col.color;
       body += `<text x="${x.toFixed(1)}" y="${(it.y + 3).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${fill}" stroke="#fff" stroke-width="2" paint-order="stroke">${csEscapeXml(it.label)}</text>`;
