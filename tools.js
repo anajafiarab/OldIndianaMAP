@@ -1100,10 +1100,52 @@ function addBoringFromMarker(marker) {
   }
   const ll = marker.getLatLng();
 
-  // ignore exact duplicates
-  if (cs.borings.some(b => b.latlng && b.latlng.equals(ll))) {
-    const status = document.getElementById('cs-status');
-    if (status) status.textContent = name + ' already in the list.';
+  function refreshList() {
+    const list = document.getElementById('cs-boring-list');
+    if (!list) return;
+    list.innerHTML = renderBoringListHTML();
+    wireBoringEditors();
+    updateClassStatus();
+  }
+
+  // A typed elevation stays. An empty or auto value can be filled again.
+  function demLocked(boring) {
+    return boring.elevSource === 'manual' && isFinite(boring.groundElev);
+  }
+
+  function writeDem(boring, elev) {
+    if (elev == null || !isFinite(elev)) return false;
+    if (!cs.borings.includes(boring) || demLocked(boring)) return false;
+    boring.groundElev = elev;
+    boring.elevSource = 'dem';
+    refreshList();
+    refreshPlotIfVisible();
+    return true;
+  }
+
+  function requestDem(boring, onDone) {
+    boring._demTry = (boring._demTry || 0) + 1;
+    const token = boring._demTry;
+    sampleDEM(boring.latlng).then(elev => {
+      if (boring._demTry !== token) return;
+      const wrote = writeDem(boring, elev);
+      if (onDone) onDone(wrote, elev);
+    });
+  }
+
+  const status = document.getElementById('cs-status');
+  const existing = cs.borings.find(b => b.latlng && b.latlng.equals(ll));
+  if (existing) {
+    if (demLocked(existing)) {
+      if (status) status.textContent = existing.name + ' elevation left as typed.';
+      return;
+    }
+    if (status) status.textContent = 'Retrying elevation for ' + existing.name + '…';
+    requestDem(existing, (wrote, elev) => {
+      if (!status) return;
+      if (wrote) status.textContent = existing.name + ' elevation ' + elev + ' ft.';
+      else if (!demLocked(existing)) status.textContent = 'DEM elevation failed for ' + existing.name + '.';
+    });
     return;
   }
 
@@ -1122,31 +1164,15 @@ function addBoringFromMarker(marker) {
 
   const boring = cs.borings[cs.borings.length - 1];
   generateSSBottoms(boring);
-
-  function refreshList() {
-    const list = document.getElementById('cs-boring-list');
-    if (!list) return;
-    list.innerHTML = renderBoringListHTML();
-    wireBoringEditors();
-    list.scrollTop = list.scrollHeight;
-    updateClassStatus();
-  }
-
   refreshList();
+  const list = document.getElementById('cs-boring-list');
+  if (list) list.scrollTop = list.scrollHeight;
 
-  const status = document.getElementById('cs-status');
   if (status) status.textContent = `Added ${name} (#${cs.borings.length})`;
   updateSelectionLine();
 
-  // Write the elevation onto this boring, not whichever one is last when the answer arrives.
-  sampleDEM(ll).then(elev => {
-    if (elev == null) return;
-    if (!cs.borings.includes(boring)) return;
-    if (boring.elevSource === 'manual') return;
-    if (boring.groundElev != null) return;
-    boring.groundElev = elev;
-    boring.elevSource = 'dem';
-    refreshList();
+  requestDem(boring, (wrote, elev) => {
+    if (wrote && status) status.textContent = `${name} elevation ${elev} ft.`;
   });
 }
 function generateSSBottoms(b) {

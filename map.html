@@ -2776,8 +2776,12 @@ async function loadSouthbendEast() {
   return loadGeoTiffOverlay('southbendEast', 'southbend_east_web.tif');
 }
 async function loadNwIndianaQ() {
-  return loadGeoTiffOverlay('nwIndianaQ', 'nw_indiana_map_web.tif');
+  return loadGeoTiffOverlay('nwIndianaQ', [
+    'nw_indiana_map_1.tif',
+    'nw_indiana_map_2.tif'
+  ]);
 }
+
 async function loadKankakeeQ() {
   return loadGeoTiffOverlay('kankakeeQ', 'kankakee_map_web.tif');
 }
@@ -2788,8 +2792,12 @@ async function loadBloomingtonQ() {
   ]);
 }
 async function loadMooresvilleEast() {
-  return loadGeoTiffOverlay('mooresvilleEast', 'mooresville_east_web.tif');
+  return loadGeoTiffOverlay('mooresvilleEast', [
+    'mooresville_east_1.tif',
+    'mooresville_east_2.tif'
+  ]);
 }
+
 async function loadIndy250k() {
   return loadGeoTiffOverlay('indy250k', [
     'indy_250k_1979_1_web.tif',
