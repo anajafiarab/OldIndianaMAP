@@ -1760,6 +1760,18 @@ jasperTellCity: {
     url: 'https://iuidigital.contentdm.oclc.org/digital/collection/HIM/id/19/rec/149'
   }
 },
+bedrockJointing: {
+  name: 'Bedrock Jointing (Overlay)',
+  lazy: true,
+  load: loadBedrockJointing,
+  group: 'Regional Geology',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Ault (1989)',
+    url: 'https://hdl.handle.net/2022/28048'
+  }
+},
 
 };
 
@@ -2446,6 +2458,16 @@ const overlaySheets = {
     url: 'https://iuidigital.contentdm.oclc.org/digital/collection/HIM/id/19/rec/149'
   }
 },
+bedrockJointing: {
+  title: 'Bedrock Jointing — Indiana',
+  unitsUrl: 'bedrock_jointing_units.json',
+  note: 'Directions of bedrock jointing, plotted by county. Indiana Geological Survey Miscellaneous Map 52, scale 1:380,160.',
+  disclaimer: 'Georeferenced for web use from Ault (1989). This sheet was not published as a GIS layer and was not intended to be used as an overlay. Placement is approximate. Consult the original map.',
+  source: {
+    label: 'Ault (1989)',
+    url: 'https://hdl.handle.net/2022/28048'
+  }
+},
 };
 const overlayUnits = {};
 
@@ -2775,6 +2797,9 @@ async function loadIndiana1886() {
     'Indiana_1886_spline_3_web.tif',
     'Indiana_1886_spline_4_web.tif'
   ]);
+}
+async function loadBedrockJointing() {
+  return loadGeoTiffOverlay('bedrockJointing', 'Bedrock_Jointing_Map_web.tif');
 }
 //Glacial Loader
 async function loadGlacial() {
@@ -4099,6 +4124,7 @@ async function addLayer(id) {
   if (id === 'daviessEng') await loadDaviessEng();
   if (id === 'roadLife') await loadRoadLife();
   if (id === 'indiana1886') await loadIndiana1886();
+  if (id === 'bedrockJointing') await loadBedrockJointing();
 
 
   const def = layerDefs[id];
@@ -5205,6 +5231,7 @@ if (map.hasLayer(lidarHS)) {
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Statewide & Regional</summary>
   <div class="basemap-item" data-add="bedrock250" style="margin-left:12px; font-size:12px;">250K Bedrock Geology</div>
   <div class="basemap-item" data-add="bedrock" style="margin-left:12px; font-size:12px;">Bedrock Geology (MM48)</div>
+  <div class="basemap-item" data-add="bedrockJointing" style="margin-left:12px; font-size:12px;">Bedrock Jointing Overlay (MM52)</div>
   <div class="basemap-item" data-add="mm49" style="margin-left:12px; font-size:12px;">Surficial Geology (MM49)</div>
   <div class="basemap-item" data-add="glacial" style="margin-left:12px; font-size:12px;">Glacial Quaternary Geology</div>
   <div class="basemap-item" data-add="thickness" style="margin-left:12px; font-size:12px;">Unconsolidated Thickness Contours</div>
