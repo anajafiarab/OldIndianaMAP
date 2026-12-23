@@ -2763,8 +2763,12 @@ async function loadElkhartQ() {
   ]);
 }
 async function loadLogansportBedrock() {
-  return loadGeoTiffOverlay('logansportBedrock', 'logansport_bedrock_web.tif');
+  return loadGeoTiffOverlay('logansportBedrock',  [
+    'logansport_bedrock_1.tif',
+    'logansport_bedrock_2.tif'
+  ]);
 }
+
 async function loadSouthbendQ() {
   return loadGeoTiffOverlay('southbendQ', 'southbend_quaternary_web.tif');
 }
