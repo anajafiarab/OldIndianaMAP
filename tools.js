@@ -46,7 +46,14 @@
   settings: renderCreateKmzSettings,
   results:  renderCreateKmzResults,
   reset:    resetCreateKmz
-}
+},
+    'soil-profile': {
+      name: 'Soil Map Profile (beta)',
+      description: 'Place published SSURGO typical horizons on an elevation section. Not a site investigation.',
+      settings: renderSoilSettings,
+      results: renderSoilResults,
+      reset: resetSoilProfile
+    }
     // Future tools are added here:
     // 'fieldwork': { name: '...', description: '...', settings: ..., results: ..., reset: ... },
     // 'create-kmz': { ... },
@@ -105,6 +112,9 @@
 el.onclick = () => {
   if (window.activeTool === 'create-kmz' && el.dataset.tool !== 'create-kmz') {
     pauseKmzPlacing();
+  }
+  if (window.activeTool === 'soil-profile' && el.dataset.tool !== 'soil-profile') {
+    stopSoilSelecting();
   }
   window.activeTool = el.dataset.tool;
   window.showToolsSettings();
@@ -1998,7 +2008,8 @@ function openPreviewModal() {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // draw in CSS pixels, render at full res
 
-    drawCrossSectionTo(canvas);
+    if (window.activeTool === 'soil-profile') drawSoilTo(canvas);
+    else drawCrossSectionTo(canvas);
   });
 }
 
@@ -3061,6 +3072,917 @@ function resetCrossSection() {
     });
   }
 }
+  // ---------- SOIL MAP PROFILE ----------
+  // Published SSURGO typical horizons, drawn by elevation. Not a boring log.
+  window.soilSelecting = false;
+  let soilBound = [];
+  let soilLine = null;
+  let soilQueue = Promise.resolve();
+
+  window.soilTool = window.soilTool || {
+    points: [],
+    mode: 'straight',
+    hScale: 20,
+    vScale: 5,
+    demSpacing: 10,
+    startingStation: 0,
+    startingStationText: '0+00',
+    groundProfile: null,
+    show: { aashto: true, uscs: true, llpl: true, texture: true, om: true },
+    previewSheet: 0
+  };
+
+  const SOIL_NOTE = 'Beta. Published typical horizons for the map unit, placed by elevation. Not laboratory tests at these points, and not a substitute for a site investigation.';
+
+  function soilFeetBetween(a, b) {
+    if (!a || !b) return 0;
+    if (window.turf) {
+      return turf.length(turf.lineString([[a.lng, a.lat], [b.lng, b.lat]]), { units: 'feet' });
+    }
+    if (window.map && window.map.distance) return window.map.distance(a, b) * 3.28084;
+    const rad = Math.PI / 180;
+    const p1 = a.lat * rad;
+    const p2 = b.lat * rad;
+    const dp = (b.lat - a.lat) * rad;
+    const dl = (b.lng - a.lng) * rad;
+    const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2 * 20902231 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function soilComputeX() {
+    const tool = window.soilTool;
+    const pts = tool.points;
+    if (!pts.length) return;
+    if (tool.mode === 'station') {
+      pts.forEach(p => { p.x = stationToFeet(p.station || tool.startingStationText || '0+00'); });
+      return;
+    }
+    let cum = parseFloat(tool.startingStation) || 0;
+    pts.forEach((p, i) => {
+      if (i === 0) p.x = cum;
+      else {
+        cum += soilFeetBetween(pts[i - 1].latlng, p.latlng);
+        p.x = Math.round(cum);
+      }
+    });
+  }
+
+  function spellHorizon(code) {
+    const raw = String(code || '').trim();
+    if (!raw) return '';
+    const bare = raw.replace(/\d+$/, '');
+    const exact = bare.toLowerCase();
+    if (exact === 'lco') return 'Coprogenous earth';
+    if (exact === 'lca') return 'Marl';
+    if (exact === 'ldi') return 'Diatomaceous earth';
+    const master = { O: 'Organic', A: 'Surface', E: 'Eluvial', B: 'Subsoil', C: 'Parent material', R: 'Bedrock', L: 'Limnic', M: 'Root-limiting', W: 'Water' };
+    const suffix = {
+      a: 'highly decomposed', e: 'moderately decomposed', i: 'slightly decomposed',
+      p: 'plowed', g: 'gleyed', t: 'clay accumulation', w: 'weak development',
+      k: 'carbonate', n: 'sodium', s: 'sesquioxides', h: 'organic accumulation',
+      b: 'buried', c: 'concretions', d: 'dense', f: 'frozen', j: 'jarosite',
+      m: 'cemented', q: 'silica', r: 'weathered', ss: 'slickensides',
+      v: 'plinthite', x: 'fragipan', y: 'gypsum', z: 'salts', u: 'manufactured',
+      co: 'coprogenous earth', ca: 'marl', di: 'diatomaceous earth'
+    };
+    const m = bare.match(/^([OAEBCRLWM])(.*)$/i);
+    if (!m) return raw;
+    let rest = m[2];
+    const bits = [];
+    while (rest) {
+      const two = rest.slice(0, 2).toLowerCase();
+      const one = rest.slice(0, 1).toLowerCase();
+      if (suffix[two]) { bits.push(suffix[two]); rest = rest.slice(2); }
+      else if (suffix[one]) { bits.push(suffix[one]); rest = rest.slice(1); }
+      else return raw;
+    }
+    const head = master[m[1].toUpperCase()] || m[1];
+    return bits.length ? head + ', ' + bits.join(', ') : head;
+  }
+
+  function soilInk(line) {
+    if (/^A-\d/.test(line)) return '#1565c0';
+    if (/^(GW|GP|GM|GC|SW|SP|SM|SC|ML|CL|OL|MH|CH|OH|PT)(-[A-Z]{2})?$/.test(line)) return '#6a1b9a';
+    return '#4e342e';
+  }
+
+  function soilLeftLines(h) {
+    const show = window.soilTool.show || {};
+    const lines = [];
+    const spelled = spellHorizon(h.code);
+    if (spelled && spelled.toLowerCase() !== String(h.code || '').toLowerCase()) lines.push(spelled);
+    if (h.code) lines.push(String(h.code));
+    if (show.aashto && h.aashto) lines.push(String(h.aashto));
+    if (show.uscs && h.uscs) lines.push(String(h.uscs));
+    return lines;
+  }
+
+  function soilTrim(n) {
+    if (n == null || !isFinite(n)) return '';
+    const t = (Math.round(n * 10) / 10).toFixed(1);
+    return t.replace(/\.0$/, '');
+  }
+
+  function soilLlpl(h) {
+    const ll = isFinite(parseFloat(h.ll)) ? parseFloat(h.ll) : null;
+    const pi = isFinite(parseFloat(h.pi)) ? parseFloat(h.pi) : null;
+    if (ll == null && pi == null) return '';
+    if (ll != null && pi != null) return soilTrim(ll) + '-' + soilTrim(ll - pi) + ' (' + soilTrim(pi) + ')';
+    if (ll != null) return 'LL ' + soilTrim(ll);
+    return 'PI ' + soilTrim(pi);
+  }
+
+  function soilTex(h) {
+    if (h.sand == null && h.silt == null && h.clay == null) return '';
+    const r = v => (v == null || !isFinite(parseFloat(v))) ? '—' : String(Math.round(parseFloat(v)));
+    return r(h.sand) + '/' + r(h.silt) + '/' + r(h.clay);
+  }
+
+  function soilOm(h) {
+    if (h.om == null || !isFinite(parseFloat(h.om))) return '';
+    return soilTrim(parseFloat(h.om));
+  }
+
+  function soilRightCols(p) {
+    const show = window.soilTool.show || {};
+    const cols = [];
+    const mid = h => (h.topFt + h.botFt) / 2;
+    if (show.llpl) cols.push({ title: 'LL-PL', color: '#2e7d32', rows: (p.horizons || []).map(h => ({ depth: mid(h), label: soilLlpl(h) })).filter(r => r.label) });
+    if (show.texture) cols.push({ title: 'S/Si/C', color: '#e65100', rows: (p.horizons || []).map(h => ({ depth: mid(h), label: soilTex(h) })).filter(r => r.label) });
+    if (show.om) cols.push({ title: 'OM', color: '#00695c', rows: (p.horizons || []).map(h => ({ depth: mid(h), label: soilOm(h) })).filter(r => r.label) });
+    return cols.filter(c => c.rows.length || c.title);
+  }
+
+  function soilInches(cm) {
+    const n = parseFloat(cm);
+    if (!isFinite(n)) return null;
+    return Math.round(n * 0.3937);
+  }
+
+  function soilHorizonsFromTable(table) {
+    if (!table || table.length < 2) return null;
+    const h = table[0];
+    const ix = name => h.indexOf(name);
+    const horizons = [];
+    let musym = '', muname = '', component = '', pct = '';
+    for (let i = 1; i < table.length; i++) {
+      const r = table[i];
+      if (!musym) {
+        musym = r[ix('musym')] || '';
+        muname = r[ix('muname')] || '';
+        component = r[ix('compname')] || '';
+        pct = r[ix('comppct_r')] || '';
+      }
+      const topIn = soilInches(r[ix('hzdept_r')]);
+      const botIn = soilInches(r[ix('hzdepb_r')]);
+      if (topIn == null || botIn == null) continue;
+      horizons.push({
+        code: r[ix('hzname')] || '',
+        topIn: topIn,
+        botIn: botIn,
+        topFt: topIn / 12,
+        botFt: botIn / 12,
+        ll: r[ix('ll_r')],
+        pi: r[ix('pi_r')],
+        om: r[ix('om_r')],
+        sand: r[ix('sandtotal_r')],
+        silt: r[ix('silttotal_r')],
+        clay: r[ix('claytotal_r')],
+        uscs: r[ix('unifiedcl')] || '',
+        aashto: r[ix('aashtocl')] || ''
+      });
+    }
+    horizons.sort((a, b) => a.topFt - b.topFt);
+    return { musym: musym, muname: muname, component: component, pct: pct, horizons: horizons };
+  }
+
+  async function sdaTable(sql) {
+    const url = 'https://sdmdataaccess.sc.egov.usda.gov/tabular/post.rest';
+    const body = 'query=' + encodeURIComponent(sql.replace(/\s+/g, ' ').trim()) + '&format=json%2Bcolumnname';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body
+    });
+    if (!res.ok) throw new Error('Soil Data Access did not answer.');
+    const json = await res.json();
+    return json.Table || null;
+  }
+
+  async function fetchSoilAt(latlng) {
+    const lat = Number(latlng.lat);
+    const lng = Number(latlng.lng);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    const wkt = 'point(' + lng.toFixed(6) + ' ' + lat.toFixed(6) + ')';
+    const sql = `
+      SELECT mu.musym, mu.muname, co.compname, co.comppct_r,
+        ch.hzname, ch.hzdept_r, ch.hzdepb_r, ch.ll_r, ch.pi_r, ch.om_r,
+        ch.sandtotal_r, ch.silttotal_r, ch.claytotal_r,
+        (SELECT TOP 1 cu.unifiedcl FROM chunified cu WHERE cu.chkey = ch.chkey) AS unifiedcl,
+        (SELECT TOP 1 ca.aashtocl FROM chaashto ca WHERE ca.chkey = ch.chkey) AS aashtocl
+      FROM mapunit mu
+      INNER JOIN component co ON co.mukey = mu.mukey AND co.majcompflag = 'Yes'
+      INNER JOIN chorizon ch ON ch.cokey = co.cokey
+      WHERE mu.mukey IN (SELECT mukey FROM SDA_Get_Mukey_from_intersection_with_WktWgs84('${wkt}'))
+      AND co.comppct_r = (
+        SELECT MAX(comppct_r) FROM component WHERE mukey = mu.mukey AND majcompflag = 'Yes'
+      )
+      ORDER BY ch.hzdept_r
+    `;
+    const table = await sdaTable(sql);
+    return soilHorizonsFromTable(table);
+  }
+
+  function soilAsk(point) {
+    point._soilTry = (point._soilTry || 0) + 1;
+    const token = point._soilTry;
+    point.soilStatus = 'asking';
+    soilPaintList();
+    soilQueue = soilQueue.then(async () => {
+      await new Promise(r => setTimeout(r, 250));
+      if (point._soilTry !== token) return;
+      try {
+        const soil = await fetchSoilAt(point.latlng);
+        if (point._soilTry !== token) return;
+        if (!soil || !soil.horizons.length) {
+          point.soil = null;
+          point.soilStatus = 'none';
+        } else {
+          point.soil = soil;
+          point.horizons = soil.horizons;
+          point.soilStatus = 'ok';
+        }
+      } catch (err) {
+        if (point._soilTry !== token) return;
+        point.soilStatus = 'fail';
+      }
+      soilPaintList();
+      const status = document.getElementById('soil-status');
+      if (status) {
+        if (point.soilStatus === 'ok') status.textContent = point.name + ' · ' + (point.soil.musym || '') + ' ' + (point.soil.muname || '');
+        else if (point.soilStatus === 'none') status.textContent = 'No soil map unit at ' + point.name + '.';
+        else status.textContent = 'Soil Data Access did not answer for ' + point.name + '. Click the point to try again.';
+      }
+      if (window.currentToolsView === 'results' && window.activeTool === 'soil-profile') drawSoil();
+    }).catch(() => {});
+  }
+
+  function soilDemLocked(p) {
+    return p.elevSource === 'manual' && isFinite(p.groundElev);
+  }
+
+  function soilWriteDem(p, elev) {
+    if (elev == null || !isFinite(elev) || soilDemLocked(p)) return false;
+    if (!window.soilTool.points.includes(p)) return false;
+    p.groundElev = elev;
+    p.elevSource = 'dem';
+    window.soilTool.groundProfile = null;
+    soilPaintList();
+    return true;
+  }
+
+  function soilRequestDem(p, onDone) {
+    p._demTry = (p._demTry || 0) + 1;
+    const token = p._demTry;
+    sampleDEM(p.latlng).then(elev => {
+      if (p._demTry !== token) return;
+      const wrote = soilWriteDem(p, elev);
+      if (onDone) onDone(wrote, elev);
+    });
+  }
+
+  function addSoilPoint(marker) {
+    const tool = window.soilTool;
+    let name = 'P-' + (tool.points.length + 1);
+    if (marker.getTooltip && marker.getTooltip()) {
+      const content = marker.getTooltip().getContent();
+      if (content) name = String(content).trim();
+    }
+    const ll = marker.getLatLng();
+    const status = document.getElementById('soil-status');
+    const existing = tool.points.find(p => p.latlng && p.latlng.equals && p.latlng.equals(ll));
+    if (existing) {
+      if (status) status.textContent = 'Reading ' + existing.name + ' again…';
+      if (!soilDemLocked(existing)) soilRequestDem(existing, (wrote, elev) => {
+        if (wrote && status) status.textContent = existing.name + ' elevation ' + elev + ' ft.';
+      });
+      soilAsk(existing);
+      return;
+    }
+    const point = {
+      name: name,
+      latlng: ll,
+      station: '',
+      groundElev: null,
+      elevSource: 'dem',
+      horizons: [],
+      soil: null,
+      soilStatus: 'asking'
+    };
+    tool.points.push(point);
+    tool.groundProfile = null;
+    soilPaintList();
+    soilUpdateLine();
+    if (status) status.textContent = 'Added ' + name + ' (#' + tool.points.length + ')';
+    soilRequestDem(point, (wrote, elev) => {
+      if (wrote && status && point.soilStatus !== 'asking') status.textContent = name + ' elevation ' + elev + ' ft.';
+    });
+    soilAsk(point);
+  }
+
+  function soilBindMarkers() {
+    soilUnbindMarkers();
+    if (!window.layerDefs || !window.map) {
+      const status = document.getElementById('soil-status');
+      if (status) status.textContent = 'No map or layers found.';
+      return;
+    }
+    let count = 0;
+    Object.keys(window.layerDefs).forEach(id => {
+      if (!id.startsWith('kmz-')) return;
+      const def = window.layerDefs[id];
+      if (!def.layer || !window.map.hasLayer(def.layer)) return;
+      def.layer.eachLayer(layer => {
+        if (!layer.getLatLng || !layer.getTooltip || !layer.getTooltip()) return;
+        const handler = function (e) {
+          if (!window.soilSelecting || window.activeTool !== 'soil-profile') return;
+          if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+          addSoilPoint(layer);
+        };
+        layer.on('click', handler);
+        soilBound.push({ layer: layer, handler: handler });
+        count++;
+      });
+    });
+    const status = document.getElementById('soil-status');
+    if (status) {
+      status.textContent = count
+        ? 'Ready — ' + count + ' points. Click them in order. SSURGO stays in the background.'
+        : 'No .kmz points found. Add one, or create one in the other tool.';
+    }
+  }
+
+  function soilUnbindMarkers() {
+    soilBound.forEach(({ layer, handler }) => layer.off('click', handler));
+    soilBound = [];
+  }
+
+  function stopSoilSelecting() {
+    window.soilSelecting = false;
+    soilUnbindMarkers();
+    const btn = document.getElementById('soil-select');
+    if (btn) btn.textContent = 'Click points on the map';
+  }
+
+  function soilUpdateLine() {
+    if (soilLine && window.map) {
+      window.map.removeLayer(soilLine);
+      soilLine = null;
+    }
+    const pts = window.soilTool.points;
+    if (!window.map || pts.length < 2 || !window.L) return;
+    soilLine = L.polyline(pts.map(p => p.latlng), {
+      color: '#2e7d32',
+      weight: 3,
+      opacity: 0.85,
+      dashArray: '6 4'
+    }).addTo(window.map);
+  }
+
+  function soilPaintList() {
+    const list = document.getElementById('soil-list');
+    if (!list) return;
+    const tool = window.soilTool;
+    if (!tool.points.length) {
+      list.innerHTML = '<em style="color:#888;">No points selected.</em>';
+      return;
+    }
+    list.innerHTML = tool.points.map((p, i) => {
+      const unit = p.soil ? ((p.soil.musym || '') + ' ' + (p.soil.muname || '')).trim() : (p.soilStatus === 'asking' ? 'Asking Web Soil Survey…' : (p.soilStatus === 'fail' ? 'Survey did not answer' : 'No map unit'));
+      const elev = p.groundElev == null || !isFinite(p.groundElev) ? '' : p.groundElev;
+      return `<div style="margin-bottom:6px;">
+        <strong>${i + 1}. ${p.name}</strong>
+        <span style="color:#555;"> ${unit}</span><br>
+        <input data-i="${i}" data-f="station" value="${p.station || ''}" placeholder="sta" style="width:64px;">
+        <input data-i="${i}" data-f="elev" type="number" step="0.1" value="${elev}" placeholder="DEM" style="width:72px;"> ft
+      </div>`;
+    }).join('');
+    list.querySelectorAll('input').forEach(inp => {
+      inp.onchange = () => {
+        const p = tool.points[Number(inp.dataset.i)];
+        if (!p) return;
+        if (inp.dataset.f === 'station') p.station = inp.value;
+        if (inp.dataset.f === 'elev') {
+          const n = parseFloat(inp.value);
+          p.groundElev = isFinite(n) ? n : null;
+          p.elevSource = 'manual';
+          tool.groundProfile = null;
+        }
+      };
+    });
+  }
+
+  function renderSoilSettings(sidebar) {
+    const tool = window.soilTool;
+    const show = tool.show || {};
+    const box = (id, label) => `<label style="margin-right:8px; white-space:nowrap;"><input type="checkbox" data-soil="${id}" ${show[id] ? 'checked' : ''}> ${label}</label>`;
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3 style="margin:0 0 8px 0;">Soil Map Profile (beta)</h3>
+        <p style="color:#555; font-size:12px; margin:0 0 8px 0;">
+          Add a .kmz, or use points already on the map. SSURGO can stay on. Clicks stay on the points. Each point asks Soil Data Access for the published typical profile.
+        </p>
+        <div style="margin-bottom:8px;">
+          <button id="soil-add-kmz" style="width:100%; padding:6px;">Add .kmz</button>
+          <input type="file" id="soil-kmz-file" accept=".kmz,.kml" style="display:none;">
+        </div>
+        <div style="margin-bottom:8px;">
+          <label>Mode:</label>
+          <select id="soil-mode" style="margin-left:6px;">
+            <option value="straight" ${tool.mode !== 'station' ? 'selected' : ''}>Straight-line distance</option>
+            <option value="station" ${tool.mode === 'station' ? 'selected' : ''}>Stationing</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+          <div>Horiz 1" = <input id="soil-hscale" type="number" value="${tool.hScale}" min="1" style="width:52px;"> ft</div>
+          <div>Vert 1" = <input id="soil-vscale" type="number" value="${tool.vScale}" min="1" style="width:52px;"> ft</div>
+          ${tool.mode !== 'station' ? `<div>DEM spacing <input id="soil-dem" type="number" min="1" max="50" value="${tool.demSpacing}" style="width:48px;"> ft</div>` : ''}
+          <div>Start Sta. <input id="soil-start" type="text" value="${tool.mode === 'station' ? (tool.startingStationText || '0+00') : (tool.startingStation || 0)}" style="width:70px;"></div>
+        </div>
+        <div style="margin-bottom:6px;">
+          <button id="soil-select">${window.soilSelecting ? 'Selecting… (click points)' : 'Click points on the map'}</button>
+          <button id="soil-clear" style="margin-left:6px;">Clear selection</button>
+        </div>
+        <div id="soil-status" style="font-size:12px; color:#333; min-height:18px; margin-bottom:6px;"></div>
+        <div id="soil-list" style="border:1px solid #999; background:#fff; min-height:48px; max-height:160px; overflow:auto; margin-bottom:8px; padding:4px; font-size:12px;"></div>
+        <div style="font-size:12px; margin-bottom:4px;">Show on the profile</div>
+        <div id="soil-toggles" style="font-size:11px; margin-bottom:8px;">
+          ${box('aashto', 'AASHTO')}${box('uscs', 'USCS')}${box('llpl', 'LL-PL (PI)')}${box('texture', 'Sand / silt / clay')}${box('om', 'OM')}
+        </div>
+        <p style="font-size:11px; color:#666; margin:0 0 8px 0;">${SOIL_NOTE}</p>
+        <p style="font-size:11px; color:#777;">Then use Results for the plot and the 11×17 SVG.</p>
+      </div>
+    `;
+    const mode = document.getElementById('soil-mode');
+    if (mode) mode.onchange = () => {
+      tool.mode = mode.value;
+      tool.groundProfile = null;
+      renderSoilSettings(sidebar);
+    };
+    const h = document.getElementById('soil-hscale');
+    if (h) h.onchange = () => { tool.hScale = Math.max(1, parseFloat(h.value) || 20); };
+    const v = document.getElementById('soil-vscale');
+    if (v) v.onchange = () => { tool.vScale = Math.max(1, parseFloat(v.value) || 5); };
+    const dem = document.getElementById('soil-dem');
+    if (dem) dem.onchange = () => { tool.demSpacing = Math.max(1, Math.min(50, parseFloat(dem.value) || 10)); tool.groundProfile = null; };
+    const start = document.getElementById('soil-start');
+    if (start) start.onchange = () => {
+      if (tool.mode === 'station') tool.startingStationText = start.value;
+      else tool.startingStation = parseFloat(start.value) || 0;
+    };
+    const add = document.getElementById('soil-add-kmz');
+    const file = document.getElementById('soil-kmz-file');
+    if (add && file) {
+      add.onclick = () => file.click();
+      file.onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (f && typeof window.loadKMZ === 'function') window.loadKMZ(f);
+      };
+    }
+    const sel = document.getElementById('soil-select');
+    if (sel) sel.onclick = () => {
+      window.soilSelecting = !window.soilSelecting;
+      window.csSelecting = false;
+      if (window.soilSelecting) {
+        sel.textContent = 'Selecting… (click points)';
+        soilBindMarkers();
+      } else stopSoilSelecting();
+    };
+    const clear = document.getElementById('soil-clear');
+    if (clear) clear.onclick = () => {
+      tool.points = [];
+      tool.groundProfile = null;
+      soilUpdateLine();
+      soilPaintList();
+      const status = document.getElementById('soil-status');
+      if (status) status.textContent = 'Selection cleared.';
+    };
+    document.querySelectorAll('#soil-toggles input').forEach(inp => {
+      inp.onchange = () => {
+        tool.show[inp.dataset.soil] = inp.checked;
+        if (window.currentToolsView === 'results') drawSoil();
+      };
+    });
+    soilPaintList();
+  }
+
+  function soilYRange() {
+    const elevs = [];
+    window.soilTool.points.forEach(p => {
+      if (p.groundElev == null) return;
+      elevs.push(p.groundElev);
+      (p.horizons || []).forEach(h => {
+        elevs.push(p.groundElev - h.topFt);
+        elevs.push(p.groundElev - h.botFt);
+      });
+    });
+    (window.soilTool.groundProfile || []).forEach(g => elevs.push(g.elev));
+    if (!elevs.length) return { maxY: 100 };
+    return { maxY: Math.max.apply(null, elevs) + 8 };
+  }
+
+  function soilFrames() {
+    const tool = window.soilTool;
+    soilComputeX();
+    const hScale = tool.hScale || 20;
+    const xs = tool.points.map(p => p.x).filter(v => isFinite(v));
+    let dataMin = Math.min.apply(null, xs);
+    const maxX = Math.max.apply(null, xs);
+    if (tool.mode === 'station') {
+      const origin = stationToFeet(tool.startingStationText || '0+00');
+      if (origin < dataMin) dataMin = origin;
+    }
+    let longest = 0;
+    tool.points.filter(p => isFinite(p.x) && p.x <= dataMin + 0.51).forEach(p => {
+      (p.horizons || []).forEach(h => {
+        soilLeftLines(h).forEach(line => { if (line.length > longest) longest = line.length; });
+      });
+    });
+    let minX = dataMin;
+    if (longest) {
+      const inches = Math.min(2.8, Math.max(1.05, longest * 9 * 0.56 / 96 + 0.35));
+      minX = dataMin - inches * hScale;
+    }
+    const plotIn = (15.5 * 96 - 60 - 80) / 96;
+    const plotFeet = plotIn * hScale;
+    const sheets = [];
+    let start = minX;
+    do {
+      sheets.push({ start: start, end: start + plotFeet, dataMin: dataMin });
+      start += plotFeet;
+    } while (start < maxX - 0.05);
+    return { dataMin: dataMin, maxX: maxX, plotFeet: plotFeet, sheets: sheets };
+  }
+
+  async function buildSoilProfile() {
+    const tool = window.soilTool;
+    soilComputeX();
+    const pts = tool.points.filter(p => p.groundElev != null && p.latlng);
+    if (tool.mode === 'station' || pts.length < 2) {
+      tool.groundProfile = pts.map(p => ({ x: p.x, elev: p.groundElev }));
+      return;
+    }
+    const profile = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (i === 0) profile.push({ x: a.x, elev: a.groundElev });
+      const span = b.x - a.x;
+      let samples = [];
+      if (a.elevSource !== 'manual' && b.elevSource !== 'manual' && span > (tool.demSpacing || 10)) {
+        samples = await sampleSegmentDEM(a.latlng, b.latlng, tool.demSpacing || 10) || [];
+      }
+      samples.forEach(s => profile.push({ x: a.x + s.t * span, elev: s.elev }));
+      profile.push({ x: b.x, elev: b.groundElev });
+    }
+    tool.groundProfile = profile;
+  }
+
+  function soilColumnXs(cols, px, base) {
+    const charW = 8 * 0.62;
+    let x = px + base;
+    return cols.map(col => {
+      const at = x;
+      let n = col.title.length;
+      col.rows.forEach(r => { if (String(r.label).length > n) n = String(r.label).length; });
+      x += Math.max(8, n * charW) + 2;
+      return at;
+    });
+  }
+
+  function renderSoilResults(sidebar) {
+    const tool = window.soilTool;
+    sidebar.innerHTML = `
+      <div style="padding:10px; font-size:13px;">
+        <h3 style="margin:0 0 8px 0;">Soil Map Profile (beta)</h3>
+        <p style="color:#555; font-size:12px;">${tool.points.length} point(s). Horiz 1" = ${tool.hScale}' &nbsp; Vert 1" = ${tool.vScale}'</p>
+        <button id="soil-export-svg" style="margin:8px 6px 8px 0;">Export 11×17 SVG</button>
+        <button id="soil-preview-btn">Full preview</button>
+        <div style="margin:4px 0 6px 0;">
+          <button id="soil-sheet-prev" type="button">Prev sheet</button>
+          <button id="soil-sheet-next" type="button" style="margin-left:6px;">Next sheet</button>
+        </div>
+        <canvas id="soil-canvas" width="760" height="280" style="width:100%; height:auto; border:1px solid #ccc; background:#f8f8f8; margin-top:8px;"></canvas>
+        <div id="soil-plot-status" style="font-size:11px; color:#666; margin-top:4px;"></div>
+        <p style="font-size:11px; color:#666;">${SOIL_NOTE}</p>
+      </div>
+    `;
+    const prev = document.getElementById('soil-sheet-prev');
+    const next = document.getElementById('soil-sheet-next');
+    if (prev) prev.onclick = () => { tool.previewSheet = Math.max(0, (tool.previewSheet || 0) - 1); drawSoil(); };
+    if (next) next.onclick = () => { tool.previewSheet = (tool.previewSheet || 0) + 1; drawSoil(); };
+    const svg = document.getElementById('soil-export-svg');
+    if (svg) svg.onclick = exportSoilSheets;
+    const canvas = document.getElementById('soil-canvas');
+    if (canvas) canvas.onclick = openPreviewModal;
+    const full = document.getElementById('soil-preview-btn');
+    if (full) full.onclick = openPreviewModal;
+    buildSoilProfile().then(() => drawSoil()).catch(() => drawSoil());
+  }
+
+  function drawSoil() {
+    const canvas = document.getElementById('soil-canvas');
+    if (canvas) drawSoilTo(canvas);
+  }
+
+  function drawSoilTo(canvas) {
+    const tool = window.soilTool;
+    const status = document.getElementById('soil-plot-status');
+    if (canvas.id === 'soil-canvas') {
+      const parentW = canvas.parentElement ? canvas.parentElement.clientWidth - 16 : 360;
+      const w = Math.max(300, Math.min(900, parentW));
+      canvas.width = Math.round(w);
+      canvas.height = Math.round(w * (9.5 / 15.5));
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    soilComputeX();
+    if (tool.points.length < 2) {
+      if (status) status.textContent = 'Select at least two points.';
+      return;
+    }
+    if (!tool.points.some(p => p.groundElev != null)) {
+      if (status) status.textContent = 'Need at least one elevation.';
+      return;
+    }
+    const frames = soilFrames();
+    const hScale = tool.hScale || 20;
+    const vScale = tool.vScale || 5;
+    const maxY = soilYRange().maxY;
+    const sheetAspect = 15.5 / 9.5;
+    let dw = canvas.width;
+    let dh = Math.round(dw / sheetAspect);
+    let ox = 0;
+    let oy = 0;
+    if (dh > canvas.height) {
+      dh = canvas.height;
+      dw = Math.round(dh * sheetAspect);
+      ox = Math.round((canvas.width - dw) / 2);
+    } else oy = Math.round((canvas.height - dh) / 2);
+    ctx.fillStyle = '#f8f8f8';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(ox, oy, dw, dh);
+    const padL = dw * (60 / 1488);
+    const padR = dw * (80 / 1488);
+    const padT = dh * (48 / 912);
+    const padB = dh * (52 / 912);
+    const plotL = ox + padL;
+    const plotT = oy + padT;
+    const plotW = dw - padL - padR;
+    const plotH = dh - padT - padB;
+    const feetAcross = frames.plotFeet;
+    const feetOfHeight = (plotH / dh) * 9.5 * vScale;
+    let sheetIndex = tool.previewSheet || 0;
+    if (sheetIndex > frames.sheets.length - 1) sheetIndex = frames.sheets.length - 1;
+    if (sheetIndex < 0) sheetIndex = 0;
+    tool.previewSheet = sheetIndex;
+    const x0 = frames.sheets[sheetIndex].start;
+    const x1 = frames.sheets[sheetIndex].end;
+    const bottomElev = maxY - feetOfHeight;
+    const xPix = x => plotL + ((x - x0) / feetAcross) * plotW;
+    const yPix = y => plotT + ((maxY - y) / feetOfHeight) * plotH;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotL, plotT, plotW, plotH);
+    ctx.clip();
+    ctx.font = '10px Tahoma';
+    ctx.fillStyle = '#888';
+    ctx.textAlign = 'left';
+    let yStep = 5;
+    if (feetOfHeight / yStep > 16) yStep = 10;
+    for (let elev = Math.ceil(bottomElev / yStep) * yStep; elev <= maxY; elev += yStep) {
+      const py = yPix(elev);
+      ctx.strokeStyle = '#eee';
+      ctx.beginPath();
+      ctx.moveTo(plotL, py);
+      ctx.lineTo(plotL + plotW, py);
+      ctx.stroke();
+      ctx.fillText(String(Math.round(elev)), plotL + 3, py - 2);
+    }
+    const surface = (tool.groundProfile && tool.groundProfile.length > 1)
+      ? tool.groundProfile
+      : tool.points.filter(p => p.groundElev != null).map(p => ({ x: p.x, elev: p.groundElev }));
+    if (surface.length) {
+      ctx.beginPath();
+      ctx.strokeStyle = '#2e7d32';
+      ctx.lineWidth = 1.4;
+      surface.forEach((g, i) => {
+        const px = xPix(g.x);
+        const py = yPix(g.elev);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+    tool.points.forEach(p => soilDrawPoint(ctx, p, xPix, yPix, x0, x1));
+    ctx.restore();
+    ctx.strokeStyle = '#c60';
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(plotL, plotT);
+    ctx.lineTo(plotL, plotT + plotH);
+    ctx.moveTo(plotL + plotW, plotT);
+    ctx.lineTo(plotL + plotW, plotT + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#666';
+    ctx.font = '9px Tahoma';
+    ctx.textAlign = 'left';
+    const xStart = tool.mode === 'station' ? formatSta(x0) : Math.round(x0);
+    const xEnd = tool.mode === 'station' ? formatSta(x1) : Math.round(x1);
+    ctx.fillText('Sheet ' + (sheetIndex + 1) + ' of ' + frames.sheets.length + '   ' + xStart + ' to ' + xEnd, plotL, plotT - 6);
+    if (status && canvas.id === 'soil-canvas') {
+      status.textContent = 'Sheet ' + (sheetIndex + 1) + ' of ' + frames.sheets.length + '   X: ' + xStart + '–' + xEnd + '   Y: ' + bottomElev.toFixed(0) + '–' + maxY.toFixed(0) + ' ft';
+    }
+  }
+
+  function soilDrawPoint(ctx, p, xPix, yPix, x0, x1) {
+    if (p.groundElev == null || p.x < x0 - 0.05 || p.x > x1 + 0.05) return;
+    const px = xPix(p.x);
+    const gy = yPix(p.groundElev);
+    const depth = (p.horizons || []).reduce((d, h) => Math.max(d, h.botFt), 0);
+    const by = yPix(p.groundElev - depth);
+    ctx.strokeStyle = '#5d4037';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(px, gy);
+    ctx.lineTo(px, by);
+    ctx.stroke();
+    const bottoms = {};
+    (p.horizons || []).forEach(h => {
+      [h.topFt, h.botFt].forEach((d, i) => {
+        const py = yPix(p.groundElev - d);
+        ctx.beginPath();
+        ctx.moveTo(px - 8, py);
+        ctx.lineTo(px + 8, py);
+        ctx.stroke();
+        if (i === 1) bottoms[h.botIn] = py;
+      });
+    });
+    ctx.font = '8px Tahoma';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#666';
+    Object.keys(bottoms).forEach(inches => {
+      ctx.fillText(inches + ' in', px + 10, bottoms[inches] + 3);
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 11px Tahoma';
+    ctx.fillText(p.name || '', px, gy - 16);
+    ctx.font = '9px Tahoma';
+    ctx.fillStyle = '#1b5e20';
+    const unit = p.soil ? ((p.soil.musym ? p.soil.musym + '  ' : '') + (p.soil.muname || '')) : '';
+    if (unit.trim()) ctx.fillText(unit.trim(), px, gy - 4);
+    const labels = (p.horizons || []).map(h => ({
+      py: yPix(p.groundElev - (h.topFt + h.botFt) / 2),
+      lines: soilLeftLines(h)
+    })).filter(it => it.lines.length);
+    const placed = placeLabLabels(labels, 10);
+    ctx.font = '9px Tahoma';
+    ctx.textAlign = 'right';
+    placed.forEach(it => {
+      it.lines.forEach((line, li) => {
+        ctx.fillStyle = soilInk(line);
+        ctx.fillText(line, px - 12, it.top + (li + 0.85) * 10);
+      });
+    });
+    const cols = soilRightCols(p);
+    const xs = soilColumnXs(cols, px, 42);
+    ctx.font = '8px Tahoma';
+    ctx.textAlign = 'left';
+    cols.forEach((col, i) => {
+      ctx.fillStyle = col.color;
+      ctx.fillText(col.title, xs[i], gy + 11);
+      const rows = placeSptLabels(col.rows, d => yPix(p.groundElev - d), 9, gy + 16);
+      rows.forEach(it => ctx.fillText(it.label, xs[i], it.y + 3));
+    });
+  }
+
+  function exportSoilSheets() {
+    const tool = window.soilTool;
+    if (tool.points.length < 2) {
+      alert('Need at least two points.');
+      return;
+    }
+    const frames = soilFrames();
+    frames.sheets.forEach((sheet, idx) => {
+      const svg = soilSheetSVG(sheet, idx + 1, frames.sheets.length);
+      downloadText(svg, 'soil-profile-sheet-' + (idx + 1) + '.svg', 'image/svg+xml');
+    });
+  }
+
+  function soilSheetSVG(sheet, sheetNum, total) {
+    const tool = window.soilTool;
+    const hScale = tool.hScale || 20;
+    const vScale = tool.vScale || 5;
+    const W = 15.5 * 96;
+    const H = 9.5 * 96;
+    const padL = 60, padR = 80, padT = 48, padB = 56;
+    const plotL = padL, plotT = padT, plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxY = soilYRange().maxY;
+    const feetAcross = (plotW / 96) * hScale;
+    const feetOfHeight = (plotH / 96) * vScale;
+    const x0 = sheet.start;
+    const x1 = sheet.end;
+    const bottomElev = maxY - feetOfHeight;
+    const xPix = x => plotL + ((x - x0) / (x1 - x0)) * plotW;
+    const yPix = y => plotT + ((maxY - y) / feetOfHeight) * plotH;
+    let body = '';
+    body += `<rect x="${plotL}" y="${plotT}" width="${plotW}" height="${plotH}" fill="none" stroke="#ccc"/>`;
+    let yStep = 5;
+    if (feetOfHeight / yStep > 16) yStep = 10;
+    for (let elev = Math.ceil(bottomElev / yStep) * yStep; elev <= maxY; elev += yStep) {
+      const py = yPix(elev);
+      body += `<line x1="${plotL}" y1="${py.toFixed(1)}" x2="${plotL + plotW}" y2="${py.toFixed(1)}" stroke="#eee"/>`;
+      body += `<text x="${plotL + 3}" y="${(py - 2).toFixed(1)}" font-family="Tahoma" font-size="10" fill="#888">${Math.round(elev)}</text>`;
+    }
+    const surface = (tool.groundProfile && tool.groundProfile.length > 1)
+      ? tool.groundProfile
+      : tool.points.filter(p => p.groundElev != null).map(p => ({ x: p.x, elev: p.groundElev }));
+    if (surface.length > 1) {
+      const d = surface.map((g, i) => (i ? 'L' : 'M') + xPix(g.x).toFixed(1) + ' ' + yPix(g.elev).toFixed(1)).join(' ');
+      body += `<path d="${d}" fill="none" stroke="#2e7d32" stroke-width="1.4"/>`;
+    }
+    tool.points.forEach(p => { body += soilPointSVG(p, xPix, yPix, x0, x1); });
+    body += `<line x1="${plotL}" y1="${plotT}" x2="${plotL}" y2="${plotT + plotH}" stroke="#c60" stroke-dasharray="6 4"/>`;
+    body += `<line x1="${plotL + plotW}" y1="${plotT}" x2="${plotL + plotW}" y2="${plotT + plotH}" stroke="#c60" stroke-dasharray="6 4"/>`;
+    const xA = tool.mode === 'station' ? formatSta(x0) : Math.round(x0);
+    const xB = tool.mode === 'station' ? formatSta(x1) : Math.round(x1);
+    body += `<text x="20" y="28" font-family="Tahoma" font-size="14">Soil Map Profile (beta)   Sheet ${sheetNum} of ${total}   ${xA} to ${xB}   Horiz 1"=${hScale}'  Vert 1"=${vScale}'</text>`;
+    body += `<text x="20" y="${H - 18}" font-family="Tahoma" font-size="10" fill="#555">${csEscapeXml(SOIL_NOTE)}</text>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="15.5in" height="9.5in" viewBox="0 0 ${W} ${H}">
+  <rect width="100%" height="100%" fill="white"/>
+  ${body}
+</svg>`;
+  }
+
+  function soilPointSVG(p, xPix, yPix, x0, x1) {
+    if (p.groundElev == null || p.x < x0 - 0.05 || p.x > x1 + 0.05) return '';
+    const px = xPix(p.x);
+    const gy = yPix(p.groundElev);
+    const depth = (p.horizons || []).reduce((d, h) => Math.max(d, h.botFt), 0);
+    const by = yPix(p.groundElev - depth);
+    let body = `<line x1="${px.toFixed(1)}" y1="${gy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#5d4037" stroke-width="1.2"/>`;
+    const seen = {};
+    (p.horizons || []).forEach(h => {
+      [h.topFt, h.botFt].forEach((d, i) => {
+        const py = yPix(p.groundElev - d);
+        body += `<line x1="${(px - 8).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 8).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#5d4037"/>`;
+        if (i === 1 && !seen[h.botIn]) {
+          seen[h.botIn] = 1;
+          body += `<text x="${(px + 10).toFixed(1)}" y="${(py + 3).toFixed(1)}" font-family="Tahoma" font-size="8" fill="#666">${h.botIn} in</text>`;
+        }
+      });
+    });
+    body += `<text x="${px.toFixed(1)}" y="${(gy - 16).toFixed(1)}" text-anchor="middle" font-family="Tahoma" font-size="12" font-weight="bold">${csEscapeXml(p.name || '')}</text>`;
+    const unit = p.soil ? ((p.soil.musym ? p.soil.musym + '  ' : '') + (p.soil.muname || '')).trim() : '';
+    if (unit) body += `<text x="${px.toFixed(1)}" y="${(gy - 4).toFixed(1)}" text-anchor="middle" font-family="Tahoma" font-size="10" fill="#1b5e20">${csEscapeXml(unit)}</text>`;
+    const labels = (p.horizons || []).map(h => ({
+      py: yPix(p.groundElev - (h.topFt + h.botFt) / 2),
+      lines: soilLeftLines(h)
+    })).filter(it => it.lines.length);
+    placeLabLabels(labels, 11).forEach(it => {
+      it.lines.forEach((line, li) => {
+        const ty = it.top + (li + 0.85) * 11;
+        body += `<text x="${(px - 12).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end" font-family="Tahoma" font-size="10" fill="${soilInk(line)}">${csEscapeXml(line)}</text>`;
+      });
+    });
+    const cols = soilRightCols(p);
+    const xs = soilColumnXs(cols, px, 46);
+    cols.forEach((col, i) => {
+      body += `<text x="${xs[i].toFixed(1)}" y="${(gy + 12).toFixed(1)}" font-family="Tahoma" font-size="8" fill="${col.color}">${csEscapeXml(col.title)}</text>`;
+      placeSptLabels(col.rows, d => yPix(p.groundElev - d), 10, gy + 18).forEach(it => {
+        body += `<text x="${xs[i].toFixed(1)}" y="${(it.y + 3).toFixed(1)}" font-family="Tahoma" font-size="9" fill="${col.color}">${csEscapeXml(it.label)}</text>`;
+      });
+    });
+    return body;
+  }
+
+  function resetSoilProfile() {
+    stopSoilSelecting();
+    window.soilTool.points = [];
+    window.soilTool.groundProfile = null;
+    window.soilTool.previewSheet = 0;
+    if (soilLine && window.map) {
+      window.map.removeLayer(soilLine);
+      soilLine = null;
+    }
+  }
+
   // ---------- SEISMIC TOOL ----------
   // All state and rendering for this tool lives below.
   // Settings writes into seisTool; Results only reads it.
