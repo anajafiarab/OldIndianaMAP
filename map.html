@@ -4142,27 +4142,49 @@ const STREAMS_MIN_ZOOM = 6;
 function straightStreamLabel(layer, name) {
   let ll = layer.getLatLngs();
   const lines = (ll[0] && ll[0].lat != null) ? [ll] : ll;
-  let best = null;
-  let bestD = 0;
-  lines.forEach(line => {
-    for (let i = 1; i < line.length; i++) {
-      const a = map.latLngToLayerPoint(line[i - 1]);
-      const b = map.latLngToLayerPoint(line[i]);
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy);
-      if (d > bestD) bestD = d, best = { a: a, b: b, dx: dx, dy: dy };
+  const pts = [];
+  lines.forEach(line => line.forEach(p => pts.push(map.latLngToLayerPoint(p))));
+  if (pts.length < 2) return;
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    seg.push(d);
+    total += d;
+  }
+  const da = Number(layer.feature && layer.feature.properties && layer.feature.properties.da) || 0;
+  const need = da >= 500 ? 22 : Math.max(30, name.length * 5);
+  if (total < need) return;
+  function pointAt(dist) {
+    if (dist <= 0) return pts[0];
+    if (dist >= total) return pts[pts.length - 1];
+    let a = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const d = seg[k - 1];
+      if (a + d >= dist) {
+        const t = d ? (dist - a) / d : 0;
+        return L.point(pts[k - 1].x + (pts[k].x - pts[k - 1].x) * t, pts[k - 1].y + (pts[k].y - pts[k - 1].y) * t);
+      }
+      a += d;
     }
-  });
-  if (!best || bestD < Math.max(56, name.length * 7)) return;
-  let deg = Math.atan2(best.dy, best.dx) * 180 / Math.PI;
+    return pts[pts.length - 1];
+  }
+  const half = total / 2;
+  const span = Math.min(total * 0.45, Math.max(36, need));
+  const a = pointAt(Math.max(0, half - span / 2));
+  const b = pointAt(Math.min(total, half + span / 2));
+  let dx = b.x - a.x;
+  let dy = b.y - a.y;
+  if (Math.hypot(dx, dy) < 6) {
+    dx = pts[pts.length - 1].x - pts[0].x;
+    dy = pts[pts.length - 1].y - pts[0].y;
+  }
+  let deg = Math.atan2(dy, dx) * 180 / Math.PI;
   if (deg > 90) deg -= 180;
   else if (deg < -90) deg += 180;
-  const len = Math.hypot(best.dx, best.dy) || 1;
-  const mid = map.layerPointToLatLng(L.point(
-    (best.a.x + best.b.x) / 2 - best.dy / len * 9,
-    (best.a.y + best.b.y) / 2 + best.dx / len * 9
-  ));
+  const len = Math.hypot(dx, dy) || 1;
+  const mid = pointAt(half);
+  const at = map.layerPointToLatLng(L.point(mid.x - dy / len * 8, mid.y + dx / len * 8));
   const icon = L.divIcon({
     className: 'stream-label',
     html: '<span style="transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
@@ -4170,7 +4192,7 @@ function straightStreamLabel(layer, name) {
     iconSize: [0, 0],
     iconAnchor: [0, 0]
   });
-  L.marker(mid, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
+  L.marker(at, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
 }
 
 function streamStyle(p) {
@@ -4204,7 +4226,7 @@ function drawStreams(data) {
       const p = f.properties || {};
       const name = (p.streamname || '').trim();
       const da = Number(p.da) || 0;
-      const show = da >= 500 ? z >= 7 : da >= 50 ? z >= 10 : z >= 11;
+      const show = da >= 200 ? z >= 6 : da >= 50 ? z >= 8 : da >= 10 ? z >= 9 : z >= 11;
       if (!name || !show) return;
       const m = streamMeters(layer);
       const prev = longest.get(name);
@@ -4258,11 +4280,17 @@ async function refreshStreams() {
       xmax: b.getEast(), ymax: b.getNorth(),
       spatialReference: { wkid: 4326 }
     });
-    const where = z < 8 ? 'da>=1000' : z < 10 ? 'da>=10' : '1=1';
-    const cap = z < 8 ? 7000 : z >= 12 ? 12000 : z >= 10 ? 8000 : 6000;
+    let where = '1=1';
+    let cap = 8000;
+    if (z < 7) { where = 'da>=200'; cap = 20000; }
+    else if (z < 8) { where = 'da>=100'; cap = 20000; }
+    else if (z < 9) { where = 'da>=50'; cap = 20000; }
+    else if (z < 10) { where = 'da>=10'; cap = 18000; }
+    else if (z < 11) { where = 'da>=10'; cap = 25000; }
+    else if (z < 12) { where = '1=1'; cap = 20000; }
     const features = await fetchStreamSet(1, where, geom, simplify, cap);
-    if (z >= 13) {
-      const small = await fetchStreamSet(2, '1=1', geom, simplify, 8000);
+    if (z >= 12) {
+      const small = await fetchStreamSet(2, '1=1', geom, simplify, z >= 13 ? 12000 : 10000);
       features.push.apply(features, small);
     }
     drawStreams({ type: 'FeatureCollection', features: features });
