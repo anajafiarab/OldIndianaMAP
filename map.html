@@ -1447,6 +1447,7 @@ presettlement: {
   // DNR Best Available flood hazard (effective FEMA + DNR-reviewed studies)
   floodBest: {
   name: 'DNR Best Available Flood Hazard',
+  lazy: true,
   group: 'Hydrology',
   layer: null,
   opacity: 0.85,
@@ -1457,6 +1458,7 @@ presettlement: {
 },
   floodElev: {
   name: 'DNR Flood Elevation Points',
+  lazy: true,
   group: 'Hydrology',
   layer: null,
   opacity: 1,
@@ -1467,6 +1469,8 @@ presettlement: {
 },
   dams: {
   name: 'DNR Dams',
+  lazy: true,
+  load: loadDams,
   group: 'Hydrology',
   layer: null,
   opacity: 1,
@@ -1477,6 +1481,8 @@ presettlement: {
 },
   damBreach: {
   name: 'DNR Dam Breach Inundation',
+  lazy: true,
+  load: loadDamBreach,
   group: 'Hydrology',
   layer: null,
   opacity: 0.8,
@@ -3879,8 +3885,8 @@ async function refreshFloodElev() {
 map.on('moveend', refreshFloodElev);
 map.on('zoomend', refreshFloodElev);
 
+//Dams (live priority, local backup). Backup: dams.geojson, under 25 MB. Live queries generalize with zoom.
 let damsLayer = L.layerGroup();
-layerDefs.dams.layer = damsLayer;
 let damsReady = false;
 
 function damColor(haz) {
@@ -3913,6 +3919,7 @@ function drawDams(data) {
 }
 
 async function loadDams() {
+  layerDefs.dams.layer = damsLayer;
   if (damsReady) return;
   startLoad('DNR Dams');
   try {
@@ -4033,7 +4040,6 @@ function damAttrs(p) {
 }
 // DNR Dam Breach Inundation (live priority). Backup: damBreach.geojson, 1.5 MB.
 let damBreachLayer = L.layerGroup();
-layerDefs.damBreach.layer = damBreachLayer;
 let damBreachReady = false;
 
 function damBreachStyle() {
@@ -4056,6 +4062,7 @@ function drawDamBreach(data) {
 }
 
 async function loadDamBreach() {
+  layerDefs.damBreach.layer = damBreachLayer;
   if (damBreachReady) return;
   startLoad('DNR Dam Breach Inundation');
   try {
