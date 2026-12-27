@@ -3883,10 +3883,9 @@ function damColor(haz) {
 
 function damMarker(f, latlng) {
   const fill = damColor(f.properties && f.properties.hazpot);
-  const pale = fill === '#ffff00';
   return L.circleMarker(latlng, {
     radius: 6,
-    color: pale ? '#333' : fill,
+    color: '#333',
     weight: 1,
     fillColor: fill,
     fillOpacity: 0.9
@@ -3928,7 +3927,49 @@ async function loadDams() {
     finishLoad();
   }
 }
+function damEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+}
 
+function damEnvelope(latlng, meters) {
+  const dLat = meters / 111320;
+  const dLng = meters / (111320 * Math.cos(latlng.lat * Math.PI / 180));
+  return (latlng.lng - dLng) + ',' + (latlng.lat - dLat) + ',' + (latlng.lng + dLng) + ',' + (latlng.lat + dLat);
+}
+
+async function damFileRecords(latlng) {
+  const geometry = damEnvelope(latlng, 200);
+  const services = [
+    ['DOWUnity_ATS_Records_PROD', 'datemailed'],
+    ['DOWUnity_CTS_Records_Nov1', 'mailed'],
+    ['DOWUnity_FTS_Records_PROD', 'mailed'],
+    ['DOWUnity_VTS_Records_PROD', 'appdt'],
+    ['DOWUnity_SEA_Records_1', 'mailed']
+  ];
+  const seen = new Map();
+  await Promise.all(services.map(async ([svc, dateField]) => {
+    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/' + svc + '/FeatureServer/0/query' +
+      '?geometry=' + encodeURIComponent(geometry) +
+      '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects' +
+      '&outFields=' + encodeURIComponent('folder_id,projdesc,sitenarrat,' + dateField) +
+      '&returnGeometry=false&resultRecordCount=30&f=json';
+    let data;
+    try { data = await fetchWithTimeout(url, 12000); } catch (e) { return; }
+    ((data && data.features) || []).forEach(f => {
+      const a = f.attributes || {};
+      const id = (a.folder_id || '').trim();
+      if (!id || seen.has(id)) return;
+      const text = ((a.projdesc || '') + ' ' + (a.sitenarrat || '')).toLowerCase();
+      if (!id.toUpperCase().startsWith('DM-') && text.indexOf('dam') === -1) return;
+      seen.set(id, {
+        id: id,
+        text: (a.projdesc || a.sitenarrat || '').replace(/\s+/g, ' ').trim(),
+        date: damDate(a[dateField])
+      });
+    });
+  }));
+  return [...seen.values()];
+}
 const DAM_STATUS = {
   'APPROVED': 'Approved',
   'BREACHED': 'Breached',
@@ -3977,7 +4018,7 @@ function damAttrs(p) {
   if (p.bieap === -1 || p.bieap === 0) put('Emergency action plan', p.bieap === -1 ? 'Yes' : 'No');
   put('Last inspection', damDate(p.lastinsp));
   put('Next inspection', damDate(p.nextinspdt));
-  put('Note', 'Hazard potential is the damage expected if the dam failed. It is not a rating of the dam’s condition.');
+    put('Note', 'Hazard potential is the theoretical damage anticipated if the dam failed. It is not a rating of the dam’s condition.');
   return attrs;
 }
 
@@ -5042,7 +5083,8 @@ if (id === 'counties') {
             layerName: 'DNR Dams',
             layer: l,
             attrs: damAttrs(p),
-            source: def.source || null
+            source: def.source || null,
+            damFiles: { latlng: l.getLatLng(), stateId: p.damstateid || '' }
           });
         });
       });
@@ -5714,6 +5756,34 @@ if (h.layerName === 'SSURGO Soil Map Units' && h.attrs.mukey) {
     placeholder.innerHTML = extra;
   }).catch(() => {
     placeholder.innerHTML = '<em>USDA Soil Data Access is not responding.</em>';
+  });
+}
+// DNR Dam files lookup
+if (h.layerName === 'DNR Dams' && h.damFiles) {
+  const box = document.createElement('div');
+  box.style.cssText = 'margin-top:10px; padding-top:8px; border-top:1px solid #ccc; font-size:13px;';
+  box.innerHTML = '<em>Looking up Division of Water files…</em>';
+  sb.appendChild(box);
+  const stateId = h.damFiles.stateId;
+  const doworc = 'https://experience.arcgis.com/experience/8b58613699084ed98a8f435befa7ddb1';
+  damFileRecords(h.damFiles.latlng).then(rows => {
+    let html = '<strong>Division of Water files</strong>';
+    if (!rows.length) {
+      html += '<div style="margin-top:4px;">None at this structure mention a dam.</div>';
+    } else {
+      rows.forEach(r => {
+        html += '<div style="margin-top:6px;"><span style="color:#555;">' + damEsc(r.id) + '</span>';
+        if (r.date) html += ' <span style="color:#777;">' + damEsc(r.date) + '</span>';
+        if (r.text) html += '<div>' + damEsc(r.text).slice(0, 180) + '</div>';
+        html += '</div>';
+      });
+    }
+    if (stateId) {
+      html += '<div style="margin-top:8px;">In <a href="' + doworc + '" target="_blank" rel="noopener" style="color:#113d43;">DoWORC</a>, search Dams by State ID ' + damEsc(stateId) + '.</div>';
+    }
+    box.innerHTML = html;
+  }).catch(() => {
+    box.innerHTML = 'Division of Water files are not responding.';
   });
 }
 
