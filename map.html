@@ -4483,15 +4483,15 @@ if (id === 'counties') {
         'Group': p.Group_ || '—',
         'Rank': p.Rank || '—'
       }));
-  } else if (id === 'presettlement') {
+} else if (id === 'presettlement') {
   checkLayer(def, 'Presettlement Land Cover', p => ({
     'Cover': p.COVER || '—',
     'Map class': p.VEG_TYPE || '—',
-    'Type No.': p.TYPE_NO || '—',
-    'Description': p.DESCRIPTION || '—',
-    'Paper': p.MORE_INFO
-      ? `<a href="${p.MORE_INFO}" target="_blank" rel="noopener">Lindsey, Crankshaw & Qadir 1965</a>`
-      : '—'
+    'About this class': p.DESCRIPTION || '—',
+    'How to read the map': p.MAP_NOTE || '—',
+    'Paper': (p.CITATION || '') + (p.MORE_INFO
+      ? ` <a href="${p.MORE_INFO}" target="_blank" rel="noopener">doi.org/10.1086/336312</a>`
+      : '')
   }));
 }else if (id === 'landslides') {
       checkLayer(def, 'Landslide Inventory', p => ({
