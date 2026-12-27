@@ -1475,6 +1475,16 @@ presettlement: {
     url: 'https://www.in.gov/dnr/water/dams-and-levees/'
   }
 },
+  damBreach: {
+  name: 'DNR Dam Breach Inundation',
+  group: 'Hydrology',
+  layer: null,
+  opacity: 0.8,
+  source: {
+    label: 'IDNR Division of Water — Dam breach inundation',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/DOW_Dam_Breach_Inundation_Area/FeatureServer'
+  }
+},
 // Landslides (Highways)
 'landslides-hw': {
   name: 'Landslides (Highways)',
@@ -4021,7 +4031,75 @@ function damAttrs(p) {
     put('Note', 'Hazard potential is the theoretical damage anticipated if the dam failed. It is not a rating of the dam’s condition.');
   return attrs;
 }
+// DNR Dam Breach Inundation (live priority). Backup: damBreach.geojson, 1.5 MB.
+let damBreachLayer = L.layerGroup();
+layerDefs.damBreach.layer = damBreachLayer;
+let damBreachReady = false;
 
+function damBreachStyle() {
+  return {
+    color: '#6e6e6e',
+    weight: 1,
+    fillColor: '#fccff6',
+    fillOpacity: 0.8
+  };
+}
+
+function drawDamBreach(data) {
+  const features = ((data && data.features) || []).filter(f => f.geometry && f.geometry.coordinates);
+  damBreachLayer.clearLayers();
+  if (!features.length) return;
+  L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    style: damBreachStyle
+  }).addTo(damBreachLayer);
+  applyOpacity(damBreachLayer, layerDefs.damBreach.opacity, layerDefs.damBreach.fillScale);
+}
+
+async function loadDamBreach() {
+  if (damBreachReady) return;
+  startLoad('DNR Dam Breach Inundation');
+  try {
+    let drawn = false;
+    try {
+      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/DOW_Dam_Breach_Inundation_Area/FeatureServer/25/query' +
+        '?where=1%3D1' +
+        '&outFields=state_id,dam_name,date_,author,method01,method02,method03,method04,county_nam,co_impact,area' +
+        '&returnGeometry=true&outSR=4326&maxAllowableOffset=0.00018&geometryPrecision=5' +
+        '&f=geojson&resultRecordCount=2000';
+      const data = await fetchWithTimeout(url, 25000);
+      if (data && Array.isArray(data.features)) {
+        drawDamBreach(data);
+        drawn = true;
+      }
+    } catch (e) {}
+    if (!drawn) {
+      const r = await fetch('damBreach.geojson');
+      if (r.ok) drawDamBreach(await r.json());
+    }
+    damBreachReady = true;
+  } finally {
+    finishLoad();
+  }
+}
+
+function damBreachAttrs(p) {
+  const attrs = {};
+  const put = (k, v) => { if (v != null && String(v).trim() !== '') attrs[k] = v; };
+  put('Dam', p.dam_name);
+  put('State ID', p.state_id);
+  put('Date', p.date_);
+  put('Author', p.author);
+  put('Method', p.method01);
+  put('Condition', p.method02);
+  put('Case', p.method03);
+  put('Downstream limit', p.method04);
+  if (p.county_nam) put('County', String(p.county_nam).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()));
+  if (p.co_impact) put('Counties affected', String(p.co_impact).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()));
+  const acres = Number(p.area);
+  if (isFinite(acres) && acres > 0) put('Area', acres.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' acres');
+  put('Note', 'This polygon is a dam-breach study for one structure. It is not a flood-insurance map. Studies cover 152 jurisdictional dams, most of them a fair-weather failure of that dam alone. On many, the mapped wave was assumed to end inside the 100-year floodplain. A dam with no polygon was not mapped in this layer.');
+  return attrs;
+}
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
   if (layerDefs.landslides.layer) return;
@@ -4734,7 +4812,8 @@ async function addLayer(id) {
   if (id === 'bedrockJointing') await loadBedrockJointing();
   if (id === 'floodBest') await refreshFloodBest();
   if (id === 'floodElev') await refreshFloodElev();
-    if (id === 'dams') await loadDams();
+  if (id === 'dams') await loadDams();
+  if (id === 'damBreach') await loadDamBreach();
 
 
   const def = layerDefs[id];
@@ -5085,6 +5164,20 @@ if (id === 'counties') {
             attrs: damAttrs(p),
             source: def.source || null,
             damFiles: { latlng: l.getLatLng(), stateId: p.damstateid || '' }
+          });
+        });
+      });
+      } else if (id === 'damBreach') {
+      if (!map.hasLayer(damBreachLayer)) return;
+      damBreachLayer.eachLayer(group => {
+        group.eachLayer(l => {
+          if (!pointInLayer(e.latlng, l)) return;
+          const p = (l.feature && l.feature.properties) || {};
+          hits.push({
+            layerName: 'DNR Dam Breach Inundation',
+            layer: l,
+            attrs: damBreachAttrs(p),
+            source: def.source || null
           });
         });
       });
@@ -5939,6 +6032,7 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
   <div class="basemap-item" data-add="floodBest" style="margin-left:12px; font-size:12px;">DNR Best Available Flood Hazard</div>
   <div class="basemap-item" data-add="dams" style="margin-left:12px; font-size:12px;">DNR Dams</div>
+  <div class="basemap-item" data-add="damBreach" style="margin-left:12px; font-size:12px;">DNR Dam Breach Inundation</div>
   <div class="basemap-item" data-add="floodElev" style="margin-left:12px; font-size:12px;">DNR Flood Elevation Points</div>
 </details>
 
