@@ -3592,64 +3592,51 @@ async function ensureFloodBestLocal() {
   return floodBestLocal;
 }
 
-async function nearestFloodBfe(latlng) {
-  const geom = JSON.stringify({
-    x: latlng.lng, y: latlng.lat,
-    spatialReference: { wkid: 4326 }
-  });
-  const url = 'https://gisdata.in.gov/server/rest/services/Hosted/FLOOD_FEPv2_PROD/FeatureServer/0/query' +
-    '?where=1%3D1' +
-    '&geometry=' + encodeURIComponent(geom) +
-    '&geometryType=esriGeometryPoint' +
-    '&inSR=4326&outSR=4326' +
-    '&spatialRel=esriSpatialRelIntersects' +
-    '&distance=600' +
-    '&units=esriSRUnit_Meter' +
-    '&outFields=streamname,wsel1' +
-    '&returnGeometry=true' +
-    '&f=geojson' +
-    '&resultRecordCount=15';
-  const data = await fetchWithTimeout(url, 8000);
-  const feats = (data && data.features) || [];
-  let best = null;
-  let bestD = Infinity;
-  feats.forEach(f => {
-    const c = f.geometry && f.geometry.coordinates;
-    if (!c) return;
-    const d = map.distance(latlng, L.latLng(c[1], c[0]));
-    if (d < bestD) { bestD = d; best = f; }
-  });
-  if (!best || best.properties.wsel1 == null) return null;
-  return {
-    elev: Math.round(best.properties.wsel1 * 10) / 10,
-    stream: best.properties.streamname || '',
-    feet: Math.round(bestD * 3.28084)
-  };
-}
 
-function floodBestRead(p) {
-  const sub = (p.zone_subty || '').toUpperCase();
+function floodBestDetail(p) {
   const zone = (p.fld_zone || '').toUpperCase();
+  const sub = (p.zone_subty || '').toUpperCase();
   const sfha = (p.sfha_tf || '').toUpperCase() === 'T';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const bits = [];
+
   if (sub.includes('FLOODWAY')) {
-    return { color: 'Red', what: 'Floodway. The channel and the land beside it that has to stay clear so floodwater can move. Most restricted part of the 100-year floodplain.' };
+    bits.push('<li><b>Floodway</b> is the channel and the land beside it that has to stay open so floodwater can move through. It is the most restricted part of the floodplain. Work here usually needs a Construction in a Floodway permit from the DNR Division of Water, and the city or county ordinance still applies.</li>');
+  } else if (sfha) {
+    bits.push('<li><b>Flood fringe</b> is the rest of the 100-year floodplain, outside the floodway. It still floods. A local floodplain permit is the usual requirement, and buildings are often required to be elevated.</li>');
   }
+  bits.push('<li><b>SFHA</b> is Special Flood Hazard Area. It is the land with a 1% chance of flooding in any given year, often called the 100-year floodplain. On this spot that value is <b>' + (sfha ? 'Yes' : 'No') + '</b>. A mortgage backed by the federal government on a building in an SFHA usually requires flood insurance.</li>');
+
+  if (zone === 'A') bits.push('<li><b>Zone A</b> is an approximate 100-year floodplain. This map does not show a base flood elevation for it.</li>');
+  else if (zone === 'AE') bits.push('<li><b>Zone AE</b> is a studied 100-year floodplain. A base flood elevation was calculated. It is not on this layer. It is on the separate flood-elevation layer, and on a FARA.</li>');
+  else if (zone === 'AH') bits.push('<li><b>Zone AH</b> is shallow flooding from ponding, usually 1 to 3 feet, with a base flood elevation. It is still an SFHA.</li>');
+  else if (zone === 'AO') bits.push('<li><b>Zone AO</b> is shallow water moving across the ground as sheet flow, usually 1 to 3 feet deep. It is still an SFHA.</li>');
+  else if (zone === 'V' || zone === 'VE') bits.push('<li><b>Zone ' + esc(zone) + '</b> is a coastal flood zone with wave action. It is an SFHA.</li>');
+  else if (zone) bits.push('<li><b>Zone ' + esc(zone) + '</b> is the FEMA zone letter on this polygon.</li>');
+
   if (sub.includes('0.2 PCT')) {
-    return { color: 'Blue', what: '500-year floodplain. Outside the 100-year area. About a 0.2% chance of flooding in any given year.' };
+    bits.push('<li><b>0.2 percent annual chance</b> is outside the 100-year floodplain. The chance in any year is about 1 in 500. People call it the 500-year floodplain. It is not an SFHA, and it can still flood.</li>');
   }
   if (sub.includes('LEVEE')) {
-    return { color: 'Green', what: 'Reduced risk because of a levee. A levee is not a guarantee.' };
+    bits.push('<li><b>Reduced risk due to a levee</b> means the map assumes the levee holds. If it does not, this land can flood. A levee is not the same as being outside the floodplain.</li>');
   }
-  if (zone === 'AH') {
-    return { color: 'Purple', what: 'Ponding. Shallow standing water, not a river floodway.' };
-  }
-  if (zone === 'AO') {
-    return { color: 'Purple', what: 'Sheet flow. Shallow water moving across the ground, not a river floodway.' };
-  }
-  if (sfha) {
-    return { color: 'Yellow', what: '100-year flood fringe. Outside the floodway, but still inside the area with a 1% chance of flooding in any given year.' };
-  }
-  return { color: 'Gray', what: 'Mapped flood hazard.' };
+
+  bits.push('<li><b>The zones, in short.</b> A and AE are the 100-year floodplain. A is approximate. AE was studied. AH is ponding. AO is sheet flow. The floodway has to stay clear. The fringe is the rest of that 100-year area. The 0.2% area is the next band out. “100-year” does not mean once a century. It means a 1% chance each year, about a 1 in 4 chance over a 30-year mortgage.</li>');
+  bits.push('<li><b>Who to ask.</b> Start with the floodplain administrator for the city or county. For a state permit or a mapping question, the DNR Division of Water is at 317-232-4160, toll free 877-928-3755, <a href="mailto:water_inquiry@dnr.IN.gov">water_inquiry@dnr.IN.gov</a>, 402 W. Washington Street, Room W264, Indianapolis, IN 46204. Permit information is on the <a href="https://www.in.gov/dnr/water/regulatory-permit-programs/" target="_blank" rel="noopener">Division of Water permit page</a>.</li>');
+
+  return ''
+    + '<div style="margin:3px 0;"><span style="color:#555;">Zone:</span> ' + (esc(p.fld_zone) || '—') + '</div>'
+    + '<div style="margin:3px 0;"><span style="color:#555;">Subtype:</span> ' + (esc(p.zone_subty) || 'None published') + '</div>'
+    + '<div style="margin:3px 0;"><span style="color:#555;">SFHA:</span> ' + (sfha ? 'Yes' : 'No') + '</div>'
+    + '<details style="margin-top:10px;">'
+    + '<summary style="cursor:pointer; font-weight:600; color:#113d43;">What these words mean</summary>'
+    + '<ul style="margin:6px 0 0 18px; padding:0; font-size:13px; line-height:1.45;">' + bits.join('') + '</ul>'
+    + '</details>'
+    + '<div style="margin-top:12px; padding-top:8px; border-top:1px solid #ccc; font-size:12px; line-height:1.45; color:#333;">'
+    + '<b>Not the official flood map.</b> This is DNR Best Available mapping: the effective FEMA flood map, plus DNR studies that FEMA has not adopted yet. Use it to learn how a place is mapped. Do not use it to set flood insurance, approve a permit, price a project, or close a sale. Flood insurance follows the effective FEMA Flood Insurance Rate Map only. A permit follows the local floodplain ordinance and, in a floodway, the DNR Division of Water. Where this layer and the FEMA map disagree, insurance still follows FEMA. A newer DNR study can still matter for a state permit or a local ordinance.'
+    + '<div style="margin-top:8px;"><a href="https://www.in.gov/dnr/water/surface-water/indiana-floodplain-mapping/indiana-floodplain-information-portal/" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">Indiana Floodplain Information Portal</a> — generate a FARA (Floodplain Analysis and Regulatory Assessment). That is DNR’s site report. Communities use a FARA for local permits in Zone A, on unmapped streams, and where more than one square mile drains to the site.</div>'
+    + '<div style="margin-top:6px;"><a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">FEMA Map Service Center</a> — the effective map used for flood insurance.</div>'
+    + '</div>';
 }
 function floodBestHitsBounds(f, b) {
   const bb = f.properties && f.properties.bb;
@@ -4735,34 +4722,11 @@ if (id === 'counties') {
         group.eachLayer(l => {
           if (!pointInLayer(e.latlng, l)) return;
           const p = (l.feature && l.feature.properties) || {};
-          const info = floodBestRead(p);
-          const hit = {
+          hits.push({
             layerName: 'DNR Best Available Flood Hazard',
             layer: l,
-            attrs: {
-              'What this is': info.what,
-              'Color': info.color,
-              'Zone': p.fld_zone || '—',
-              'Subtype': p.zone_subty || 'None published',
-              'Inside the 100-year floodplain': p.sfha_tf === 'T' ? 'Yes' : 'No',
-              'Base flood elevation': 'Looking up the nearest mapped elevation…',
-              'Official FEMA map': '<a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener">FEMA Map Service Center</a>',
-              'Note': 'Best Available data is for planning. It is not the map used for flood insurance. The elevation is the nearest mapped point, not a surveyed elevation at this spot.'
-            },
+            detailHtml: floodBestDetail(p),
             source: def.source || null
-          };
-          hits.push(hit);
-          nearestFloodBfe(e.latlng).then(bfe => {
-            if (!bfe) {
-              hit.attrs['Base flood elevation'] = 'No elevation point within about 2,000 ft';
-            } else {
-              const stream = bfe.stream ? ' on ' + bfe.stream : '';
-              hit.attrs['Base flood elevation'] = bfe.elev + ' ft (NAVD 88)' + stream + ', about ' + bfe.feet.toLocaleString() + ' ft from this spot';
-            }
-            if (window._showHit) window._showHit();
-          }).catch(() => {
-            hit.attrs['Base flood elevation'] = 'Could not reach the elevation points';
-            if (window._showHit) window._showHit();
           });
         });
       });
