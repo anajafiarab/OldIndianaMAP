@@ -3561,10 +3561,10 @@ function floodBestStyle(p) {
   const zone = (p.fld_zone || '').toUpperCase();
   const sfha = (p.sfha_tf || '').toUpperCase() === 'T';
   if (sub.includes('FLOODWAY')) {
-    return { color: '#6b1020', weight: 0.7, fillColor: '#9b1b30', fillOpacity: 0.55 };
+    return { color: '#7a1020', weight: 0.7, fillColor: '#c53030', fillOpacity: 0.55 };
   }
   if (sub.includes('0.2 PCT')) {
-    return { color: '#8a6a10', weight: 0.4, fillColor: '#e6b325', fillOpacity: 0.4 };
+    return { color: '#1a365d', weight: 0.4, fillColor: '#3182ce', fillOpacity: 0.4 };
   }
   if (sub.includes('LEVEE')) {
     return { color: '#276749', weight: 0.6, fillColor: '#48bb78', fillOpacity: 0.35 };
@@ -3573,7 +3573,7 @@ function floodBestStyle(p) {
     return { color: '#553c9a', weight: 0.5, fillColor: '#9f7aea', fillOpacity: 0.4 };
   }
   if (sfha) {
-    return { color: '#1a365d', weight: 0.4, fillColor: '#2b6cb0', fillOpacity: 0.4 };
+    return { color: '#8a6a10', weight: 0.4, fillColor: '#ecc94b', fillOpacity: 0.45 };
   }
   return { color: '#4a5568', weight: 0.4, fillColor: '#a0aec0', fillOpacity: 0.3 };
 }
@@ -3592,6 +3592,65 @@ async function ensureFloodBestLocal() {
   return floodBestLocal;
 }
 
+async function nearestFloodBfe(latlng) {
+  const geom = JSON.stringify({
+    x: latlng.lng, y: latlng.lat,
+    spatialReference: { wkid: 4326 }
+  });
+  const url = 'https://gisdata.in.gov/server/rest/services/Hosted/FLOOD_FEPv2_PROD/FeatureServer/0/query' +
+    '?where=1%3D1' +
+    '&geometry=' + encodeURIComponent(geom) +
+    '&geometryType=esriGeometryPoint' +
+    '&inSR=4326&outSR=4326' +
+    '&spatialRel=esriSpatialRelIntersects' +
+    '&distance=600' +
+    '&units=esriSRUnit_Meter' +
+    '&outFields=streamname,wsel1' +
+    '&returnGeometry=true' +
+    '&f=geojson' +
+    '&resultRecordCount=15';
+  const data = await fetchWithTimeout(url, 8000);
+  const feats = (data && data.features) || [];
+  let best = null;
+  let bestD = Infinity;
+  feats.forEach(f => {
+    const c = f.geometry && f.geometry.coordinates;
+    if (!c) return;
+    const d = map.distance(latlng, L.latLng(c[1], c[0]));
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  if (!best || best.properties.wsel1 == null) return null;
+  return {
+    elev: Math.round(best.properties.wsel1 * 10) / 10,
+    stream: best.properties.streamname || '',
+    feet: Math.round(bestD * 3.28084)
+  };
+}
+
+function floodBestRead(p) {
+  const sub = (p.zone_subty || '').toUpperCase();
+  const zone = (p.fld_zone || '').toUpperCase();
+  const sfha = (p.sfha_tf || '').toUpperCase() === 'T';
+  if (sub.includes('FLOODWAY')) {
+    return { color: 'Red', what: 'Floodway. The channel and the land beside it that has to stay clear so floodwater can move. Most restricted part of the 100-year floodplain.' };
+  }
+  if (sub.includes('0.2 PCT')) {
+    return { color: 'Blue', what: '500-year floodplain. Outside the 100-year area. About a 0.2% chance of flooding in any given year.' };
+  }
+  if (sub.includes('LEVEE')) {
+    return { color: 'Green', what: 'Reduced risk because of a levee. A levee is not a guarantee.' };
+  }
+  if (zone === 'AH') {
+    return { color: 'Purple', what: 'Ponding. Shallow standing water, not a river floodway.' };
+  }
+  if (zone === 'AO') {
+    return { color: 'Purple', what: 'Sheet flow. Shallow water moving across the ground, not a river floodway.' };
+  }
+  if (sfha) {
+    return { color: 'Yellow', what: '100-year flood fringe. Outside the floodway, but still inside the area with a 1% chance of flooding in any given year.' };
+  }
+  return { color: 'Gray', what: 'Mapped flood hazard.' };
+}
 function floodBestHitsBounds(f, b) {
   const bb = f.properties && f.properties.bb;
   if (!bb || bb.length < 4) return false;
@@ -3639,6 +3698,7 @@ async function refreshFloodBest() {
           L.geoJSON(data, {
             style: f => floodBestStyle(f.properties || {})
           }).addTo(floodBestLayer);
+          applyOpacity(floodBestLayer, layerDefs.floodBest.opacity, layerDefs.floodBest.fillScale);
         }
         drawn = true;
       }
@@ -3651,6 +3711,7 @@ async function refreshFloodBest() {
       L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
         style: f => floodBestStyle(f.properties || {})
       }).addTo(floodBestLayer);
+      applyOpacity(floodBestLayer, layerDefs.floodBest.opacity, layerDefs.floodBest.fillScale);
     }
   } finally {
     finishLoad();
@@ -4668,25 +4729,40 @@ if (id === 'counties') {
           }
         });
       });
-      } else if (id === 'floodBest') {
+} else if (id === 'floodBest') {
       if (!map.hasLayer(floodBestLayer)) return;
       floodBestLayer.eachLayer(group => {
         group.eachLayer(l => {
           if (!pointInLayer(e.latlng, l)) return;
           const p = (l.feature && l.feature.properties) || {};
-          hits.push({
+          const info = floodBestRead(p);
+          const hit = {
             layerName: 'DNR Best Available Flood Hazard',
             layer: l,
             attrs: {
+              'What this is': info.what,
+              'Color': info.color,
               'Zone': p.fld_zone || '—',
-              'Subtype': p.zone_subty || '—',
-              'SFHA': p.sfha_tf === 'T' ? 'Yes' : 'No',
-              'Base flood elevation': p.static_bfe != null ? p.static_bfe : '—',
-              'Mapping source': p.source_dnr || '—',
+              'Subtype': p.zone_subty || 'None published',
+              'Inside the 100-year floodplain': p.sfha_tf === 'T' ? 'Yes' : 'No',
+              'Base flood elevation': 'Looking up the nearest mapped elevation…',
               'Official FEMA map': '<a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener">FEMA Map Service Center</a>',
-              'Note': 'Best Available data is for planning. It is not the map used for flood insurance.'
+              'Note': 'Best Available data is for planning. It is not the map used for flood insurance. The elevation is the nearest mapped point, not a surveyed elevation at this spot.'
             },
             source: def.source || null
+          };
+          hits.push(hit);
+          nearestFloodBfe(e.latlng).then(bfe => {
+            if (!bfe) {
+              hit.attrs['Base flood elevation'] = 'No elevation point within about 2,000 ft';
+            } else {
+              const stream = bfe.stream ? ' on ' + bfe.stream : '';
+              hit.attrs['Base flood elevation'] = bfe.elev + ' ft (NAVD 88)' + stream + ', about ' + bfe.feet.toLocaleString() + ' ft from this spot';
+            }
+            if (window._showHit) window._showHit();
+          }).catch(() => {
+            hit.attrs['Base flood elevation'] = 'Could not reach the elevation points';
+            if (window._showHit) window._showHit();
           });
         });
       });
