@@ -4139,60 +4139,74 @@ let streamsLayer = L.layerGroup();
 let streamsLoading = false;
 const STREAMS_MIN_ZOOM = 6;
 
-function straightStreamLabel(layer, name) {
-  let ll = layer.getLatLngs();
-  const lines = (ll[0] && ll[0].lat != null) ? [ll] : ll;
-  const pts = [];
-  lines.forEach(line => line.forEach(p => pts.push(map.latLngToLayerPoint(p))));
-  if (pts.length < 2) return;
-  const seg = [];
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    seg.push(d);
-    total += d;
-  }
-  const da = Number(layer.feature && layer.feature.properties && layer.feature.properties.da) || 0;
-  const need = da >= 500 ? 22 : Math.max(30, name.length * 5);
-  if (total < need) return;
-  function pointAt(dist) {
-    if (dist <= 0) return pts[0];
-    if (dist >= total) return pts[pts.length - 1];
-    let a = 0;
-    for (let k = 1; k < pts.length; k++) {
-      const d = seg[k - 1];
-      if (a + d >= dist) {
-        const t = d ? (dist - a) / d : 0;
-        return L.point(pts[k - 1].x + (pts[k].x - pts[k - 1].x) * t, pts[k - 1].y + (pts[k].y - pts[k - 1].y) * t);
-      }
-      a += d;
-    }
-    return pts[pts.length - 1];
-  }
-  const half = total / 2;
-  const span = Math.min(total * 0.45, Math.max(36, need));
-  const a = pointAt(Math.max(0, half - span / 2));
-  const b = pointAt(Math.min(total, half + span / 2));
-  let dx = b.x - a.x;
-  let dy = b.y - a.y;
-  if (Math.hypot(dx, dy) < 6) {
-    dx = pts[pts.length - 1].x - pts[0].x;
-    dy = pts[pts.length - 1].y - pts[0].y;
-  }
-  let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+function placeRiverLabel(g) {
+  let sx = 0, sy = 0, sl = 0, cx = 0, cy = 0;
+  const mids = [];
+  g.segs.forEach(seg => {
+    const a = seg[0], b = seg[1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.5) return;
+    const ang = Math.atan2(dy, dx);
+    sx += Math.cos(ang * 2) * d;
+    sy += Math.sin(ang * 2) * d;
+    sl += d;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    cx += mx * d;
+    cy += my * d;
+    mids.push({ x: mx, y: my, d: d });
+  });
+  const need = g.da >= 500 ? 16 : g.da >= 100 ? 22 : Math.max(26, g.name.length * 4);
+  if (sl < need || !mids.length) return;
+  cx /= sl;
+  cy /= sl;
+  let best = mids[0], bestD = Infinity;
+  mids.forEach(m => {
+    const dd = (m.x - cx) * (m.x - cx) + (m.y - cy) * (m.y - cy);
+    if (dd < bestD) { bestD = dd; best = m; }
+  });
+  let deg = Math.atan2(sy, sx) / 2 * 180 / Math.PI;
   if (deg > 90) deg -= 180;
   else if (deg < -90) deg += 180;
-  const len = Math.hypot(dx, dy) || 1;
-  const mid = pointAt(half);
-  const at = map.layerPointToLatLng(L.point(mid.x - dy / len * 8, mid.y + dx / len * 8));
+  const rad = deg * Math.PI / 180;
+  const ux = Math.cos(rad), uy = Math.sin(rad);
+  const at = map.layerPointToLatLng(L.point(best.x - uy * 8, best.y + ux * 8));
   const icon = L.divIcon({
     className: 'stream-label',
     html: '<span style="transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
-      name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</span>',
+      g.name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</span>',
     iconSize: [0, 0],
     iconAnchor: [0, 0]
   });
   L.marker(at, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
+}
+
+function labelRivers(features) {
+  const z = map.getZoom();
+  const groups = new Map();
+  features.forEach(f => {
+    const p = f.properties || {};
+    const name = (p.streamname || '').trim();
+    const da = Number(p.da) || 0;
+    if (!name) return;
+    const show = da >= 500 ? z >= 6 : da >= 100 ? z >= 7 : da >= 20 ? z >= 8 : da >= 10 ? z >= 9 : z >= 10;
+    if (!show) return;
+    let g = groups.get(name);
+    if (!g) groups.set(name, g = { name: name, da: 0, segs: [] });
+    if (da > g.da) g.da = da;
+    const geom = f.geometry;
+    if (!geom) return;
+    const lines = geom.type === 'LineString' ? [geom.coordinates] : (geom.type === 'MultiLineString' ? geom.coordinates : []);
+    lines.forEach(line => {
+      for (let i = 1; i < line.length; i++) {
+        g.segs.push([
+          map.latLngToLayerPoint(L.latLng(line[i - 1][1], line[i - 1][0])),
+          map.latLngToLayerPoint(L.latLng(line[i][1], line[i][0]))
+        ]);
+      }
+    });
+  });
+  groups.forEach(placeRiverLabel);
 }
 
 function streamStyle(p) {
@@ -4218,22 +4232,11 @@ function drawStreams(data) {
   streamsLayer.clearLayers();
   const features = (data && data.features) || [];
   if (!features.length) return;
-  const z = map.getZoom();
-  const longest = new Map();
   L.geoJSON({ type: 'FeatureCollection', features: features }, {
-    style: f => streamStyle(f.properties || {}),
-    onEachFeature: (f, layer) => {
-      const p = f.properties || {};
-      const name = (p.streamname || '').trim();
-      const da = Number(p.da) || 0;
-      const show = da >= 200 ? z >= 6 : da >= 50 ? z >= 8 : da >= 10 ? z >= 9 : z >= 11;
-      if (!name || !show) return;
-      const m = streamMeters(layer);
-      const prev = longest.get(name);
-      if (!prev || m > prev.m) longest.set(name, { layer: layer, m: m, name: name });
-    }
+    style: f => streamStyle(f.properties || {})
   }).addTo(streamsLayer);
-  longest.forEach(item => straightStreamLabel(item.layer, item.name));
+  labelRivers(features);
+  applyOpacity(streamsLayer, layerDefs.streams.opacity);
 }
 
 async function fetchStreamPage(layerId, where, geom, simplify, offset) {
