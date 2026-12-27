@@ -1444,6 +1444,17 @@ presettlement: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Presettlement_Land_Cover_IDNR_2016/FeatureServer'
   }
 },
+  // DNR Best Available flood hazard (effective FEMA + DNR-reviewed studies)
+  floodBest: {
+  name: 'DNR Best Available Flood Hazard',
+  group: 'Hydrology',
+  layer: null,
+  opacity: 0.85,
+  source: {
+    label: 'IDNR Division of Water — Best Available Flood Hazard',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/FloodHazard_BestAvai_DNR_Water_PROD/FeatureServer'
+  }
+},
 // Landslides (Highways)
 'landslides-hw': {
   name: 'Landslides (Highways)',
@@ -3536,6 +3547,120 @@ async function refreshWells() {
 map.on('moveend', refreshWells);
 map.on('zoomend', refreshWells);
 
+// DNR Best Available Flood Hazard (live priority, local backup)
+// Backup: floodBestA.geojson … floodBestG.geojson, each under 25 MB.
+// Backup geometry is generalized to about 22 m. Live queries generalize with zoom.
+let floodBestLayer = L.layerGroup();
+layerDefs.floodBest.layer = floodBestLayer;
+let floodBestLocal = null;
+const FLOOD_BEST_FILES = ['A','B','C','D','E','F','G'];
+const FLOOD_BEST_MIN_ZOOM = 12;
+
+function floodBestStyle(p) {
+  const sub = (p.zone_subty || '').toUpperCase();
+  const zone = (p.fld_zone || '').toUpperCase();
+  const sfha = (p.sfha_tf || '').toUpperCase() === 'T';
+  if (sub.includes('FLOODWAY')) {
+    return { color: '#6b1020', weight: 0.7, fillColor: '#9b1b30', fillOpacity: 0.55 };
+  }
+  if (sub.includes('0.2 PCT')) {
+    return { color: '#8a6a10', weight: 0.4, fillColor: '#e6b325', fillOpacity: 0.4 };
+  }
+  if (sub.includes('LEVEE')) {
+    return { color: '#276749', weight: 0.6, fillColor: '#48bb78', fillOpacity: 0.35 };
+  }
+  if (zone === 'AH' || zone === 'AO') {
+    return { color: '#553c9a', weight: 0.5, fillColor: '#9f7aea', fillOpacity: 0.4 };
+  }
+  if (sfha) {
+    return { color: '#1a365d', weight: 0.4, fillColor: '#2b6cb0', fillOpacity: 0.4 };
+  }
+  return { color: '#4a5568', weight: 0.4, fillColor: '#a0aec0', fillOpacity: 0.3 };
+}
+
+async function ensureFloodBestLocal() {
+  if (floodBestLocal) return floodBestLocal;
+  const parts = await Promise.all(
+    FLOOD_BEST_FILES.map(l => fetch('floodBest' + l + '.geojson').then(r => {
+      if (!r.ok) throw new Error('missing flood backup ' + l);
+      return r.json();
+    }))
+  );
+  const all = [];
+  parts.forEach(part => { if (part.features) all.push(...part.features); });
+  floodBestLocal = { type: 'FeatureCollection', features: all };
+  return floodBestLocal;
+}
+
+function floodBestHitsBounds(f, b) {
+  const bb = f.properties && f.properties.bb;
+  if (!bb || bb.length < 4) return false;
+  return bb[2] >= b.getWest() && bb[0] <= b.getEast() && bb[3] >= b.getSouth() && bb[1] <= b.getNorth();
+}
+
+let floodBestLoading = false;
+async function refreshFloodBest() {
+  if (floodBestLoading) return;
+  if (!active.includes('floodBest') || map.getZoom() < FLOOD_BEST_MIN_ZOOM) {
+    floodBestLayer.clearLayers();
+    return;
+  }
+
+  floodBestLoading = true;
+  startLoad('DNR Best Available Flood Hazard');
+  const b = map.getBounds();
+
+  try {
+    let drawn = false;
+    try {
+      const z = map.getZoom();
+      const offset = Math.max(0.00002, 0.0008 / Math.pow(2, z - 12)).toFixed(5);
+      const geom = JSON.stringify({
+        xmin: b.getWest(), ymin: b.getSouth(),
+        xmax: b.getEast(), ymax: b.getNorth(),
+        spatialReference: { wkid: 4326 }
+      });
+      const where = "NOT (fld_zone='X' AND zone_subty='AREA OF MINIMAL FLOOD HAZARD') AND fld_zone<>'OPEN WATER'";
+      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/FloodHazard_BestAvai_DNR_Water_PROD/FeatureServer/0/query' +
+        '?where=' + encodeURIComponent(where) +
+        '&geometry=' + encodeURIComponent(geom) +
+        '&geometryType=esriGeometryEnvelope' +
+        '&inSR=4326&outSR=4326' +
+        '&spatialRel=esriSpatialRelIntersects' +
+        '&geometryPrecision=5' +
+        '&maxAllowableOffset=' + offset +
+        '&outFields=fld_zone,zone_subty,sfha_tf,static_bfe,source_dnr' +
+        '&f=geojson' +
+        '&resultRecordCount=2000';
+      const data = await fetchWithTimeout(url, 15000);
+      if (data && Array.isArray(data.features)) {
+        floodBestLayer.clearLayers();
+        if (data.features.length) {
+          L.geoJSON(data, {
+            style: f => floodBestStyle(f.properties || {})
+          }).addTo(floodBestLayer);
+        }
+        drawn = true;
+      }
+    } catch (e) {}
+
+    if (!drawn) {
+      const local = await ensureFloodBestLocal();
+      const filtered = local.features.filter(f => floodBestHitsBounds(f, b));
+      floodBestLayer.clearLayers();
+      L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
+        style: f => floodBestStyle(f.properties || {})
+      }).addTo(floodBestLayer);
+    }
+  } finally {
+    finishLoad();
+    floodBestLoading = false;
+  }
+}
+
+map.on('moveend', refreshFloodBest);
+map.on('zoomend', refreshFloodBest);
+
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
   if (layerDefs.landslides.layer) return;
@@ -4246,6 +4371,7 @@ async function addLayer(id) {
   if (id === 'roadLife') await loadRoadLife();
   if (id === 'indiana1886') await loadIndiana1886();
   if (id === 'bedrockJointing') await loadBedrockJointing();
+  if (id === 'floodBest') await refreshFloodBest();
 
 
   const def = layerDefs[id];
@@ -4540,6 +4666,28 @@ if (id === 'counties') {
               source: def.source || null
             });
           }
+        });
+      });
+      } else if (id === 'floodBest') {
+      if (!map.hasLayer(floodBestLayer)) return;
+      floodBestLayer.eachLayer(group => {
+        group.eachLayer(l => {
+          if (!pointInLayer(e.latlng, l)) return;
+          const p = (l.feature && l.feature.properties) || {};
+          hits.push({
+            layerName: 'DNR Best Available Flood Hazard',
+            layer: l,
+            attrs: {
+              'Zone': p.fld_zone || '—',
+              'Subtype': p.zone_subty || '—',
+              'SFHA': p.sfha_tf === 'T' ? 'Yes' : 'No',
+              'Base flood elevation': p.static_bfe != null ? p.static_bfe : '—',
+              'Mapping source': p.source_dnr || '—',
+              'Official FEMA map': '<a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener">FEMA Map Service Center</a>',
+              'Note': 'Best Available data is for planning. It is not the map used for flood insurance.'
+            },
+            source: def.source || null
+          });
         });
       });
 } else if (id === 'piletests') {
@@ -5362,6 +5510,7 @@ const sidebar = document.getElementById('sidebar');
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
+  <div class="basemap-item" data-add="floodBest" style="margin-left:12px; font-size:12px;">DNR Best Available Flood Hazard</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
