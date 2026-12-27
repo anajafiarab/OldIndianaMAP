@@ -1465,6 +1465,16 @@ presettlement: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/FLOOD_FEPv2_PROD/FeatureServer'
   }
 },
+  dams: {
+  name: 'DNR Dams',
+  group: 'Hydrology',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDNR Division of Water — Dams',
+    url: 'https://www.in.gov/dnr/water/dams-and-levees/'
+  }
+},
 // Landslides (Highways)
 'landslides-hw': {
   name: 'Landslides (Highways)',
@@ -3859,6 +3869,118 @@ async function refreshFloodElev() {
 map.on('moveend', refreshFloodElev);
 map.on('zoomend', refreshFloodElev);
 
+let damsLayer = L.layerGroup();
+layerDefs.dams.layer = damsLayer;
+let damsReady = false;
+
+function damColor(haz) {
+  const v = (haz || '').toUpperCase();
+  if (v === 'HIGH') return '#ff0000';
+  if (v === 'SIGNIFICANT') return '#ffff00';
+  if (v === 'LOW') return '#38a800';
+  return '#0070ff';
+}
+
+function damMarker(f, latlng) {
+  const fill = damColor(f.properties && f.properties.hazpot);
+  const pale = fill === '#ffff00';
+  return L.circleMarker(latlng, {
+    radius: 6,
+    color: pale ? '#333' : fill,
+    weight: 1,
+    fillColor: fill,
+    fillOpacity: 0.9
+  });
+}
+
+function drawDams(data) {
+  const features = ((data && data.features) || []).filter(f => f.geometry && f.geometry.coordinates);
+  damsLayer.clearLayers();
+  if (!features.length) return;
+  L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    pointToLayer: damMarker
+  }).addTo(damsLayer);
+  applyOpacity(damsLayer, layerDefs.dams.opacity, layerDefs.dams.fillScale);
+}
+
+async function loadDams() {
+  if (damsReady) return;
+  startLoad('DNR Dams');
+  try {
+    let drawn = false;
+    try {
+      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/DAMS_DNR_WATER_INgdb/FeatureServer/0/query' +
+        '?where=1%3D1' +
+        '&outFields=damstateid,damname,ownershiptype,height,surfacearea,drainagearea,normal_storage,max_storage,hazpot,structstatus,nextinspdt,contact,lastinsp,regulated,bieap' +
+        '&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000';
+      const data = await fetchWithTimeout(url, 20000);
+      if (data && Array.isArray(data.features)) {
+        drawDams(data);
+        drawn = true;
+      }
+    } catch (e) {}
+    if (!drawn) {
+      const r = await fetch('dams.geojson');
+      if (r.ok) drawDams(await r.json());
+    }
+    damsReady = true;
+  } finally {
+    finishLoad();
+  }
+}
+
+const DAM_STATUS = {
+  'APPROVED': 'Approved',
+  'BREACHED': 'Breached',
+  'CONTROL STRUCT': 'Control structure',
+  'DECOMMISSIONED': 'Decommissioned',
+  'DECOM-PARTIAL': 'Partially decommissioned',
+  'FEDERAL': 'Federal',
+  'N A BEFORE 45': 'Not applicable, pre-1945',
+  'NOT APPROVED': 'Not approved',
+  'NOT BUILT': 'Not built',
+  'REG OTHERS': 'Regulated by others',
+  'UNDER MIN': 'Under minimum for state jurisdiction'
+};
+
+function damNum(v) {
+  const n = Number(v);
+  if (!isFinite(n) || n === 0) return '';
+  return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function damDate(v) {
+  if (v == null || v === '') return '';
+  const n = typeof v === 'number' ? v : Date.parse(v);
+  if (!isFinite(n) || n < 0) return '';
+  const d = new Date(n);
+  if (d.getFullYear() < 1950) return '';
+  return d.toLocaleDateString();
+}
+
+function damAttrs(p) {
+  const attrs = {};
+  const put = (k, v) => { if (v != null && String(v).trim() !== '') attrs[k] = v; };
+  put('Dam', p.damname);
+  put('State ID', p.damstateid);
+  const haz = (p.hazpot || '').toUpperCase();
+  put('Hazard potential', haz === 'HIGH' ? 'High' : haz === 'SIGNIFICANT' ? 'Significant' : haz === 'LOW' ? 'Low' : 'Not regulated');
+  if (p.regulated) put('State regulated', String(p.regulated).toUpperCase() === 'YES' ? 'Yes' : 'No');
+  if (p.structstatus) put('Status', DAM_STATUS[String(p.structstatus).toUpperCase()] || p.structstatus);
+  if (p.ownershiptype) put('Ownership', String(p.ownershiptype).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()));
+  put('Contact', p.contact);
+  const height = damNum(p.height); if (height) put('Height', height + ' ft');
+  const drain = damNum(p.drainagearea); if (drain) put('Drainage area', drain + ' sq mi');
+  const surf = damNum(p.surfacearea); if (surf) put('Surface area', surf + ' acres');
+  const normal = damNum(p.normal_storage); if (normal) put('Normal storage', normal + ' acre-feet');
+  const max = damNum(p.max_storage); if (max) put('Maximum storage', max + ' acre-feet');
+  if (p.bieap === -1 || p.bieap === 0) put('Emergency action plan', p.bieap === -1 ? 'Yes' : 'No');
+  put('Last inspection', damDate(p.lastinsp));
+  put('Next inspection', damDate(p.nextinspdt));
+  put('Note', 'Hazard potential is the damage expected if the dam failed. It is not a rating of the dam’s condition.');
+  return attrs;
+}
+
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
   if (layerDefs.landslides.layer) return;
@@ -4571,6 +4693,7 @@ async function addLayer(id) {
   if (id === 'bedrockJointing') await loadBedrockJointing();
   if (id === 'floodBest') await refreshFloodBest();
   if (id === 'floodElev') await refreshFloodElev();
+    if (id === 'dams') await loadDams();
 
 
   const def = layerDefs[id];
@@ -4906,6 +5029,21 @@ if (id === 'counties') {
             'Note': 'The 1% water-surface elevation is the base flood elevation on this point. Version is the symbol class published with the layer.'
           },
           source: def.source || null
+        });
+      });
+      } else if (id === 'dams') {
+      if (!map.hasLayer(damsLayer)) return;
+      damsLayer.eachLayer(group => {
+        group.eachLayer(l => {
+          if (!l.getLatLng) return;
+          if (map.distance(e.latlng, l.getLatLng()) > 50) return;
+          const p = (l.feature && l.feature.properties) || {};
+          hits.push({
+            layerName: 'DNR Dams',
+            layer: l,
+            attrs: damAttrs(p),
+            source: def.source || null
+          });
         });
       });
 } else if (id === 'piletests') {
@@ -5729,6 +5867,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
   <div class="basemap-item" data-add="floodBest" style="margin-left:12px; font-size:12px;">DNR Best Available Flood Hazard</div>
+  <div class="basemap-item" data-add="dams" style="margin-left:12px; font-size:12px;">DNR Dams</div>
   <div class="basemap-item" data-add="floodElev" style="margin-left:12px; font-size:12px;">DNR Flood Elevation Points</div>
 </details>
 
