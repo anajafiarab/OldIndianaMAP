@@ -737,7 +737,7 @@ html, body {
 <script src="https://unpkg.com/georaster-layer-for-leaflet/dist/georaster-layer-for-leaflet.min.js"></script>
 
 <script>
-  const BUILDING = false;   // false when the site is steady
+  const BUILDING = true;   // false when the site is steady
 
   // Point-in-polygon test for Leaflet layers
 // Point-in-polygon test for Leaflet layers
@@ -1427,6 +1427,19 @@ bedrock250: {
   layer: null,
   opacity: 1,
   source: { label: 'IGS Regional Bedrock Geology 1:250K', url: 'https://portal.igs.indiana.edu/arcgis/rest/services/Bedrock_Geology_RGM_250K_IN/FeatureServer' }
+},
+//DNR presettlement
+presettlement: {
+  name: 'Presettlement Land Cover (ca. 1820)',
+  lazy: true,
+  load: loadPresettlement,
+  group: 'DNR',
+  layer: null,
+  opacity: 0.7,
+  source: {
+    label: 'IDNR Presettlement Land Cover (2016), after Lindsey, Crankshaw & Qadir 1965',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Presettlement_Land_Cover_IDNR_2016/FeatureServer'
+  }
 },
 // Landslides (Highways)
 'landslides-hw': {
@@ -3641,6 +3654,36 @@ async function loadBedrock250() {
     finishLoad();
   }
 }
+
+//DNR Presettlement Loader
+function getPresettlementStyle(feature) {
+  const p = feature.properties || {};
+  return {
+    color: p.STROKE || '#000000',
+    weight: 0.7,
+    fillColor: p.FILL || '#CCCCCC',
+    fillOpacity: 1
+  };
+}
+
+async function loadPresettlement() {
+  if (layerDefs.presettlement.layer) return;
+
+  startLoad('Presettlement Land Cover');
+
+  try {
+    const data = await fetch('presettlement.geojson').then(r => r.json());
+    layerDefs.presettlement.layer = L.geoJSON(data, {
+      style: getPresettlementStyle
+    });
+    applyOpacity(layerDefs.presettlement.layer, layerDefs.presettlement.opacity);
+  } catch (err) {
+    console.error('Presettlement local file failed', err);
+  } finally {
+    finishLoad();
+  }
+}
+
 let roadLifeIndex = null;
 
 // Road Life History Logs (lazy)
@@ -4162,6 +4205,7 @@ async function addLayer(id) {
   if (id === 'nibi') await loadNIBI();
   if (id === 'counties') await loadCounties();
   if (id === 'bedrock250') await loadBedrock250();
+  if (id === 'presettlement') await loadPresettlement();
   if (id === 'bedrock') await loadBedrock();
   if (id === 'landslides') await loadLandslides();
   if (id === 'piletests') await loadPileTests();
@@ -4436,7 +4480,17 @@ if (id === 'counties') {
         'Group': p.Group_ || '—',
         'Rank': p.Rank || '—'
       }));
-    } else if (id === 'landslides') {
+  } else if (id === 'presettlement') {
+  checkLayer(def, 'Presettlement Land Cover', p => ({
+    'Cover': p.COVER || '—',
+    'Map class': p.VEG_TYPE || '—',
+    'Type No.': p.TYPE_NO || '—',
+    'Description': p.DESCRIPTION || '—',
+    'Paper': p.MORE_INFO
+      ? `<a href="${p.MORE_INFO}" target="_blank" rel="noopener">Lindsey, Crankshaw & Qadir 1965</a>`
+      : '—'
+  }));
+}else if (id === 'landslides') {
       checkLayer(def, 'Landslide Inventory', p => ({
         'Slide ID': p.slide_ID || '—',
         'Roadway': p.roadway || '—',
@@ -5266,6 +5320,12 @@ if (map.hasLayer(lidarHS)) {
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">County GIS Portals</div>
   <div class="basemap-item" data-add="counties" style="margin-left:12px; font-size:12px;">Indiana Counties</div>
   <div class="basemap-item" data-add="plss" style="margin-left:12px; font-size:12px;">PLSS Townships</div>
+</details>
+
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">DNR</div>
+<details style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
