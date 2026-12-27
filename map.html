@@ -3938,7 +3938,7 @@ function damEnvelope(latlng, meters) {
 }
 
 async function damFileRecords(latlng) {
-  const geometry = damEnvelope(latlng, 200);
+  const geometry = damEnvelope(latlng, 400);
   const services = [
     ['DOWUnity_ATS_Records_PROD', 'datemailed'],
     ['DOWUnity_CTS_Records_Nov1', 'mailed'],
@@ -5781,6 +5781,7 @@ if (h.layerName === 'DNR Dams' && h.damFiles) {
     if (stateId) {
       html += '<div style="margin-top:8px;">In <a href="' + doworc + '" target="_blank" rel="noopener" style="color:#113d43;">DoWORC</a>, search Dams by State ID ' + damEsc(stateId) + '.</div>';
     }
+    html += '<div style="margin-top:4px;">Search Unity at <a href="https://dowunity.dnr.in.gov/" target="_blank" rel="noopener" style="color:#113d43;">Unity</a>.</div>';
     box.innerHTML = html;
   }).catch(() => {
     box.innerHTML = 'Division of Water files are not responding.';
