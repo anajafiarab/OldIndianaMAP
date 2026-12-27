@@ -4173,6 +4173,25 @@ function straightStreamLabel(layer, name) {
   L.marker(mid, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
 }
 
+function streamStyle(p) {
+  const da = Number(p.da) || 0;
+  let weight = 1;
+  if (da > 500) weight = 4;
+  else if (da > 100) weight = 3;
+  else if (da > 10) weight = 2;
+  return { color: '#0a93fc', weight: weight, opacity: 0.95, lineCap: 'round', lineJoin: 'round' };
+}
+
+function streamMeters(layer) {
+  let ll = layer.getLatLngs();
+  const lines = (ll[0] && ll[0].lat != null) ? [ll] : ll;
+  let m = 0;
+  lines.forEach(line => {
+    for (let i = 1; i < line.length; i++) m += map.distance(line[i - 1], line[i]);
+  });
+  return m;
+} 
+
 function drawStreams(data) {
   streamsLayer.clearLayers();
   const features = (data && data.features) || [];
