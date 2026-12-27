@@ -4137,7 +4137,7 @@ function damBreachAttrs(p) {
 //Streams Loader
 let streamsLayer = L.layerGroup();
 let streamsLoading = false;
-const STREAMS_MIN_ZOOM = 8;
+const STREAMS_MIN_ZOOM = 6;
 
 function straightStreamLabel(layer, name) {
   let ll = layer.getLatLngs();
@@ -4196,21 +4196,22 @@ function drawStreams(data) {
   streamsLayer.clearLayers();
   const features = (data && data.features) || [];
   if (!features.length) return;
-  const labelZoom = map.getZoom() >= 13;
+  const z = map.getZoom();
   const longest = new Map();
   L.geoJSON({ type: 'FeatureCollection', features: features }, {
     style: f => streamStyle(f.properties || {}),
     onEachFeature: (f, layer) => {
-      if (!labelZoom) return;
-      const name = ((f.properties && f.properties.streamname) || '').trim();
-      if (!name) return;
+      const p = f.properties || {};
+      const name = (p.streamname || '').trim();
+      const da = Number(p.da) || 0;
+      const show = da >= 500 ? z >= 7 : da >= 50 ? z >= 10 : z >= 11;
+      if (!name || !show) return;
       const m = streamMeters(layer);
       const prev = longest.get(name);
       if (!prev || m > prev.m) longest.set(name, { layer: layer, m: m, name: name });
     }
   }).addTo(streamsLayer);
-  if (labelZoom) longest.forEach(item => straightStreamLabel(item.layer, item.name));
-  applyOpacity(streamsLayer, layerDefs.streams.opacity);
+  longest.forEach(item => straightStreamLabel(item.layer, item.name));
 }
 
 async function fetchStreamPage(layerId, where, geom, simplify, offset) {
@@ -4257,8 +4258,8 @@ async function refreshStreams() {
       xmax: b.getEast(), ymax: b.getNorth(),
       spatialReference: { wkid: 4326 }
     });
-    const where = z < 10 ? 'da>=10' : '1=1';
-    const cap = z >= 12 ? 12000 : z >= 10 ? 8000 : 4000;
+    const where = z < 8 ? 'da>=1000' : z < 10 ? 'da>=10' : '1=1';
+    const cap = z < 8 ? 7000 : z >= 12 ? 12000 : z >= 10 ? 8000 : 6000;
     const features = await fetchStreamSet(1, where, geom, simplify, cap);
     if (z >= 13) {
       const small = await fetchStreamSet(2, '1=1', geom, simplify, 8000);
