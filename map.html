@@ -1455,6 +1455,16 @@ presettlement: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/FloodHazard_BestAvai_DNR_Water_PROD/FeatureServer'
   }
 },
+  floodElev: {
+  name: 'DNR Flood Elevation Points',
+  group: 'Hydrology',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDNR Division of Water — Flood Elevation Points (FEPv2)',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/FLOOD_FEPv2_PROD/FeatureServer'
+  }
+},
 // Landslides (Highways)
 'landslides-hw': {
   name: 'Landslides (Highways)',
@@ -3658,6 +3668,7 @@ function floodBestDetail(p) {
     + '<div style="margin-top:6px;">This map is not intended to rate flood insurance, certify a base flood elevation, or decide a permit. The National Flood Insurance Program rates insurance from the effective Flood Insurance Rate Map. A newer Division of Water study does not change that rating until FEMA assigns the revision an effective date. The Division of Water acts on a Construction in a Floodway permit. The community floodplain administrator administers the local ordinance.</div>'
     + '<div style="margin-top:8px;"><a href="https://www.in.gov/dnr/water/surface-water/indiana-floodplain-mapping/indiana-floodplain-information-portal/" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">Indiana Floodplain Information Portal</a> — Floodplain Analysis and Regulatory Assessment (FARA). The Division of Water uses a FARA for local floodplain permits in Zone A, for unmapped or known flood-prone streams, and where the drainage area exceeds one square mile.</div>'
     + '<div style="margin-top:6px;"><a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">FEMA Map Service Center</a> — effective Flood Insurance Rate Map.</div>'
+    + '<div style="margin-top:6px;"><a href="https://www.in.gov/dnr/water/publications/" target="_blank" rel="noopener" style="color:#113d43; font-weight:bold;">Division of Water map catalog</a> — scroll to Floodplain Mapping for index sheets.</div>'
     + '</div>';
 }
 
@@ -3731,6 +3742,122 @@ async function refreshFloodBest() {
 
 map.on('moveend', refreshFloodBest);
 map.on('zoomend', refreshFloodBest);
+
+// DNR flood elevation points (live priority). FEPv2 production.
+// Backup files are not loaded statewide.
+// A local floodElevA.geojson is used only if the live service fails and the file exists.
+let floodElevLayer = L.layerGroup();
+layerDefs.floodElev.layer = floodElevLayer;
+let floodElevLocal = null;
+const FLOOD_ELEV_MIN_ZOOM = 13;
+
+function floodElevColor(version) {
+  const v = String(version == null ? '' : version);
+  if (v === '1.0') return '#38a800';
+  if (v === '1.5') return '#e60000';
+  if (v === '1.75') return '#b6ddfc';
+  if (v === '2.0') return '#fcfcb8';
+  return '#828282';
+}
+
+function floodElevMarker(f, latlng) {
+  const fill = floodElevColor(f.properties && f.properties.version);
+  const pale = fill === '#b6ddfc' || fill === '#fcfcb8';
+  return L.circleMarker(latlng, {
+    radius: 4,
+    color: pale ? '#333' : fill,
+    weight: 1,
+    fillColor: fill,
+    fillOpacity: 0.9
+  });
+}
+
+async function ensureFloodElevLocal() {
+  if (floodElevLocal) return floodElevLocal;
+  if (floodElevLocal === false) return null;
+  try {
+    const r = await fetch('floodElevA.geojson');
+    if (!r.ok) { floodElevLocal = false; return null; }
+    floodElevLocal = await r.json();
+    return floodElevLocal;
+  } catch (e) {
+    floodElevLocal = false;
+    return null;
+  }
+}
+
+let floodElevLoading = false;
+async function refreshFloodElev() {
+  if (floodElevLoading) return;
+  if (!active.includes('floodElev') || map.getZoom() < FLOOD_ELEV_MIN_ZOOM) {
+    floodElevLayer.clearLayers();
+    return;
+  }
+
+  floodElevLoading = true;
+  startLoad('DNR Flood Elevation Points');
+  const b = map.getBounds();
+
+  try {
+    let drawn = false;
+    try {
+      const geom = JSON.stringify({
+        xmin: b.getWest(), ymin: b.getSouth(),
+        xmax: b.getEast(), ymax: b.getNorth(),
+        spatialReference: { wkid: 4326 }
+      });
+      const features = [];
+      for (let offset = 0; offset < 4000; offset += 2000) {
+        const url = 'https://gisdata.in.gov/server/rest/services/Hosted/FLOOD_FEPv2_PROD/FeatureServer/0/query' +
+          '?where=1%3D1' +
+          '&geometry=' + encodeURIComponent(geom) +
+          '&geometryType=esriGeometryEnvelope' +
+          '&inSR=4326&outSR=4326' +
+          '&spatialRel=esriSpatialRelIntersects' +
+          '&outFields=streamname,huc10,wsel1,version' +
+          '&f=geojson' +
+          '&resultOffset=' + offset +
+          '&resultRecordCount=2000';
+        const data = await fetchWithTimeout(url, 15000);
+        const page = (data && data.features) || [];
+        features.push(...page);
+        if (page.length < 2000) break;
+      }
+      floodElevLayer.clearLayers();
+      if (features.length) {
+        L.geoJSON({ type: 'FeatureCollection', features: features }, {
+          pointToLayer: floodElevMarker
+        }).addTo(floodElevLayer);
+        applyOpacity(floodElevLayer, layerDefs.floodElev.opacity, layerDefs.floodElev.fillScale);
+      }
+      drawn = true;
+    } catch (e) {}
+
+    if (!drawn) {
+      const local = await ensureFloodElevLocal();
+      floodElevLayer.clearLayers();
+      if (local && local.features) {
+        const filtered = local.features.filter(f => {
+          const c = f.geometry && f.geometry.coordinates;
+          if (!c) return false;
+          return c[1] >= b.getSouth() && c[1] <= b.getNorth() && c[0] >= b.getWest() && c[0] <= b.getEast();
+        });
+        if (filtered.length) {
+          L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
+            pointToLayer: floodElevMarker
+          }).addTo(floodElevLayer);
+          applyOpacity(floodElevLayer, layerDefs.floodElev.opacity, layerDefs.floodElev.fillScale);
+        }
+      }
+    }
+  } finally {
+    finishLoad();
+    floodElevLoading = false;
+  }
+}
+
+map.on('moveend', refreshFloodElev);
+map.on('zoomend', refreshFloodElev);
 
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
@@ -4443,6 +4570,7 @@ async function addLayer(id) {
   if (id === 'indiana1886') await loadIndiana1886();
   if (id === 'bedrockJointing') await loadBedrockJointing();
   if (id === 'floodBest') await refreshFloodBest();
+  if (id === 'floodElev') await refreshFloodElev();
 
 
   const def = layerDefs[id];
@@ -4751,6 +4879,33 @@ if (id === 'counties') {
             detailHtml: floodBestDetail(p),
             source: def.source || null
           });
+        });
+      });
+      } else if (id === 'floodElev') {
+      if (!map.hasLayer(floodElevLayer)) return;
+      const near = [];
+      floodElevLayer.eachLayer(group => {
+        group.eachLayer(l => {
+          if (!l.getLatLng) return;
+          const d = map.distance(e.latlng, l.getLatLng());
+          if (d < 15) near.push({ d: d, l: l });
+        });
+      });
+      near.sort((a, b) => a.d - b.d);
+      near.slice(0, 5).forEach(item => {
+        const p = (item.l.feature && item.l.feature.properties) || {};
+        const elev = p.wsel1 == null ? '—' : (Math.round(p.wsel1 * 10) / 10) + ' ft (NAVD 88)';
+        hits.push({
+          layerName: 'DNR Flood Elevation Points',
+          layer: item.l,
+          attrs: {
+            'Stream': p.streamname || '—',
+            'HUC 10': p.huc10 || '—',
+            '1% water-surface elevation': elev,
+            'Version': p.version || '—',
+            'Note': 'The 1% water-surface elevation is the base flood elevation on this point. Version is the symbol class published with the layer.'
+          },
+          source: def.source || null
         });
       });
 } else if (id === 'piletests') {
@@ -5574,6 +5729,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
   <div class="basemap-item" data-add="floodBest" style="margin-left:12px; font-size:12px;">DNR Best Available Flood Hazard</div>
+  <div class="basemap-item" data-add="floodElev" style="margin-left:12px; font-size:12px;">DNR Flood Elevation Points</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
