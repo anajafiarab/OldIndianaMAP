@@ -995,6 +995,9 @@ function finishLoad() {
 
 let active = JSON.parse(localStorage.getItem('activeLayers') || '[]');
 function saveActive() { localStorage.setItem('activeLayers', JSON.stringify(active)); }
+let openSections = JSON.parse(localStorage.getItem('openSections') || '[]');
+function saveOpenSections() { localStorage.setItem('openSections', JSON.stringify(openSections)); }
+
 
 function applyOpacity(layer, opacity, fillScale) {
   if (!layer) return;
@@ -5268,7 +5271,39 @@ if (map.hasLayer(lidarHS)) {
 }// Click Handler end
 
 }); // closes map.on('click'...)
-  const sidebar = document.getElementById('sidebar');
+  
+function sectionKey(details) {
+  const summary = details.querySelector('summary');
+  const label = summary ? summary.textContent.trim() : '';
+  let group = '';
+  let el = details.previousElementSibling;
+  while (el) {
+    if (el.tagName === 'DIV' && (el.style.fontWeight === 'bold' || el.style.fontWeight === '700')) {
+      group = el.textContent.trim();
+      break;
+    }
+    el = el.previousElementSibling;
+  }
+  return group + ' / ' + label;
+}
+
+function bindSectionMemory() {
+  sidebar.querySelectorAll('details').forEach(d => {
+    const key = sectionKey(d);
+    if (openSections.includes(key)) d.open = true;
+    d.addEventListener('toggle', () => {
+      const k = sectionKey(d);
+      if (d.open) {
+        if (!openSections.includes(k)) openSections.push(k);
+      } else {
+        openSections = openSections.filter(x => x !== k);
+      }
+      saveOpenSections();
+    });
+  });
+}
+
+const sidebar = document.getElementById('sidebar');
   const tools = document.querySelectorAll('.tool');
   function setActiveTool(id) {
     tools.forEach(t => t.classList.remove('active'));
@@ -5300,7 +5335,8 @@ if (map.hasLayer(lidarHS)) {
       });
     });
   });
-// Button Handlers
+
+  // Button Handlers
   document.getElementById('add-content-btn').addEventListener('click', () => {
     setActiveTool('add-content-btn');
  // sidebar content for adding layers   
@@ -5452,13 +5488,15 @@ if (map.hasLayer(lidarHS)) {
     sidebar.querySelectorAll('[data-add]').forEach(item => {
       item.addEventListener('click', () => addLayer(item.dataset.add));
     });
-        document.getElementById('add-kmz-btn').onclick = () => {
+    document.getElementById('add-kmz-btn').onclick = () => {
       document.getElementById('kmz-file').click();
     };
     document.getElementById('kmz-file').onchange = (e) => {
       if (e.target.files[0]) loadKMZ(e.target.files[0]);
     };
+    bindSectionMemory();
   });
+
   // Measurement panel open/close
   const measurePanel = document.getElementById('measure-panel');
   document.getElementById('measure-btn').addEventListener('click', () => {
