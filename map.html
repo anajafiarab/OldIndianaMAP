@@ -735,6 +735,7 @@ html, body {
 <script src="https://unpkg.com/proj4@2.9.0/dist/proj4.js"></script>
 <script src="https://unpkg.com/georaster/dist/georaster.browser.bundle.min.js"></script>
 <script src="https://unpkg.com/georaster-layer-for-leaflet/dist/georaster-layer-for-leaflet.min.js"></script>
+<script src="https://unpkg.com/leaflet-textpath@1.2.3/leaflet.textpath.js"></script>
 
 <script>
   const BUILDING = true;   // false when the site is steady
@@ -1489,6 +1490,18 @@ presettlement: {
   source: {
     label: 'IDNR Division of Water — Dam breach inundation',
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/DOW_Dam_Breach_Inundation_Area/FeatureServer'
+  }
+},
+  streams: {
+  name: 'Rivers and Streams at least 1 square mile',
+  lazy: true,
+  load: loadStreams,
+  layer: null,
+  group: 'Hydrology',
+  opacity: 1,
+  source: {
+    label: 'IDNR Division of Water — Stream drainage areas',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Stream_Drainage_Areas_1/FeatureServer'
   }
 },
 // Landslides (Highways)
@@ -4107,6 +4120,125 @@ function damBreachAttrs(p) {
   put('Note', 'This polygon is a dam-breach study for one structure. It is not a flood-insurance map. Studies cover 152 jurisdictional dams, most of them a fair-weather failure of that dam alone. On many, the mapped wave was assumed to end inside the 100-year floodplain. A dam with no polygon was not mapped in this layer.');
   return attrs;
 }
+//Streams Loader
+let streamsLayer = L.layerGroup();
+let streamsLoading = false;
+const STREAMS_MIN_ZOOM = 10;
+
+function streamStyle(p) {
+  const da = Number(p.da) || 0;
+  let weight = 1;
+  if (da > 500) weight = 4;
+  else if (da > 100) weight = 3;
+  else if (da > 10) weight = 2;
+  return { color: '#0a93fc', weight: weight, opacity: 0.95, lineCap: 'round', lineJoin: 'round' };
+}
+
+function streamMeters(layer) {
+  let ll = layer.getLatLngs();
+  const lines = (ll[0] && ll[0].lat != null) ? [ll] : ll;
+  let m = 0;
+  lines.forEach(line => {
+    for (let i = 1; i < line.length; i++) m += map.distance(line[i - 1], line[i]);
+  });
+  return m;
+}
+
+function drawStreams(data) {
+  streamsLayer.clearLayers();
+  const features = (data && data.features) || [];
+  if (!features.length) return;
+  const labelZoom = map.getZoom() >= 13;
+  const longest = new Map();
+  const group = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    style: f => streamStyle(f.properties || {}),
+    onEachFeature: (f, layer) => {
+      if (!labelZoom) return;
+      const name = ((f.properties && f.properties.streamname) || '').trim();
+      if (!name) return;
+      const m = streamMeters(layer);
+      const prev = longest.get(name);
+      if (!prev || m > prev.m) longest.set(name, { layer: layer, m: m, name: name });
+    }
+  });
+  group.addTo(streamsLayer);
+  const label = () => {
+    if (!labelZoom) return;
+    longest.forEach(item => {
+      if (item.m < 500 || !item.layer.setText) return;
+      item.layer.setText(item.name, {
+        center: true,
+        offset: -10,
+        attributes: { fill: '#08315c', 'font-size': '11', 'font-family': 'Tahoma, sans-serif' }
+      });
+    });
+  };
+  if (map.hasLayer(streamsLayer)) label();
+  else streamsLayer.once('add', label);
+  applyOpacity(streamsLayer, layerDefs.streams.opacity);
+}
+
+async function refreshStreams() {
+  if (streamsLoading) return;
+  if (!map.hasLayer(streamsLayer) || !active.includes('streams') || map.getZoom() < STREAMS_MIN_ZOOM) {
+    streamsLayer.clearLayers();
+    return;
+  }
+  streamsLoading = true;
+  startLoad('Rivers and Streams');
+  try {
+    const b = map.getBounds();
+    const z = map.getZoom();
+    const simplify = Math.max(0.00004, 0.001 / Math.pow(2, z - 10)).toFixed(5);
+    const cap = z >= 13 ? 4000 : z >= 12 ? 5000 : z >= 11 ? 3000 : 2500;
+    const geom = JSON.stringify({
+      xmin: b.getWest(), ymin: b.getSouth(),
+      xmax: b.getEast(), ymax: b.getNorth(),
+      spatialReference: { wkid: 4326 }
+    });
+    const features = [];
+    for (let off = 0; off < cap; off += 1000) {
+      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/Stream_Drainage_Areas_1/FeatureServer/1/query' +
+        '?where=1%3D1' +
+        '&geometry=' + encodeURIComponent(geom) +
+        '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326' +
+        '&spatialRel=esriSpatialRelIntersects' +
+        '&outFields=streamname,da,huc12,basinteam' +
+        '&orderByFields=da%20DESC' +
+        '&geometryPrecision=5&maxAllowableOffset=' + simplify +
+        '&returnGeometry=true&f=geojson' +
+        '&resultOffset=' + off + '&resultRecordCount=1000';
+      const data = await fetchWithTimeout(url, 20000);
+      const feats = (data && data.features) || [];
+      features.push.apply(features, feats);
+      if (feats.length < 1000) break;
+    }
+    drawStreams({ type: 'FeatureCollection', features: features });
+  } finally {
+    finishLoad();
+    streamsLoading = false;
+  }
+}
+
+async function loadStreams() {
+  layerDefs.streams.layer = streamsLayer;
+  if (!map.hasLayer(streamsLayer)) streamsLayer.addTo(map);
+  await refreshStreams();
+}
+
+function streamAttrs(p) {
+  const attrs = {};
+  const put = (k, v) => { if (v != null && String(v).trim() !== '') attrs[k] = v; };
+  put('Stream', p.streamname);
+  const da = Number(p.da);
+  if (isFinite(da)) put('Drainage area', da.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' sq mi');
+  put('HUC 12', p.huc12);
+  put('Basin team', p.basinteam);
+  return attrs;
+}
+
+map.on('moveend', refreshStreams);
+
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
   if (layerDefs.landslides.layer) return;
@@ -4821,6 +4953,7 @@ async function addLayer(id) {
   if (id === 'floodElev') await refreshFloodElev();
   if (id === 'dams') await loadDams();
   if (id === 'damBreach') await loadDamBreach();
+  if (id === 'streams') await loadStreams();
 
 
   const def = layerDefs[id];
@@ -5188,6 +5321,28 @@ if (id === 'counties') {
           });
         });
       });
+      } else if (id === 'streams') {
+      if (!map.hasLayer(streamsLayer)) return;
+      let best = null;
+      let bestD = 12;
+      const pxy = map.latLngToLayerPoint(e.latlng);
+      streamsLayer.eachLayer(group => {
+        group.eachLayer(l => {
+          if (!l.closestLayerPoint || !l.feature) return;
+          const c = l.closestLayerPoint(pxy);
+          if (!c) return;
+          const d = pxy.distanceTo(c);
+          if (d < bestD) { bestD = d; best = l; }
+        });
+      });
+      if (best) {
+        hits.push({
+          layerName: 'Rivers and Streams at least 1 square mile',
+          layer: best,
+          attrs: streamAttrs(best.feature.properties || {}),
+          source: def.source || null
+        });
+      }
 } else if (id === 'piletests') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -6139,6 +6294,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="hydrogeo" style="margin-left:12px; font-size:12px;">Hydrogeologic Settings</div>
   <div class="basemap-item" data-add="wells" style="margin-left:12px; font-size:12px;">IDNR Water Wells</div>
+  <div class="basemap-item" data-add="streams" style="margin-left:12px; font-size:12px;">Rivers and Streams at least 1 square mile</div>
   <div class="basemap-item" data-add="unconsolidatedPSM" style="margin-left:12px; font-size:12px;">Unconsolidated Potentiometric Surface</div>
 </details>
 
