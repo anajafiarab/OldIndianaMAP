@@ -5345,7 +5345,7 @@ if (h.requestForm) {
 }
     
         // Cross-section images for hydrogeologic units
-    const unitCode = (h.attrs['SETTING'] || h.attrs['Unit'] || '').trim();
+   const unitCode = ((h.attrs && (h.attrs['SETTING'] || h.attrs['Unit'])) || '').trim();
     if (unitCode && hydrogeoUnits[unitCode]) {
       html += `<div style="margin-top:12px; border-top:1px solid #ccc; padding-top:8px;">`;
       html += `<strong>Cross-sections</strong>`;
