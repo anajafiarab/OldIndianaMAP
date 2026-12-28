@@ -5574,14 +5574,15 @@ if (id === 'counties') {
         });
       });
       found.sort((a, b) => a.d - b.d);
-      found.forEach(item => {
-        hits.push({
-          layerName: 'Coal Mine Information System',
-          layer: item.layer,
-          attrs: cmisAttrs(item.layer.feature.properties, item.kind),
-          source: def.source || null
-        });
-      });
+found.forEach(item => {
+  hits.push({
+    layerName: 'Coal Mine Information System',
+    layer: item.layer,
+    attrs: cmisAttrs(item.layer.feature.properties, item.kind),
+    source: def.source || null,
+    sourceText: 'This layer is not a substitute for the Division of Reclamation\'s map. See the <a href="https://www.in.gov/dnr/reclamation/abandoned-mines/coal-mine-information-system/" target="_blank" rel="noopener" style="color:#3d5c3d;">Coal Mine Information System</a> page.'
+  });
+});
 }else if (id === 'landslides') {
       checkLayer(def, 'Landslide Inventory', p => ({
         'Slide ID': p.slide_ID || '—',
