@@ -599,7 +599,8 @@ html, body {
   pointer-events: none;
 }
 
-
+.cmis-entry { background: none !important; border: none !important; }
+.cmis-entry img { display: block; pointer-events: none; }
 
   </style>
 </head>
@@ -1550,6 +1551,18 @@ presettlement: {
   source: {
     label: 'IDNR Division of Water — Stream drainage areas',
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Stream_Drainage_Areas_1/FeatureServer'
+  }
+},
+  cmis: {
+  name: 'Coal Mine Information System',
+  lazy: true,
+  load: loadCmis,
+  group: 'DNR',
+  layer: null,
+  opacity: 0.65,
+  source: {
+    label: 'IDNR Division of Reclamation — Coal Mine Information System',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/CMIS_1/FeatureServer'
   }
 },
 // Landslides (Highways)
@@ -4439,7 +4452,7 @@ async function loadStreams() {
 function streamAttrs(p) {
   const attrs = {};
   const put = (k, v) => { if (v != null && String(v).trim() !== '') attrs[k] = v; };
-  put('Stream', p.streamname);
+  put('Stream', (p.streamname || '').trim() || 'Unnamed');
   const da = Number(p.da);
   if (isFinite(da)) put('Drainage area', da.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' sq mi');
   put('HUC 12', p.huc12);
@@ -4448,6 +4461,135 @@ function streamAttrs(p) {
 }
 
 map.on('moveend', refreshStreams);
+
+
+//CMIS LOADER
+let cmisLayer = L.layerGroup();
+let cmisReady = false;
+
+const CMIS_ENTRY = {
+  Hoist:   { src: 'images/cmis/entry-hoist.png',   w: 13, h: 13, label: 'Hoist shaft' },
+  Other:   { src: 'images/cmis/entry-air.png',     w: 14, h: 14, label: 'Air / escape shaft' },
+  Slope:   { src: 'images/cmis/entry-slope.png',   w: 18, h: 10, label: 'Slope or drift' },
+  Unknown: { src: 'images/cmis/entry-unknown.png', w: 13, h: 12, label: 'Unknown entry' }
+};
+
+function cmisCounty(s) {
+  return String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+}
+function cmisYear(y) {
+  y = Number(y);
+  return y >= 1800 && y < 2100 ? y : null;
+}
+function cmisYears(a, b) {
+  a = cmisYear(a);
+  b = cmisYear(b);
+  if (a && b && a !== b) return a + '–' + b;
+  if (a && b) return String(a);
+  if (a) return 'From ' + a;
+  if (b) return 'Through ' + b;
+  return '';
+}
+function cmisLink(url, label) {
+  if (!url || !/^https:\/\//i.test(String(url))) return '';
+  return '<a href="' + url + '" target="_blank" rel="noopener" style="color:#113d43;font-weight:bold;">' + label + '</a>';
+}
+
+function cmisEntryIcon(p) {
+  const spec = CMIS_ENTRY[p.entry_type] || CMIS_ENTRY.Unknown;
+  const rot = Number(p.symbol_rotation) || 0;
+  return L.divIcon({
+    className: 'cmis-entry',
+    html: '<img alt="" src="' + spec.src + '" width="' + spec.w + '" height="' + spec.h + '" style="transform:rotate(' + rot + 'deg)">',
+    iconSize: [spec.w, spec.h],
+    iconAnchor: [spec.w / 2, spec.h / 2]
+  });
+}
+
+function drawCmis(parts) {
+  cmisLayer.clearLayers();
+  const add = (features, opts) => {
+    if (!features || !features.length) return;
+    L.geoJSON({ type: 'FeatureCollection', features: features }, opts).addTo(cmisLayer);
+  };
+  add(parts.under, { style: { color: '#002673', weight: 1, fillColor: '#004da8', fillOpacity: 0.55 } });
+  add(parts.surface, { style: { color: '#732600', weight: 1, fillColor: '#a83800', fillOpacity: 0.55 } });
+  add(parts.entries, { pointToLayer: (f, latlng) => L.marker(latlng, { icon: cmisEntryIcon(f.properties || {}) }) });
+  applyOpacity(cmisLayer, layerDefs.cmis.opacity);
+}
+
+async function fetchCmis(layerId, fields) {
+  const features = [];
+  for (let off = 0; off < 20000; off += 1000) {
+    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/CMIS_1/FeatureServer/' + layerId + '/query' +
+      '?where=1%3D1&outFields=' + fields +
+      '&outSR=4326&f=geojson&geometryPrecision=6' +
+      '&resultOffset=' + off + '&resultRecordCount=1000';
+    const data = await fetchWithTimeout(url, 20000);
+    const feats = (data && data.features) || [];
+    features.push.apply(features, feats);
+    if (feats.length < 1000) break;
+  }
+  return features;
+}
+
+async function cmisLocal() {
+  async function read(file) {
+    const r = await fetch(file);
+    if (!r.ok) throw new Error(file);
+    return (await r.json()).features || [];
+  }
+  return {
+    entries: await read('cmis-entries.geojson'),
+    under: await read('cmis-underground.geojson'),
+    surface: await read('cmis-surface.geojson')
+  };
+}
+
+async function loadCmis() {
+  layerDefs.cmis.layer = cmisLayer;
+  if (cmisReady) return;
+  startLoad('Coal mines');
+  try {
+    let parts = null;
+    try {
+      parts = {
+        entries: await fetchCmis(0, 'entry_type,entry_depth,mine_number,map_number,symbol_rotation,county_name'),
+        under: await fetchCmis(1, 'mine_number,year_start,year_end,map_number,source_confidence,reaffected,county_name,map_available,report_link2,map_link'),
+        surface: await fetchCmis(2, 'mine_number,year_start,year_end,map_number,source_confidence,reaffected,county_name,mine_report2')
+      };
+    } catch (e) {
+      parts = await cmisLocal();
+    }
+    drawCmis(parts);
+    cmisReady = true;
+  } finally {
+    finishLoad();
+  }
+}
+
+function cmisAttrs(p, kind) {
+  const attrs = {};
+  const put = (k, v) => { if (v != null && String(v).trim() !== '') attrs[k] = v; };
+  if (kind === 'entry') put('Entry', (CMIS_ENTRY[p.entry_type] || CMIS_ENTRY.Unknown).label);
+  else put('Mine', kind === 'under' ? 'Underground' : 'Surface');
+  if (p.mine_number) put('Mine number', String(p.mine_number));
+  put('County', cmisCounty(p.county_name));
+  put('Years', cmisYears(p.year_start, p.year_end));
+  const depth = Number(p.entry_depth);
+  if (isFinite(depth) && depth > 0) put('Depth', Math.round(depth).toLocaleString() + ' ft');
+  const mapNo = Number(p.map_number);
+  if (mapNo > 0 && mapNo < 999990) put('Map number', String(mapNo));
+  if (p.source_confidence === 1 || p.source_confidence === 0) {
+    put('Source confidence', p.source_confidence === 1 ? 'Original mine map' : 'Approximate or secondary source');
+  }
+  if (Number(p.reaffected) === 1) put('Mined again', 'Yes');
+  const report = cmisLink(p.report_link2 || p.mine_report2, 'Open report');
+  const mineMap = cmisLink(p.map_link, 'Open mine map');
+  if (report) put('Report', report);
+  if (mineMap) put('Mine map', mineMap);
+  return attrs;
+}
 
 // Landslide Inventory Loader (split files)
 async function loadLandslides() {
@@ -5166,6 +5308,7 @@ async function addLayer(id) {
   if (id === 'dams') await loadDams();
   if (id === 'damBreach') await loadDamBreach();
   if (id === 'streams') await loadStreams();
+  if (id === 'cmis') await loadCmis();
 
 
   const def = layerDefs[id];
@@ -5413,6 +5556,32 @@ if (id === 'counties') {
       ? ` <a href="${p.MORE_INFO}" target="_blank" rel="noopener">doi.org/10.1086/336312</a>`
       : '')
   }));
+  } else if (id === 'cmis') {
+      if (!map.hasLayer(cmisLayer)) return;
+      const found = [];
+      cmisLayer.eachLayer(group => {
+        if (!group.eachLayer) return;
+        group.eachLayer(l => {
+          const p = l.feature && l.feature.properties;
+          if (!p) return;
+          if (l.getLatLng) {
+            const d = map.latLngToLayerPoint(e.latlng).distanceTo(map.latLngToLayerPoint(l.getLatLng()));
+            if (d <= 12) found.push({ kind: 'entry', layer: l, d: d });
+          } else if (pointInLayer(e.latlng, l)) {
+            const kind = ('report_link2' in p || 'map_available' in p) ? 'under' : 'surface';
+            found.push({ kind: kind, layer: l, d: 50 });
+          }
+        });
+      });
+      found.sort((a, b) => a.d - b.d);
+      found.forEach(item => {
+        hits.push({
+          layerName: 'Coal Mine Information System',
+          layer: item.layer,
+          attrs: cmisAttrs(item.layer.feature.properties, item.kind),
+          source: def.source || null
+        });
+      });
 }else if (id === 'landslides') {
       checkLayer(def, 'Landslide Inventory', p => ({
         'Slide ID': p.slide_ID || '—',
@@ -6404,11 +6573,12 @@ const sidebar = document.getElementById('sidebar');
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">DNR</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
-  <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
+  <div class="basemap-item" data-add="cmis" style="margin-left:12px; font-size:12px;">Coal Mine Information System</div>
   <div class="basemap-item" data-add="floodBest" style="margin-left:12px; font-size:12px;">DNR Best Available Flood Hazard</div>
   <div class="basemap-item" data-add="dams" style="margin-left:12px; font-size:12px;">DNR Dams</div>
   <div class="basemap-item" data-add="damBreach" style="margin-left:12px; font-size:12px;">DNR Dam Breach Inundation</div>
   <div class="basemap-item" data-add="floodElev" style="margin-left:12px; font-size:12px;">DNR Flood Elevation Points</div>
+   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
