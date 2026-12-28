@@ -560,7 +560,7 @@ html, body {
   top: 0;
   transform-origin: center center;
   font-family: Tahoma, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #08315c;
   white-space: nowrap;
@@ -4140,37 +4140,55 @@ let streamsLoading = false;
 const STREAMS_MIN_ZOOM = 6;
 
 function placeRiverLabel(g) {
-  let sx = 0, sy = 0, sl = 0, cx = 0, cy = 0;
-  const mids = [];
+  const segs = [];
   g.segs.forEach(seg => {
-    const a = seg[0], b = seg[1];
-    const dx = b.x - a.x, dy = b.y - a.y;
+    const dx = seg[1].x - seg[0].x;
+    const dy = seg[1].y - seg[0].y;
     const d = Math.hypot(dx, dy);
     if (d < 0.5) return;
-    const ang = Math.atan2(dy, dx);
-    sx += Math.cos(ang * 2) * d;
-    sy += Math.sin(ang * 2) * d;
-    sl += d;
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    cx += mx * d;
-    cy += my * d;
-    mids.push({ x: mx, y: my, d: d });
+    let ang = Math.atan2(dy, dx);
+    if (ang < 0) ang += Math.PI;
+    segs.push({
+      d: d, ang: ang,
+      x: (seg[0].x + seg[1].x) / 2,
+      y: (seg[0].y + seg[1].y) / 2
+    });
   });
+  let sl = 0;
+  segs.forEach(s => { sl += s.d; });
   const need = g.da >= 500 ? 16 : g.da >= 100 ? 22 : Math.max(26, g.name.length * 4);
-  if (sl < need || !mids.length) return;
-  cx /= sl;
-  cy /= sl;
-  let best = mids[0], bestD = Infinity;
-  mids.forEach(m => {
-    const dd = (m.x - cx) * (m.x - cx) + (m.y - cy) * (m.y - cy);
-    if (dd < bestD) { bestD = dd; best = m; }
+  if (sl < need || !segs.length) return;
+
+  const NB = 18;
+  const bins = new Array(NB).fill(0);
+  segs.forEach(s => {
+    bins[Math.min(NB - 1, Math.floor(s.ang / Math.PI * NB))] += s.d;
   });
-  let deg = Math.atan2(sy, sx) / 2 * 180 / Math.PI;
+  const smooth = bins.map((v, i) => v + bins[(i + 1) % NB] * 0.65 + bins[(i + NB - 1) % NB] * 0.65);
+  let peak = 0;
+  for (let i = 1; i < NB; i++) if (smooth[i] > smooth[peak]) peak = i;
+  const trend = (peak + 0.5) * Math.PI / NB;
+
+  const near = segs.filter(s => {
+    let diff = Math.abs(s.ang - trend);
+    if (diff > Math.PI / 2) diff = Math.PI - diff;
+    return diff < Math.PI / 10;
+  });
+  const pool = near.length ? near : segs;
+  let cx = 0, cy = 0, w = 0;
+  pool.forEach(s => { cx += s.x * s.d; cy += s.y * s.d; w += s.d; });
+  cx /= w;
+  cy /= w;
+  let anchor = pool[0], bestD = Infinity;
+  pool.forEach(s => {
+    const dd = (s.x - cx) * (s.x - cx) + (s.y - cy) * (s.y - cy);
+    if (dd < bestD) { bestD = dd; anchor = s; }
+  });
+
+  let deg = trend * 180 / Math.PI;
   if (deg > 90) deg -= 180;
-  else if (deg < -90) deg += 180;
   const rad = deg * Math.PI / 180;
-  const ux = Math.cos(rad), uy = Math.sin(rad);
-  const at = map.layerPointToLatLng(L.point(best.x - uy * 8, best.y + ux * 8));
+  const at = map.layerPointToLatLng(L.point(anchor.x - Math.sin(rad) * 9, anchor.y + Math.cos(rad) * 9));
   const icon = L.divIcon({
     className: 'stream-label',
     html: '<span style="transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
@@ -4180,7 +4198,6 @@ function placeRiverLabel(g) {
   });
   L.marker(at, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
 }
-
 function labelRivers(features) {
   const z = map.getZoom();
   const groups = new Map();
