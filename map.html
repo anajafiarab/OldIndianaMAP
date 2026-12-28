@@ -371,7 +371,8 @@ html, body {
 }
 /* Analog sliders — consistent overhang for both sets */
 .layer-item input[type=range],
-#hs-controls input[type=range] {
+#hs-controls input[type=range],
+#stream-controls input[type=range] {
   -webkit-appearance: none;
   appearance: none;
   width: 70px;
@@ -410,21 +411,24 @@ html, body {
 }
 
 .layer-item input[type=range]::-webkit-slider-runnable-track,
-#hs-controls input[type=range]::-webkit-slider-runnable-track {
+#hs-controls input[type=range]::-webkit-slider-runnable-track,
+#stream-controls input[type=range]::-webkit-slider-runnable-track {
   height: 3px;
   background: transparent;
   border: none;
 }
 
 .layer-item input[type=range]::-moz-range-track,
-#hs-controls input[type=range]::-moz-range-track {
+#hs-controls input[type=range]::-moz-range-track,
+#stream-controls input[type=range]::-moz-range-track {
   height: 3px;
   background: transparent;
   border: none;
 }
 
 .layer-item input[type=range]::-webkit-slider-thumb,
-#hs-controls input[type=range]::-webkit-slider-thumb {
+#hs-controls input[type=range]::-webkit-slider-thumb,
+#stream-controls input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 10px;
@@ -438,7 +442,8 @@ html, body {
 }
 
 .layer-item input[type=range]::-moz-range-thumb,
-#hs-controls input[type=range]::-moz-range-thumb {
+#hs-controls input[type=range]::-moz-range-thumb,
+#stream-controls input[type=range]::-moz-range-thumb {
   width: 10px;
   height: 16px;
   background: #505050;
@@ -447,6 +452,32 @@ html, body {
   cursor: pointer;
   box-shadow: 0 1px 1px rgba(0,0,0,0.3);
 }
+
+/* Streams checkboxes*/
+#stream-controls input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  margin: 0 4px 0 0;
+}
+#stream-controls input[type=checkbox]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -4px;
+  left: 0;
+  font-size: 11px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+#stream-controls input[type=checkbox]:active { background: #e0e0e0; }
 
 /* Windows-style checkboxes */
 .layer-item input[type=checkbox] {
@@ -567,6 +598,9 @@ html, body {
   text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
   pointer-events: none;
 }
+
+
+
   </style>
 </head>
 <body>
@@ -4166,6 +4200,14 @@ function streamQuery(z) {
   };
 }
 
+function streamLabelPx(da) {
+  let off = -3;
+  if (da >= 5000) off = 0;
+  else if (da >= 400) off = -1;
+  else if (da >= 40) off = -2;
+  return Math.max(8, streamSettings.labelSize + off);
+}
+
 function renderStreamControls() {
   const container = document.getElementById('stream-controls');
   if (!container) return;
@@ -4176,7 +4218,7 @@ function renderStreamControls() {
                 <input id="stream-detail" type="range" min="0" max="5" value="${streamSettings.detail}" style="width:70px">
         <span id="stream-detail-val" style="font-size:9px; color:#666;">${streamDetailName[streamSettings.detail]}</span>
       </div>
-      <div>Name size:
+      <div>Label size:
         <input id="stream-size" type="range" min="9" max="16" value="${streamSettings.labelSize}" style="width:70px">
         <span id="stream-size-val" style="font-size:9px; color:#666;">${streamSettings.labelSize}</span>
       </div>
@@ -4196,7 +4238,7 @@ function renderStreamControls() {
     streamSettings.labelSize = +e.target.value;
     document.getElementById('stream-size-val').textContent = streamSettings.labelSize;
     document.querySelectorAll('.stream-label span').forEach(el => {
-      el.style.fontSize = streamSettings.labelSize + 'px';
+      el.style.fontSize = streamLabelPx(Number(el.getAttribute('data-da')) || 0) + 'px';
     });
   };
 }
@@ -4268,7 +4310,7 @@ function placeRiverLabel(g) {
   const at = map.layerPointToLatLng(L.point(anchor.x - Math.sin(rad) * 9, anchor.y + Math.cos(rad) * 9));
   const icon = L.divIcon({
     className: 'stream-label',
-    html: '<span style="font-size:' + streamSettings.labelSize + 'px; transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
+        html: '<span data-da="' + g.da + '" style="font-size:' + streamLabelPx(g.da) + 'px; transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
       g.name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</span>',
     iconSize: [0, 0],
     iconAnchor: [0, 0]
