@@ -4138,7 +4138,65 @@ function damBreachAttrs(p) {
 let streamsLayer = L.layerGroup();
 let streamsLoading = false;
 const STREAMS_MIN_ZOOM = 6;
+//Streams Steppers
+let streamSettings = { labels: true, detail: 3, labelSize: 12 };
+let streamDetailTimer = null;
+const streamDetailName = ['Major', 'Fewer', 'Medium', 'Dense', 'Most'];
 
+function streamQuery(z) {
+  const ladder = [2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1, 0];
+  let step = 3;
+  if (z >= 7) step = 4;
+  if (z >= 8) step = 5;
+  if (z >= 9) step = 6;
+  if (z >= 10) step = 7;
+  if (z >= 11) step = 8;
+  if (z >= 12) step = 9;
+  step += streamSettings.detail - 2;
+  if (step < 0) step = 0;
+  if (step > ladder.length - 1) step = ladder.length - 1;
+  const da = ladder[step];
+  return {
+    where: da > 0 ? 'da>=' + da : '1=1',
+    cap: da >= 50 ? 16000 : 22000,
+    small: da === 0
+  };
+}
+
+function renderStreamControls() {
+  const container = document.getElementById('stream-controls');
+  if (!container) return;
+  container.innerHTML = `
+    <div style="font-size:12px; margin:2px 0 6px 4px; padding-bottom:6px; border-bottom:1px solid #ccc;">
+      <label><input id="stream-labels" type="checkbox" ${streamSettings.labels ? 'checked' : ''}> Names</label>
+      <div style="margin-top:4px;">Detail:
+        <input id="stream-detail" type="range" min="0" max="4" value="${streamSettings.detail}" style="width:70px">
+        <span id="stream-detail-val" style="font-size:9px; color:#666;">${streamDetailName[streamSettings.detail]}</span>
+      </div>
+      <div>Name size:
+        <input id="stream-size" type="range" min="9" max="16" value="${streamSettings.labelSize}" style="width:70px">
+        <span id="stream-size-val" style="font-size:9px; color:#666;">${streamSettings.labelSize}</span>
+      </div>
+    </div>
+  `;
+  document.getElementById('stream-labels').onchange = (e) => {
+    streamSettings.labels = e.target.checked;
+    refreshStreams();
+  };
+  document.getElementById('stream-detail').oninput = (e) => {
+    streamSettings.detail = +e.target.value;
+    document.getElementById('stream-detail-val').textContent = streamDetailName[streamSettings.detail];
+    clearTimeout(streamDetailTimer);
+    streamDetailTimer = setTimeout(refreshStreams, 300);
+  };
+  document.getElementById('stream-size').oninput = (e) => {
+    streamSettings.labelSize = +e.target.value;
+    document.getElementById('stream-size-val').textContent = streamSettings.labelSize;
+    document.querySelectorAll('.stream-label span').forEach(el => {
+      el.style.fontSize = streamSettings.labelSize + 'px';
+    });
+  };
+}
 function placeRiverLabel(g) {
   const segs = [];
   g.segs.forEach(seg => {
@@ -4154,10 +4212,16 @@ function placeRiverLabel(g) {
       y: (seg[0].y + seg[1].y) / 2
     });
   });
-  let sl = 0;
-  segs.forEach(s => { sl += s.d; });
+  let sl = 0, vx = 0, vy = 0;
+  segs.forEach(s => {
+    sl += s.d;
+    vx += Math.cos(s.ang * 2) * s.d;
+    vy += Math.sin(s.ang * 2) * s.d;
+  });
   const need = g.da >= 500 ? 16 : g.da >= 100 ? 22 : Math.max(26, g.name.length * 4);
   if (sl < need || !segs.length) return;
+  let mean = Math.atan2(vy, vx) / 2;
+  if (mean < 0) mean += Math.PI;
 
   const NB = 18;
   const bins = new Array(NB).fill(0);
@@ -4167,12 +4231,22 @@ function placeRiverLabel(g) {
   const smooth = bins.map((v, i) => v + bins[(i + 1) % NB] * 0.65 + bins[(i + NB - 1) % NB] * 0.65);
   let peak = 0;
   for (let i = 1; i < NB; i++) if (smooth[i] > smooth[peak]) peak = i;
+  let second = -1;
+  for (let i = 0; i < NB; i++) {
+    if (i === peak) continue;
+    let sep = Math.abs(i - peak);
+    sep = Math.min(sep, NB - sep);
+    if (sep < 3) continue;
+    if (second < 0 || smooth[i] > smooth[second]) second = i;
+  }
   const trend = (peak + 0.5) * Math.PI / NB;
+  const twoLeg = second >= 0 && smooth[second] > smooth[peak] * 0.7;
+  const use = twoLeg ? trend : mean;
 
   const near = segs.filter(s => {
-    let diff = Math.abs(s.ang - trend);
+    let diff = Math.abs(s.ang - use);
     if (diff > Math.PI / 2) diff = Math.PI - diff;
-    return diff < Math.PI / 10;
+    return diff < Math.PI / 8;
   });
   const pool = near.length ? near : segs;
   let cx = 0, cy = 0, w = 0;
@@ -4185,13 +4259,13 @@ function placeRiverLabel(g) {
     if (dd < bestD) { bestD = dd; anchor = s; }
   });
 
-  let deg = trend * 180 / Math.PI;
+  let deg = use * 180 / Math.PI;
   if (deg > 90) deg -= 180;
   const rad = deg * Math.PI / 180;
   const at = map.layerPointToLatLng(L.point(anchor.x - Math.sin(rad) * 9, anchor.y + Math.cos(rad) * 9));
   const icon = L.divIcon({
     className: 'stream-label',
-    html: '<span style="transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
+    html: '<span style="font-size:' + streamSettings.labelSize + 'px; transform: translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg)">' +
       g.name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</span>',
     iconSize: [0, 0],
     iconAnchor: [0, 0]
@@ -4199,7 +4273,7 @@ function placeRiverLabel(g) {
   L.marker(at, { icon: icon, interactive: false, keyboard: false }).addTo(streamsLayer);
 }
 function labelRivers(features) {
-  const z = map.getZoom();
+  if (!streamSettings.labels) return;
   const groups = new Map();
   features.forEach(f => {
     const p = f.properties || {};
@@ -4300,17 +4374,10 @@ async function refreshStreams() {
       xmax: b.getEast(), ymax: b.getNorth(),
       spatialReference: { wkid: 4326 }
     });
-    let where = '1=1';
-    let cap = 8000;
-    if (z < 7) { where = 'da>=200'; cap = 20000; }
-    else if (z < 8) { where = 'da>=100'; cap = 20000; }
-    else if (z < 9) { where = 'da>=50'; cap = 20000; }
-    else if (z < 10) { where = 'da>=10'; cap = 18000; }
-    else if (z < 11) { where = 'da>=10'; cap = 25000; }
-    else if (z < 12) { where = '1=1'; cap = 20000; }
-    const features = await fetchStreamSet(1, where, geom, simplify, cap);
-    if (z >= 12) {
-      const small = await fetchStreamSet(2, '1=1', geom, simplify, z >= 13 ? 12000 : 10000);
+        const q = streamQuery(z);
+    const features = await fetchStreamSet(1, q.where, geom, simplify, q.cap);
+    if (q.small) {
+      const small = await fetchStreamSet(2, '1=1', geom, simplify, 12000);
       features.push.apply(features, small);
     }
     drawStreams({ type: 'FeatureCollection', features: features });
@@ -4914,7 +4981,8 @@ async function loadIndianapolisBedrock() {
             <button class="down" style="padding:0 3px; border:none; background:transparent; cursor:pointer;">↓</button>
           </div>
         </div>
-        ${id === 'lidarhs' ? '<div id="hs-controls"></div>' : ''}
+                ${id === 'lidarhs' ? '<div id="hs-controls"></div>' : ''}
+        ${id === 'streams' ? '<div id="stream-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -4991,7 +5059,8 @@ if (id === 'lidarhs') {
         }
       });
     });
-    if (active.includes('lidarhs')) renderHSControls();
+        if (active.includes('lidarhs')) renderHSControls();
+        if (active.includes('streams')) renderStreamControls();
   }
 
 async function addLayer(id) {
@@ -5427,6 +5496,7 @@ if (id === 'counties') {
       let bestD = 12;
       const pxy = map.latLngToLayerPoint(e.latlng);
       streamsLayer.eachLayer(group => {
+        if (!group.eachLayer) return;
         group.eachLayer(l => {
           if (!l.closestLayerPoint || !l.feature) return;
           const c = l.closestLayerPoint(pxy);
