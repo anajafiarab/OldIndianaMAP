@@ -4141,10 +4141,13 @@ const STREAMS_MIN_ZOOM = 6;
 //Streams Steppers
 let streamSettings = { labels: true, detail: 3, labelSize: 12 };
 let streamDetailTimer = null;
-const streamDetailName = ['Major', 'Fewer', 'Medium', 'Dense', 'Most'];
+const streamDetailName = ['Major', 'Fewer', 'Medium', 'Dense', 'More', 'All'];
 
 function streamQuery(z) {
-  const ladder = [2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1, 0];
+  if (streamSettings.detail >= 5) {
+    return { where: '1=1', cap: 40000, small: true };
+  }
+  const ladder = [2000, 1000, 500, 200, 100, 50, 20, 10, 5, 1];
   let step = 3;
   if (z >= 7) step = 4;
   if (z >= 8) step = 5;
@@ -4157,9 +4160,9 @@ function streamQuery(z) {
   if (step > ladder.length - 1) step = ladder.length - 1;
   const da = ladder[step];
   return {
-    where: da > 0 ? 'da>=' + da : '1=1',
-    cap: da >= 50 ? 16000 : 22000,
-    small: da === 0
+    where: 'da>=' + da,
+    cap: da >= 50 ? 16000 : 24000,
+    small: false
   };
 }
 
@@ -4168,9 +4171,9 @@ function renderStreamControls() {
   if (!container) return;
   container.innerHTML = `
     <div style="font-size:12px; margin:2px 0 6px 4px; padding-bottom:6px; border-bottom:1px solid #ccc;">
-      <label><input id="stream-labels" type="checkbox" ${streamSettings.labels ? 'checked' : ''}> Names</label>
+            <label><input id="stream-labels" type="checkbox" ${streamSettings.labels ? 'checked' : ''}> Labels</label>
       <div style="margin-top:4px;">Detail:
-        <input id="stream-detail" type="range" min="0" max="4" value="${streamSettings.detail}" style="width:70px">
+                <input id="stream-detail" type="range" min="0" max="5" value="${streamSettings.detail}" style="width:70px">
         <span id="stream-detail-val" style="font-size:9px; color:#666;">${streamDetailName[streamSettings.detail]}</span>
       </div>
       <div>Name size:
@@ -4280,8 +4283,6 @@ function labelRivers(features) {
     const name = (p.streamname || '').trim();
     const da = Number(p.da) || 0;
     if (!name) return;
-    const show = da >= 500 ? z >= 6 : da >= 100 ? z >= 7 : da >= 20 ? z >= 8 : da >= 10 ? z >= 9 : z >= 10;
-    if (!show) return;
     let g = groups.get(name);
     if (!g) groups.set(name, g = { name: name, da: 0, segs: [] });
     if (da > g.da) g.da = da;
