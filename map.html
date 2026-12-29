@@ -7209,6 +7209,9 @@ const sidebar = document.getElementById('sidebar');
       if (def && def.layer && map.hasLayer(def.layer)) {
         map.removeLayer(def.layer);
       }
+          openSections = [];
+    saveOpenSections();
+    sidebar.querySelectorAll('details').forEach(d => { d.open = false; });
     });
     active = [];
     saveActive();
