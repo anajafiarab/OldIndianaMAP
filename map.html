@@ -3605,35 +3605,50 @@ function swwfTerm(title, text) {
     + '<span style="color:#666; font-size:11px;">▸</span></div>'
     + '<div class="swwf-body" style="display:none; padding:6px 8px 8px; font-size:12px; line-height:1.45; border-top:1px solid #eee;">' + text + '</div></div>';
 }
-function swwfUseHtml(data, pick) {
-  const pumps = (data && data.pumps) || [];
-  const id = String(pick.id || '').trim();
-  const mine = pumps.find(p => p.source === 'WELL' && String(p.id) === id);
-  const others = pumps.filter(p => p !== mine);
+function swwfDate(iso) {
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return iso || '';
+  return months[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1];
+}
+function swwfUseHtml(data) {
   const page = 'https://www.in.gov/dnr/water/water-availability-use-rights/significant-water-withdrawal-facility-data/';
+  const sources = (data && data.sources) || [];
   let html = '<div style="font-weight:600; margin-bottom:4px;">Reported withdrawals</div>';
-  if (!mine) {
-    html += '<div>This pump has no row in the 2023–2025 withdrawal file.</div>';
-  } else {
-    html += '<div style="margin-bottom:4px;">Pump ' + mine.id + ', well. Amounts are thousands of gallons.</div>';
-    mine.years.slice().reverse().forEach(y => {
+  html += '<div style="margin-bottom:6px;">Amounts are thousands of gallons. Each entry is a well or an intake, as recorded in the workbook.</div>';
+  if (data && data.registered) {
+    html += '<div style="margin-bottom:6px;">Registered ' + swwfDate(data.registered) + '.</div>';
+  }
+  if (!sources.length) {
+    html += '<div>No wells or intakes are in the workbook for this registration.</div>';
+  }
+  sources.forEach(src => {
+    let body = '';
+    const bits = [];
+    if (src.capacityGpm != null) bits.push('Capacity ' + swwfGallons(src.capacityGpm) + ' gpm');
+    if (src.depthFt != null) bits.push('Depth ' + swwfGallons(src.depthFt) + ' ft');
+    if (src.diamIn != null) bits.push('Diameter ' + swwfGallons(src.diamIn) + ' in');
+    if (src.aquifer) bits.push('Aquifer ' + (SWWF_AQUIFER[src.aquifer] ? src.aquifer + ' — ' + SWWF_AQUIFER[src.aquifer] : src.aquifer));
+    if (src.waterBody) bits.push('Water body ' + src.waterBody);
+    if (bits.length) body += '<div style="margin-bottom:6px;">' + bits.join(' · ') + '</div>';
+    if (src.wellLog) {
+      const ref = String(src.wellLog);
+      body += /^\d+$/.test(ref)
+        ? '<div style="margin-bottom:6px;"><a href="https://secure.in.gov/apps/dnr/water/dnr_waterwell?refNo=' + ref + '&_from=SUMMARY&_action=Details" target="_blank">Well log ' + ref + '</a></div>'
+        : '<div style="margin-bottom:6px;">Well log ' + ref + '</div>';
+    }
+    const years = src.years || [];
+    if (!years.length) {
+      body += '<div>No amount reported for 2023–2025.</div>';
+    }
+    years.slice().reverse().forEach(y => {
       const months = (y.months || []).map((n, i) => '<div>' + SWWF_MONTHS[i] + ' ' + swwfGallons(n) + '</div>').join('');
-      html += '<div style="margin:8px 0 2px;"><strong>' + y.year + '</strong> — ' + swwfGallons(y.annual) + ' thousand gallons</div>';
-      html += '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:2px 10px; font-size:11px;">' + months + '</div>';
+      body += '<div style="margin:8px 0 2px;"><strong>' + y.year + '</strong> — ' + swwfGallons(y.annual) + ' thousand gallons</div>';
+      body += '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:2px 10px; font-size:11px;">' + months + '</div>';
     });
-  }
-  if (others.length) {
-    const body = others.map(p => '<div style="margin:4px 0;"><strong>' + p.source + ' ' + p.id + '</strong> — '
-      + p.years.map(y => y.year + ': ' + swwfGallons(y.annual)).join('; ') + '</div>').join('');
-    html += '<div style="margin-top:8px;">' + swwfTerm('Other pumps at this registration', body) + '</div>';
-  }
-html += '<div style="margin-top:8px; font-size:11px; color:#666;">Reported amounts were taken from the Division of Water workbook in December 2026. They are not a live feed. <a href="' + page + '" target="_blank" rel="noopener" style="color:#3d5c3d;">Significant Water Withdrawal Facility Data</a></div>';
-  html += '<div style="font-weight:600; font-size:12px; margin:10px 0 4px;">About these figures</div>';
-  html += swwfTerm('Registration', 'The registration number is assigned when the facility is registered, and it is repeated for every pump at that facility. A significant water withdrawal facility can, in the aggregate, withdraw more than 100,000 gallons of ground water, surface water, or both in one day.');
-  html += swwfTerm('Reported amount', 'The Division of Water records these amounts in thousands of gallons. The year total is what that pump was reported to have withdrawn in the calendar year, and the twelve figures are January through December. This result carries 2023, 2024, and 2025. Earlier years are in the county workbooks on the Division of Water page.');
-  html += swwfTerm('Capacity and use', 'Capacity, in gallons per minute, is the maximum the pump can produce. It is not the amount pumped. Facility capacity, in million gallons per day, is stored once for the facility. The use code is the facility\'s primary use: IR irrigation, IN industry, PS public supply, EP energy production, RU rural use, and MI miscellaneous.');
-  html += swwfTerm('Aquifer and well log', 'The aquifer code is the material the well is reported to be finished in: BR bedrock, CL clay, GR gravel, LS limestone, OT other, RO, RK, or XR rock, SG sand and gravel, SD sand, SS sandstone, SH shale, UN unknown. The well-log number is the driller\'s log in the Water Well Record Database that the Division of Water correlated with this pump. No number means no log on file could be matched.');
-  html += swwfTerm('Where the point is', 'The coordinates belong to this pump. They are usually taken from the location map submitted when the pump was registered, and they are approximate. A few pumps have been field located. Township, range, and section are stored once for the facility, commonly at the first pump, and another pump may lie elsewhere.');
+    html += swwfTerm(src.code + ' ' + src.id, body);
+  });
+  html += '<div style="margin-top:8px; font-size:11px; color:#666;">Reported amounts were accessed from the Division of Water in December 2026. They are not a live feed. <a href="' + page + '" target="_blank" rel="noopener" style="color:#3d5c3d;">Significant Water Withdrawal Facility Data</a></div>';
   return html;
 }
 
@@ -5789,10 +5804,11 @@ if (p._kind === 'swwf') {
             const attrs = {
               'Facility': 'Significant water withdrawal well',
               'Registration': p.registrno || '—',
-              'Pump': p.sourceid || '—',
+              'Source': p.source || '—',
+              'Source ID': p.sourceid || '—',
               'Owner': [p.firstname, p.lastname].filter(Boolean).join(' ') || '—',
               'Use': WELL_USE[p.wtrusecd] || p.wtrusecd || '—'
-            };
+};
             if (p.pumpgpm != null && p.pumpgpm !== '') attrs['Capacity (gpm)'] = Number(p.pumpgpm).toLocaleString();
             if (p.fac_cap_mgd != null && p.fac_cap_mgd !== '') attrs['Facility capacity (mgd)'] = p.fac_cap_mgd;
             if (p.fac_wells != null) attrs['Wells at facility'] = p.fac_wells;
