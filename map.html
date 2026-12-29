@@ -7202,19 +7202,20 @@ const sidebar = document.getElementById('sidebar');
     setActiveTool('legend-btn');
     sidebar.innerHTML = `<h3>Results</h3><p style="color:#666;">Click the map to identify features.</p>`;
   });
-    document.getElementById('reset-btn').addEventListener('click', () => {
+document.getElementById('reset-btn').addEventListener('click', () => {
     // Clear active layers
     active.forEach(id => {
       const def = layerDefs[id];
       if (def && def.layer && map.hasLayer(def.layer)) {
         map.removeLayer(def.layer);
       }
-          openSections = [];
-    saveOpenSections();
-    sidebar.querySelectorAll('details').forEach(d => { d.open = false; });
     });
     active = [];
     saveActive();
+
+    openSections = [];
+    saveOpenSections();
+    sidebar.querySelectorAll('details').forEach(d => { d.open = false; });
 
     // Clear highlight and search pin
     clearHighlight();
