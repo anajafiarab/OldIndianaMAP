@@ -602,6 +602,32 @@ html, body {
 .cmis-entry { background: none !important; border: none !important; }
 .cmis-entry img { display: block; pointer-events: none; }
 
+#well-controls input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  margin: 0 4px 0 0;
+}
+#well-controls input[type=checkbox]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -4px;
+  left: 0;
+  font-size: 11px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+.well-mark { background: none !important; border: none !important; }
+
+
   </style>
 </head>
 <body>
@@ -3551,109 +3577,194 @@ async function loadCoreAttachments(p, container) {
 }//End pavement cores helper
 
 // IDNR Water Wells (live priority, local backup)
+// Borehole / unconsolidated / unspecified are filters on this same service.
+// The backup can separate boreholes only. Significant withdrawal wells are a second service.
 let wellsLayer = L.layerGroup();
 layerDefs.wells.layer = wellsLayer;
 let wellsLocal = null;
+let wellsLoading = false;
+const wellShow = { bore: true, uncon: true, unspec: true, swwf: true };
+const WELL_USE = { IR: 'Irrigation', PS: 'Public Supply', IN: 'Industry', EP: 'Energy Production', MI: 'Miscellaneous', RU: 'Rural Use' };
+const WELL_COLOR = { bore: '#e600a9', uncon: '#0070ff', unspec: '#4ce600', other: '#888' };
+
+function wellClass(p) {
+  const bed = Number(p.dblbedrockd);
+  const hasBed = isFinite(bed) && bed > 0;
+  if (!p._split) return hasBed ? 'bore' : 'other';
+  if (hasBed) return 'bore';
+  const aq = Number(p.dblaquelv), sc = Number(p.dblscreenl);
+  if ((isFinite(aq) && aq > 0) || (isFinite(sc) && sc > 0)) return 'uncon';
+  return 'unspec';
+}
+function wellWanted(p) {
+  const k = wellClass(p);
+  if (k === 'other') return wellShow.uncon || wellShow.unspec;
+  return !!wellShow[k];
+}
+function wellField(p) {
+  return String(p.loc_type || '') === 'Field Located';
+}
+function wellMark(latlng, kind, field) {
+  if (kind === 'swwf') {
+    return L.marker(latlng, {
+      icon: L.divIcon({
+        className: 'well-mark',
+        html: '<div style="width:8px;height:8px;margin:2px;background:#ff8f00;border:1px solid #222;transform:rotate(45deg);"></div>',
+        iconSize: [12, 12], iconAnchor: [6, 6]
+      })
+    });
+  }
+  const c = WELL_COLOR[kind] || '#888';
+  if (field) {
+    return L.circleMarker(latlng, { radius: 4, color: '#222', weight: 1, fillColor: c, fillOpacity: 0.9 });
+  }
+  return L.marker(latlng, {
+    icon: L.divIcon({
+      className: 'well-mark',
+      html: '<div style="width:7px;height:7px;background:' + c + ';border:1px solid #222;"></div>',
+      iconSize: [7, 7], iconAnchor: [3, 3]
+    })
+  });
+}
+function wellWhere() {
+  const parts = [];
+  if (wellShow.bore) parts.push('(dblbedrockd > 0)');
+  if (wellShow.uncon) parts.push('((dblbedrockd IS NULL OR dblbedrockd = 0) AND (dblaquelv > 0 OR dblscreenl > 0))');
+  if (wellShow.unspec) parts.push('((dblbedrockd = 0 OR dblbedrockd IS NULL) AND (dblaquelv = 0 OR dblaquelv IS NULL) AND (dblscreenl = 0 OR dblscreenl IS NULL))');
+  return parts.length ? parts.join(' OR ') : null;
+}
+function renderWellControls() {
+  const container = document.getElementById('well-controls');
+  if (!container) return;
+  const box = (key, label) =>
+    '<label style="display:block; margin:2px 0 2px 8px; font-size:12px;"><input type="checkbox" data-well="' + key + '"' +
+    (wellShow[key] ? ' checked' : '') + '> ' + label + '</label>';
+  container.innerHTML =
+    '<div style="margin:2px 0 6px 4px; padding-bottom:6px; border-bottom:1px solid #ccc;">' +
+    box('bore', 'Boreholes to bedrock') +
+    box('uncon', 'Unconsolidated wells') +
+    box('unspec', 'Unspecified well type') +
+    box('swwf', 'Significant withdrawal wells') +
+    '<div style="margin:4px 0 0 8px; font-size:10px; color:#555;">Circle is field located. Square is not. Diamond is a withdrawal well.</div>' +
+    '</div>';
+  container.querySelectorAll('input').forEach(el => {
+    el.onchange = () => {
+      wellShow[el.dataset.well] = el.checked;
+      refreshWells();
+    };
+  });
+}
 
 async function ensureWellsLocal() {
   if (wellsLocal) return wellsLocal;
   const files = ['A','B','C','D','E','F','G','H','I'];
-  const parts = await Promise.all(
-    files.map(l => fetch(`wells${l}.geojson`).then(r => r.json()))
-  );
+  const parts = await Promise.all(files.map(l => fetch('wells' + l + '.geojson').then(r => r.json())));
   const all = [];
   parts.forEach(p => { if (p.features) all.push(...p.features); });
   wellsLocal = { type: 'FeatureCollection', features: all };
   return wellsLocal;
 }
-
 function isValidIndianaPoint(c) {
   if (!c || c.length < 2) return false;
   const lon = c[0], lat = c[1];
   return lon > -88.5 && lon < -84.5 && lat > 37.5 && lat < 41.8;
 }
+function drawWellFeatures(features) {
+  const keep = features.filter(f => wellWanted(f.properties || {}));
+  if (!keep.length) return;
+  L.geoJSON({ type: 'FeatureCollection', features: keep }, {
+    pointToLayer: (f, latlng) => wellMark(latlng, wellClass(f.properties), wellField(f.properties))
+  }).addTo(wellsLayer);
+}
+async function fetchSwwf(bounds) {
+  const geom = JSON.stringify({
+    xmin: bounds.getWest(), ymin: bounds.getSouth(),
+    xmax: bounds.getEast(), ymax: bounds.getNorth(),
+    spatialReference: { wkid: 4326 }
+  });
+  const fields = 'registrno,wtrusecd,lastname,firstname,aquifer,depthfeet,diameterin,welllogid,source';
+  let offset = 0;
+  const all = [];
+  for (let page = 0; page < 8; page++) {
+    const url = 'https://gisdata.in.gov/server/rest/services/Hosted/SignificantWaterWithdrawl_6_view/FeatureServer/0/query' +
+      '?where=' + encodeURIComponent("source='WELL'") +
+      '&geometry=' + encodeURIComponent(geom) +
+      '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects' +
+      '&outFields=' + fields + '&f=geojson&resultRecordCount=1000&resultOffset=' + offset;
+    const data = await fetchWithTimeout(url, 15000);
+    const feats = (data && data.features) || [];
+    feats.forEach(f => { if (f.properties) f.properties._kind = 'swwf'; });
+    all.push(...feats);
+    if (!data.exceededTransferLimit && feats.length < 1000) break;
+    offset += feats.length || 1000;
+  }
+  return all;
+}
 
-let wellsLoading = false;
 async function refreshWells() {
   if (wellsLoading) return;
-  if (!active.includes('wells') || map.getZoom() < 11) {
-    wellsLayer.clearLayers();
-    return;
-  }
+  if (!active.includes('wells')) { wellsLayer.clearLayers(); return; }
+  const z = map.getZoom();
+  const wantWells = z >= 11 && (wellShow.bore || wellShow.uncon || wellShow.unspec);
+  const wantSwwf = z >= 8 && wellShow.swwf;
+  if (!wantWells && !wantSwwf) { wellsLayer.clearLayers(); return; }
 
   wellsLoading = true;
   startLoad('IDNR Water Wells');
   const b = map.getBounds();
-
   try {
-    let drawn = false;
-
-    try {
-      const geom = JSON.stringify({
-        xmin: b.getWest(), ymin: b.getSouth(),
-        xmax: b.getEast(), ymax: b.getNorth(),
-        spatialReference: { wkid: 4326 }
-      });
-      const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
-        '?where=1%3D1' +
-        '&geometry=' + encodeURIComponent(geom) +
-        '&geometryType=esriGeometryEnvelope' +
-        '&inSR=4326&outSR=4326' +
-        '&spatialRel=esriSpatialRelIntersects' +
-        '&outFields=dblrefno,dbldepth,dblbedrockd,dblstatic,strowner,dtmcompdate,report,loc_type' +
-        '&f=geojson' +
-        '&resultRecordCount=2000';
-      //const data = await (await fetch(url)).json();
-      const data = await fetchWithTimeout(url, 15000);   // 15-second limit per page
-      if (data.features && data.features.length &&
-          data.features.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
-        wellsLayer.clearLayers();
-        L.geoJSON(data, {
-          pointToLayer: (f, latlng) => {
-            const loc = (f.properties.loc_type || '').toLowerCase();
-            const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
-            return L.circleMarker(latlng, {
-              radius: 4,
-              color: isField ? '#1a5c1a' : '#8b4513',
-              weight: 1,
-              fillColor: isField ? '#3cb371' : '#daa520',
-              fillOpacity: 0.75
-            });
-          }
-        }).addTo(wellsLayer);
-        drawn = true;
-      }
-    } catch (e) {}
-
-    if (!drawn) {
-      const local = await ensureWellsLocal();
-      const filtered = local.features.filter(f => {
-        const c = f.geometry && f.geometry.coordinates;
-        if (!c) return false;
-        const lat = c[1], lon = c[0];
-        return lat >= b.getSouth() && lat <= b.getNorth() && lon >= b.getWest() && lon <= b.getEast();
-      });
-      wellsLayer.clearLayers();
-      L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
-        pointToLayer: (f, latlng) => {
-          const loc = (f.properties.loc_type || '').toLowerCase();
-          const isField = loc.includes('field') || loc.includes('survey') || loc.includes('gps');
-          return L.circleMarker(latlng, {
-            radius: 4,
-            color: isField ? '#1a5c1a' : '#8b4513',
-            weight: 1,
-            fillColor: isField ? '#3cb371' : '#daa520',
-            fillOpacity: 0.75
+    wellsLayer.clearLayers();
+    if (wantWells) {
+      let drawn = false;
+      const where = wellWhere();
+      if (where) {
+        try {
+          const geom = JSON.stringify({
+            xmin: b.getWest(), ymin: b.getSouth(),
+            xmax: b.getEast(), ymax: b.getNorth(),
+            spatialReference: { wkid: 4326 }
           });
-        }
-      }).addTo(wellsLayer);
+          const url = 'https://gisdata.in.gov/server/rest/services/Hosted/WaterWells_DNR_Water_IN_1/FeatureServer/0/query' +
+            '?where=' + encodeURIComponent(where) +
+            '&geometry=' + encodeURIComponent(geom) +
+            '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects' +
+            '&outFields=dblrefno,dbldepth,dblbedrockd,dblaquelv,dblscreenl,dblstatic,strowner,dtmcompdate,report,loc_type' +
+            '&f=geojson&resultRecordCount=2000';
+          const data = await fetchWithTimeout(url, 15000);
+          const feats = (data && data.features) || [];
+          if (feats.length && feats.every(f => isValidIndianaPoint(f.geometry && f.geometry.coordinates))) {
+            feats.forEach(f => { if (f.properties) f.properties._split = true; });
+            drawWellFeatures(feats);
+            drawn = true;
+          }
+        } catch (e) {}
+      }
+      if (!drawn) {
+        const local = await ensureWellsLocal();
+        const filtered = local.features.filter(f => {
+          const c = f.geometry && f.geometry.coordinates;
+          if (!c) return false;
+          return c[1] >= b.getSouth() && c[1] <= b.getNorth() && c[0] >= b.getWest() && c[0] <= b.getEast();
+        });
+        drawWellFeatures(filtered);
+      }
     }
+    if (wantSwwf) {
+      try {
+        const swwf = await fetchSwwf(b);
+        if (swwf.length) {
+          L.geoJSON({ type: 'FeatureCollection', features: swwf }, {
+            pointToLayer: (f, latlng) => wellMark(latlng, 'swwf', true)
+          }).addTo(wellsLayer);
+        }
+      } catch (e) {}
+    }
+    applyOpacity(wellsLayer, layerDefs.wells.opacity);
   } finally {
     finishLoad();
     wellsLoading = false;
   }
 }
-
 map.on('moveend', refreshWells);
 map.on('zoomend', refreshWells);
 
@@ -5167,7 +5278,8 @@ async function loadIndianapolisBedrock() {
           </div>
         </div>
                 ${id === 'lidarhs' ? '<div id="hs-controls"></div>' : ''}
-        ${id === 'streams' ? '<div id="stream-controls"></div>' : ''}
+                ${id === 'streams' ? '<div id="stream-controls"></div>' : ''}
+                ${id === 'wells' ? '<div id="well-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -5245,7 +5357,8 @@ if (id === 'lidarhs') {
       });
     });
         if (active.includes('lidarhs')) renderHSControls();
-        if (active.includes('streams')) renderStreamControls();
+if (active.includes('streams')) renderStreamControls();
+if (active.includes('wells')) renderWellControls();
   }
 
 async function addLayer(id) {
@@ -5609,27 +5722,53 @@ found.forEach(item => {
         'Location': p.location || '—',
         'Comments': p.comments || '—'
       }));
-    } else if (id === 'wells') {
+} else if (id === 'wells') {
       if (!map.hasLayer(wellsLayer)) return;
+      const clickPt = map.latLngToLayerPoint(e.latlng);
       wellsLayer.eachLayer(group => {
         group.eachLayer(l => {
-          const d = map.distance(e.latlng, l.getLatLng());
-          if (d < 50) {
+          if (!l.getLatLng) return;
+          if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 14) return;
+          const p = (l.feature && l.feature.properties) || {};
+          if (p._kind === 'swwf') {
+            const ref = String(p.welllogid || '').trim();
+            const rec = /^\d+$/.test(ref)
+              ? '<a href="https://secure.in.gov/apps/dnr/water/dnr_waterwell?refNo=' + ref + '&_from=SUMMARY&_action=Details" target="_blank">Open DNR record</a>'
+              : '—';
             hits.push({
               layerName: 'IDNR Water Wells',
               layer: l,
               attrs: {
-                'Ref No': l.feature.properties.dblrefno || '—',
-                'Location Type': l.feature.properties.loc_type || '—',
-                'Depth (ft)': l.feature.properties.dbldepth != null ? Math.round(l.feature.properties.dbldepth) : '—',
-                'Depth to Bedrock (ft)': l.feature.properties.dblbedrockd != null ? Math.round(l.feature.properties.dblbedrockd) : '—',
-                'Static Level (ft)': l.feature.properties.dblstatic != null ? Math.round(l.feature.properties.dblstatic) : '—',
-                'Completed': l.feature.properties.dtmcompdate ? new Date(l.feature.properties.dtmcompdate).toLocaleDateString() : '—',
-                'Well Record': l.feature.properties.report ? `<a href="${l.feature.properties.report}" target="_blank">Open DNR record</a>` : '—'
+                'Facility': 'Significant water withdrawal well',
+                'Registration': p.registrno || '—',
+                'Owner': [p.firstname, p.lastname].filter(Boolean).join(' ') || '—',
+                'Use': WELL_USE[p.wtrusecd] || p.wtrusecd || '—',
+                'Aquifer': p.aquifer || '—',
+                'Depth (ft)': p.depthfeet != null ? p.depthfeet : '—',
+                'Diameter (in)': p.diameterin != null ? p.diameterin : '—',
+                'Well record': rec
               },
               source: def.source || null
             });
+            return;
           }
+          const kindName = { bore: 'Borehole to bedrock', uncon: 'Unconsolidated well', unspec: 'Unspecified well type', other: 'Water well' };
+          hits.push({
+            layerName: 'IDNR Water Wells',
+            layer: l,
+            attrs: {
+              'Class': kindName[wellClass(p)] || 'Water well',
+              'Ref No': p.dblrefno || '—',
+              'Owner': p.strowner || '—',
+              'Location type': p.loc_type || '—',
+              'Depth (ft)': p.dbldepth != null ? Math.round(p.dbldepth) : '—',
+              'Depth to bedrock (ft)': p.dblbedrockd != null ? Math.round(p.dblbedrockd) : '—',
+              'Static level (ft)': p.dblstatic != null ? Math.round(p.dblstatic) : '—',
+              'Completed': p.dtmcompdate ? new Date(p.dtmcompdate).toLocaleDateString() : '—',
+              'Well record': p.report ? '<a href="' + p.report + '" target="_blank">Open DNR record</a>' : '—'
+            },
+            source: def.source || null
+          });
         });
       });
 } else if (id === 'floodBest') {
@@ -6579,7 +6718,8 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="dams" style="margin-left:12px; font-size:12px;">DNR Dams</div>
   <div class="basemap-item" data-add="damBreach" style="margin-left:12px; font-size:12px;">DNR Dam Breach Inundation</div>
   <div class="basemap-item" data-add="floodElev" style="margin-left:12px; font-size:12px;">DNR Flood Elevation Points</div>
-   <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
+  <div class="basemap-item" data-add="presettlement" style="margin-left:12px; font-size:12px;">Presettlement Land Cover</div>
+  <div class="basemap-item" data-add="wells" style="margin-left:12px; font-size:12px;">IDNR Water Wells</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Elevation</div>
@@ -6677,7 +6817,7 @@ const sidebar = document.getElementById('sidebar');
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="hydrogeo" style="margin-left:12px; font-size:12px;">Hydrogeologic Settings</div>
-  <div class="basemap-item" data-add="wells" style="margin-left:12px; font-size:12px;">IDNR Water Wells</div>
+
   <div class="basemap-item" data-add="streams" style="margin-left:12px; font-size:12px;">Rivers and Streams at least 1 square mile</div>
   <div class="basemap-item" data-add="unconsolidatedPSM" style="margin-left:12px; font-size:12px;">Unconsolidated Potentiometric Surface</div>
 </details>
