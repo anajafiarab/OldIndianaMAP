@@ -6397,7 +6397,10 @@ if (layerDefs.bedrockCores && layerDefs.bedrockCores.layer && map.hasLayer(layer
     if (p.CoreCircumference) attrs['Circumference'] = p.CoreCircumference;
     if (p.NotesTop) attrs['Notes, top'] = p.NotesTop;
     if (p.NotesBottom) attrs['Notes, bottom'] = p.NotesBottom;
-    if (id) attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
+if (id) {
+  attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
+  attrs['Previous search'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">old.igws.iu.edu/gdms</a>';
+}
     hits.push({
       layerName: 'Bedrock Cores Archived',
       layer: l,
