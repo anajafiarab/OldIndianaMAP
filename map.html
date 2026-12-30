@@ -813,7 +813,7 @@ html, body {
 <script src="https://unpkg.com/leaflet-textpath@1.2.3/leaflet.textpath.js"></script>
 
 <script>
-  const BUILDING = false;   // false when the site is steady
+  const BUILDING = true;   // false when the site is steady
 
   // Point-in-polygon test for Leaflet layers
 // Point-in-polygon test for Leaflet layers
@@ -1308,6 +1308,18 @@ mm49: {
   opacity: 1,
   layer: null,
   load: loadNIBI
+},
+bedrockCores: {
+  name: 'Bedrock Cores Archived',
+  lazy: true,
+  load: loadBedrockCores,
+  group: 'Geology',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IGWS Bedrock Cores Archived',
+    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/bedrock_core_locations_indiana/FeatureServer/1'
+  }
 },
 
   //SPMS
@@ -2172,6 +2184,59 @@ function refreshNIBI() {
 
 // refresh on every pan or zoom (same as NBI)
 map.on('moveend', refreshNIBI);
+
+//Bedrock Cores Loader
+function coreFeet(v) {
+  if (v == null || v === '') return '';
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString() + ' ft' : '';
+}
+function coreUnit(name, period, depth, symbol, ignis) {
+  const bits = [name, period, symbol, coreFeet(depth)].filter(Boolean);
+  if (!bits.length) return '';
+  const text = bits.join(', ');
+  return ignis && String(ignis).startsWith('http')
+    ? '<a href="' + ignis + '" target="_blank" rel="noopener">' + text + '</a>'
+    : text;
+}
+async function loadBedrockCores() {
+  const def = layerDefs.bedrockCores;
+  if (def.layer) return;
+  startLoad('Bedrock Cores Archived');
+  const fields = 'IGS_ID,FileNumberTop,CoreNumberTop,BoxNumberTop,CoreTopDepth,CoreTopPeriod,CoreFormationTop,MapSymTop,CoreTopIGNIS,CoreBottomDepth,CoreBottomPeriod,CoredFormationBottom,MapSymBottom,CoreBottomIGNIS,AllCoredFormations,Posted_TD,CoreRepresentativeLength,CoreActualLength,CoreCompletionType,CoreCircumference,NotesTop,NotesBottom';
+  const base = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/bedrock_core_locations_indiana/FeatureServer/1/query';
+  let features = [];
+  try {
+    for (let offset = 0; offset < 3000; offset += 1000) {
+      const url = base + '?where=1%3D1&outFields=' + fields
+        + '&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=1000&resultOffset=' + offset;
+      const data = await fetchWithTimeout(url, 15000);
+      const page = (data && data.features) || [];
+      features = features.concat(page);
+      if (page.length < 1000) break;
+    }
+  } catch (e) {
+    features = [];
+  }
+  if (!features.length) {
+    try {
+      const data = await fetch('bedrock-cores.geojson').then(r => r.json());
+      features = data.features || [];
+    } catch (e) {}
+  }
+  if (features.length) {
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+        radius: 4,
+        fillColor: '#4400ab',
+        color: '#111',
+        weight: 1,
+        fillOpacity: 0.9
+      })
+    });
+  }
+  finishLoad();
+}
 
 //SPMS Helper For Viewport
 function featureIntersectsBounds(feature, bounds) {
@@ -5487,6 +5552,7 @@ async function addLayer(id) {
   if (id === 'damBreach') await loadDamBreach();
   if (id === 'streams') await loadStreams();
   if (id === 'cmis') await loadCmis();
+  if (id === 'bedrockCores') await loadBedrockCores();
 
 
   const def = layerDefs[id];
@@ -6306,6 +6372,40 @@ if (layerDefs.spmsActive.layer && map.hasLayer(layerDefs.spmsActive.layer)) {
     }
   });
 } 
+if (layerDefs.bedrockCores && layerDefs.bedrockCores.layer && map.hasLayer(layerDefs.bedrockCores.layer)) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  layerDefs.bedrockCores.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    const p = (l.feature && l.feature.properties) || {};
+    const id = p.IGS_ID != null && p.IGS_ID !== '' ? String(Math.round(Number(p.IGS_ID))) : '';
+    const attrs = {};
+    if (id) attrs['IGS ID'] = id;
+    if (p.FileNumberTop != null && p.FileNumberTop !== '') attrs['File number'] = Math.round(Number(p.FileNumberTop));
+    if (p.CoreNumberTop || p.BoxNumberTop) {
+      attrs['Core'] = [p.CoreNumberTop, p.BoxNumberTop ? 'box ' + p.BoxNumberTop : ''].filter(Boolean).join(', ');
+    }
+    const top = coreUnit(p.CoreFormationTop, p.CoreTopPeriod, p.CoreTopDepth, p.MapSymTop, p.CoreTopIGNIS);
+    const bottom = coreUnit(p.CoredFormationBottom, p.CoreBottomPeriod, p.CoreBottomDepth, p.MapSymBottom, p.CoreBottomIGNIS);
+    if (top) attrs['Top of core'] = top;
+    if (bottom) attrs['Bottom of core'] = bottom;
+    if (p.AllCoredFormations) attrs['Formations cored'] = p.AllCoredFormations;
+    if (coreFeet(p.Posted_TD)) attrs['Total depth'] = coreFeet(p.Posted_TD);
+    if (coreFeet(p.CoreRepresentativeLength)) attrs['Representative length'] = coreFeet(p.CoreRepresentativeLength);
+    if (coreFeet(p.CoreActualLength)) attrs['Actual core length'] = coreFeet(p.CoreActualLength);
+    if (p.CoreCompletionType) attrs['Completion'] = p.CoreCompletionType;
+    if (p.CoreCircumference) attrs['Circumference'] = p.CoreCircumference;
+    if (p.NotesTop) attrs['Notes, top'] = p.NotesTop;
+    if (p.NotesBottom) attrs['Notes, bottom'] = p.NotesBottom;
+    if (id) attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
+    hits.push({
+      layerName: 'Bedrock Cores Archived',
+      layer: l,
+      attrs: attrs,
+      source: layerDefs.bedrockCores.source
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -6868,9 +6968,7 @@ const sidebar = document.getElementById('sidebar');
   <div style="font-size:12px; color:#888; font-style:italic; margin:4px 0 2px 12px;">
     <a href="https://portal.igs.indiana.edu/portal/apps/experiencebuilder/experience/?id=ca139c945cb847208b60b8a5d24691ff" target="_blank" rel="noopener" style="color:#888;">Geological Database Management System (IGWS)</a>
   </div>
-  <div style="font-size:12px; color:#888; font-style:italic; margin:0 0 4px 12px;">
-    <a href="https://igsmap.maps.arcgis.com/apps/webappviewer/index.html?id=c912b26e5e0c4429a97fcdd25c71a915" target="_blank" rel="noopener" style="color:#888;">Bedrock Core Information System (IGWS)</a>
-  </div>
+<div class="basemap-item" data-add="bedrockCores" style="margin-left:12px; font-size:12px;">Bedrock Cores Archived</div>
 </details>
 
 <details style="margin:2px 0 4px 6px;">

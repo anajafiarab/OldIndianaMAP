@@ -1,0 +1,739 @@
+2026-11-09 06:55 | Add initial index.html for Old Indiana Map
+2026-11-09 07:39 | Add coming soon page.
+2026-11-09 07:49 | Updated coming soon
+2026-11-09 07:54 | Better coming soon page
+2026-11-09 08:02 | Added png
+2026-11-09 08:09 | Contain background layer
+2026-11-09 10:53 | Added disclamer
+2026-11-12 18:38 | Starter map.html with Leaflet
+2026-11-12 18:53 | Added counties
+2026-11-12 18:58 | Local storage check
+2026-11-12 19:06 | Visual changes
+2026-11-12 19:36 | Banner time
+2026-11-12 19:48 | Basemap
+2026-11-12 19:54 | Toobar
+2026-11-12 19:57 | Changes to height calc
+2026-11-12 20:04 | Basemaps pannel
+2026-11-12 20:10 | Basmap restrict
+2026-11-12 20:21 | Basemap Save
+2026-11-12 20:25 | loosened bounds
+2026-11-12 20:29 | const map
+2026-11-12 20:31 | Widebounds
+2026-11-12 20:37 | PLSS layer
+2026-11-12 20:45 | Style
+2026-11-12 20:52 | Plss
+2026-11-12 20:54 | Fixed the code
+2026-11-12 21:04 | PLSS fix
+2026-11-12 21:07 | post script add
+2026-11-12 21:14 | update plss
+2026-11-12 21:18 | more than 1000
+2026-11-13 06:14 | Add Contents
+2026-11-13 06:30 | New feature
+2026-11-13 06:37 | No more popup bubble
+2026-11-13 06:40 | Fixed the bubble code
+2026-11-13 07:00 | Link to map
+2026-11-13 07:02 | Preview
+2026-11-13 13:15 | Map click
+2026-11-13 13:17 | Map click fix
+2026-11-13 13:27 | Highlight
+2026-11-13 13:30 | New fix
+2026-11-13 13:53 | Reorder
+2026-11-13 14:05 | Block table
+2026-11-13 14:09 | button change
+2026-11-13 14:10 | Button Style
+2026-11-13 14:17 | Button reorder
+2026-11-13 14:25 | Toolbar color
+2026-11-13 14:26 | Tabs color
+2026-11-13 14:28 | Tabs darker
+2026-11-13 14:50 | References
+2026-11-13 14:53 | References again
+2026-11-13 15:05 | county labels
+2026-11-13 15:13 | USGS Topo
+2026-11-13 15:23 | const labels
+2026-11-13 15:36 | searcher
+2026-11-13 15:45 | Old marker pin
+2026-11-13 15:47 | drop marker change
+2026-11-13 15:50 | More pushpin update
+2026-11-13 15:52 | Thin black arrow
+2026-11-13 15:56 | arrow stick
+2026-11-13 16:00 | back to the ball
+2026-11-13 16:03 | Clear hit
+2026-11-13 16:08 | Rounded buttons
+2026-11-13 16:09 | 5px
+2026-11-13 16:19 | Reset button.
+2026-11-13 16:55 | add kmz
+2026-11-13 16:57 | minor .kmz change
+2026-11-13 17:19 | Slider function
+2026-11-13 17:25 | Slider changes
+2026-11-13 17:36 | Point madness
+2026-11-13 17:41 | forcing away the marker
+2026-11-13 18:55 | esri hillshade
+2026-11-13 19:01 | Hillshade tweak
+2026-11-13 19:05 | hillshade changes
+2026-11-14 07:32 | hillshade on the fly
+2026-11-14 07:39 | Missing commma
+2026-11-14 07:43 | Reorder Head
+2026-11-14 07:50 | New approach
+2026-11-14 10:55 | hillshade controls and DEM hit
+2026-11-14 11:12 | Edited render
+2026-11-14 11:18 | const lidar
+2026-11-14 11:20 | delete duplicate
+2026-11-14 11:27 | Changes
+2026-11-14 11:30 | renderHSControls
+2026-11-14 11:39 | Hide az
+2026-11-14 11:48 | slider listener update
+2026-11-14 11:58 | fixed orphan
+2026-11-14 14:10 | maponclick
+2026-11-14 14:19 | debug
+2026-11-14 14:21 | getsamples
+2026-11-14 14:26 | raw value
+2026-11-14 14:33 | Already in feet
+2026-11-14 14:46 | Stylish Buttons
+2026-11-14 14:50 | Slider update
+2026-11-14 14:59 | Pointer numbers
+2026-11-14 15:04 | Render active change
+2026-11-14 15:11 | Slider changes
+2026-11-14 15:14 | Duplicate render activve
+2026-11-14 15:22 | Slider changes
+2026-11-14 15:33 | Windows check boxes
+2026-11-14 15:55 | Toolbars
+2026-11-14 15:57 | Draw
+2026-11-14 16:50 | Button handlers
+2026-11-14 16:55 | Bigger Buttons
+2026-11-14 16:57 | Bigger tools
+2026-11-14 17:05 | Measurement state and logic
+2026-11-14 17:59 | drawing tools
+2026-11-14 18:08 | div fix
+2026-11-14 18:12 | hanging fix
+2026-11-14 18:19 | tool wrap
+2026-11-14 18:30 | div fixes.
+2026-11-14 18:37 | Banner cleanup tweak
+2026-11-15 08:55 | Web soil survey map
+2026-11-15 09:09 | Load soils update
+2026-11-15 09:17 | Turn down the heat on the soils
+2026-11-15 09:28 | Soils AOI update
+2026-11-15 11:34 | closes map click
+2026-11-15 11:49 | Label dimmer
+2026-11-15 11:52 | Fix script
+2026-11-15 11:55 | bracket fix
+2026-11-15 12:02 | shut down on zoom out
+2026-11-15 12:04 | Update labels
+2026-11-15 12:07 | update soil zoom
+2026-11-15 12:23 | PLSS fixes
+2026-11-15 12:26 | missing bracket
+2026-11-15 12:39 | load plss
+2026-11-15 12:44 | Render active list
+2026-11-15 12:48 | check boxes off
+2026-11-15 12:55 | input check
+2026-11-15 13:18 | soils identify
+2026-11-15 13:39 | Hilight problems
+2026-11-15 13:48 | change soil style
+2026-11-15 14:44 | Finding muck
+2026-11-15 14:49 | Zoom layer 14
+2026-11-15 15:19 | Hopefully we have contours
+2026-11-15 15:32 | Click to legend
+2026-11-15 16:04 | Bedrock layer
+2026-11-15 16:07 | syntax fix
+2026-11-15 16:16 | opacity change
+2026-11-15 16:27 | 250K Bedrock
+2026-11-15 16:29 | formatting
+2026-11-15 16:38 | slider fix
+2026-11-15 16:40 | clkj
+2026-11-15 16:51 | opacity fix
+2026-11-15 16:55 | slider fixes
+2026-11-15 17:00 | Update slider number
+2026-11-15 17:26 | Landslide map
+2026-11-15 17:31 | Landslides
+2026-11-15 17:43 | sliders
+2026-11-15 17:50 | Slider fix
+2026-11-15 18:04 | Water Wells Layer
+2026-11-15 18:11 | water wells loader
+2026-11-15 18:22 | Refresh wells
+2026-11-15 18:30 | uncheck
+2026-11-15 18:36 | well record changes
+2026-11-15 18:45 | Pin icon change
+2026-11-15 18:47 | fix
+2026-11-15 19:19 | lidar elevation
+2026-11-15 19:23 | elevation
+2026-11-15 19:28 | elevation
+2026-11-15 19:35 | WSS
+2026-11-16 06:03 | no looking
+2026-11-16 06:24 | Landslies live
+2026-11-16 06:54 | Landslides fix
+2026-11-16 07:14 | Moved the line
+2026-11-16 09:39 | Bedrocks to 1
+2026-11-16 09:43 | apply opacity change
+2026-11-16 09:55 | bedrock opacity changes
+2026-11-16 10:06 | Opacity changes
+2026-11-16 10:15 | content security
+2026-11-16 10:21 | New header
+2026-11-16 10:29 | opacity
+2026-11-16 10:46 | PDA map
+2026-11-16 10:51 | Opacity and color
+2026-11-16 10:55 | fill and line
+2026-11-16 11:13 | pile report
+2026-11-16 11:21 | Buffer search
+2026-11-16 11:34 | show hits
+2026-11-16 13:50 | Add hydrogo cross-section images
+2026-11-16 14:04 | json file
+2026-11-16 14:08 | data folder
+2026-11-16 14:17 | Hydrogeo layer
+2026-11-16 14:20 | Comma
+2026-11-16 14:28 | Cross section images
+2026-11-16 14:38 | Click bait
+2026-11-16 14:49 | json fix
+2026-11-16 14:57 | forEach drama
+2026-11-16 15:16 | h.source change
+2026-11-16 15:19 | Source link
+2026-11-16 15:23 | Source link handler
+2026-11-16 15:26 | source link better
+2026-11-16 15:58 | Unconsolidated potentiometric
+2026-11-16 16:09 | slider changes
+2026-11-16 16:12 | slider
+2026-11-16 16:17 | sliders
+2026-11-16 16:21 | analog padding
+2026-11-16 16:24 | check boxes
+2026-11-16 16:27 | checkbox
+2026-11-16 16:28 | 12 check
+2026-11-16 16:41 | buffer changes
+2026-11-16 16:47 | contour changes
+2026-11-16 18:53 | Erms push
+2026-11-16 18:55 | comma
+2026-11-16 19:05 | Source link changes
+2026-11-17 06:14 | borehole source
+2026-11-17 06:17 | boreholes sourc eupdate
+2026-11-17 07:01 | loader bar
+2026-11-17 07:25 | Loaders
+2026-11-17 07:31 | loader changes
+2026-11-17 07:38 | loader updates
+2026-11-17 07:42 | Loader style
+2026-11-17 07:47 | Loader Bar
+2026-11-17 07:52 | Loader Update
+2026-11-17 07:56 | loader fix
+2026-11-17 08:01 | Toobar Loader
+2026-11-17 09:57 | map quote
+2026-11-17 10:02 | map quote
+2026-11-17 10:04 | box over
+2026-11-17 10:07 | padding change
+2026-11-17 10:53 | Glacial geology
+2026-11-17 10:59 | Opacity change
+2026-11-17 11:09 | Opacity changes
+2026-11-17 11:22 | color changes
+2026-11-17 11:40 | Click fix
+2026-11-17 11:42 | Source fix
+2026-11-17 11:52 | Problem soils
+2026-11-17 12:51 | Counties change
+2026-11-17 13:21 | Karst layer
+2026-11-17 13:22 | karst click
+2026-11-17 13:23 | bracket fix
+2026-11-17 13:24 | Map fix
+2026-11-17 13:27 | bracket fix
+2026-11-17 13:42 | Point filter
+2026-11-17 13:50 | attributes change
+2026-11-17 13:53 | New karst loader
+2026-11-17 13:59 | 37.73
+2026-11-17 14:15 | Liquefaction potential
+2026-11-17 14:21 | refer error
+2026-11-17 14:26 | point in polygon helper
+2026-11-17 14:29 | polygon helper
+2026-11-17 14:34 | color check
+2026-11-17 14:40 | Liquefaction color
+2026-11-17 14:50 | landslides Highways
+2026-11-17 14:59 | Bedrock Colors
+2026-11-17 15:33 | .kmz security check
+2026-11-17 17:05 | About
+2026-11-17 17:06 | About fix
+2026-11-17 17:12 | About push
+2026-11-17 17:13 | About Change
+2026-11-17 17:15 | About change
+2026-11-17 17:36 | Contact
+2026-11-17 18:03 | load thickness logger
+2026-11-17 18:03 | loader checker
+2026-11-18 07:41 | NBI layer
+2026-11-18 07:49 | NBI change
+2026-11-18 07:53 | Where clause change
+2026-11-18 07:58 | Loader change
+2026-11-18 08:07 | refresh viewport.
+2026-11-18 08:19 | reference update
+2026-11-20 19:27 | New lacustrine
+2026-11-21 06:25 | lacustrine update
+2026-11-21 06:37 | Loess this time
+2026-11-21 06:47 | belts and suspenders
+2026-11-21 06:55 | load first
+2026-11-21 07:00 | belts
+2026-11-21 07:33 | glacier map
+2026-11-21 07:43 | Style block update
+2026-11-21 14:22 | add marl
+2026-11-21 20:29 | Robots and site map
+2026-11-21 20:45 | head changes
+2026-11-21 20:50 | Black border
+2026-11-21 20:52 | Added site map
+2026-11-21 20:54 | Deleted extra html
+2026-11-21 20:57 | Added favicon
+2026-11-21 21:01 | About changes
+2026-11-21 21:07 | Indiana Map
+2026-11-22 11:26 | Soil data
+2026-11-22 11:34 | soil details edit
+2026-11-22 11:45 | New helper
+2026-11-22 11:56 | Soil helper
+2026-11-22 13:53 | Added unified
+2026-11-22 14:00 | Removed aashto
+2026-11-22 14:11 | Full landslides
+2026-11-22 18:40 | cm/in
+2026-11-23 06:53 | Scale bar code
+2026-11-23 07:01 | style
+2026-11-25 17:36 | End map quote
+2026-11-25 17:37 | Correct comment
+2026-11-25 17:41 | Crosshair
+2026-11-25 17:43 | Default
+2026-11-25 17:47 | Pointer rule
+2026-11-26 06:25 | unconsolidated lazy loader
+2026-11-26 06:35 | PLSS lazy
+2026-11-26 06:51 | Fill scale changess
+2026-11-26 06:59 | Opacity change
+2026-11-26 07:07 | Changed fill scale
+2026-11-26 07:13 | Same
+2026-11-26 07:24 | applyOpacity
+2026-11-26 07:33 | ERROR
+2026-11-26 07:34 | Broke it
+2026-11-26 07:37 | Error message
+2026-11-26 07:38 | Fixed
+2026-11-26 15:57 | New About
+2026-11-26 16:01 | About update
+2026-11-26 18:41 | Fix bad borehole coordinates
+2026-11-26 18:57 | Fixed boreholes
+2026-11-26 19:39 | Fixed Boreholes
+2026-11-26 19:53 | Fixed output
+2026-11-26 20:03 | fixes
+2026-11-26 20:17 | more boreholes
+2026-11-26 20:43 | added fortville
+2026-11-26 20:50 | made fixes
+2026-11-26 21:03 | updated points
+2026-11-26 21:18 | Refactor code structure for improved readability and maintainability
+2026-11-27 11:34 | download file
+2026-11-27 12:26 | Big borehole changes
+2026-11-27 12:41 | boreholes
+2026-11-27 13:00 | Boreholes
+2026-11-27 14:38 | moving boreholes
+2026-11-27 14:42 | backup
+2026-11-27 14:52 | wrong
+2026-11-27 14:55 | invalid query
+2026-11-27 15:01 | broken
+2026-11-27 15:06 | Fixed
+2026-11-27 15:20 | SPMS
+2026-11-27 15:30 | SPMS loader
+2026-11-27 15:39 | Click Handler
+2026-11-27 16:04 | Active SPMS
+2026-11-27 16:21 | Better clicker
+2026-11-27 16:29 | Fix the check
+2026-11-27 18:25 | wish luck
+2026-11-28 07:25 | NIBI
+2026-11-28 07:39 | NIBI 2
+2026-11-28 07:44 | click handler fix
+2026-11-28 07:49 | changed to 13
+2026-11-28 07:56 | debugger
+2026-11-28 08:05 | new uRL building
+2026-11-28 08:12 | refresh
+2026-11-28 08:13 | Loader Bar
+2026-11-28 08:45 | log links
+2026-11-28 08:50 | new bottom
+2026-11-28 09:15 | Out fields
+2026-11-28 11:49 | updated Counties
+2026-11-28 11:53 | updateCounty labels
+2026-11-28 12:01 | Boundieres fix
+2026-11-28 12:05 | More county info
+2026-11-28 14:26 | 250 lazy load
+2026-11-28 14:30 | mm48 gone lazy
+2026-11-28 14:34 | Lazy landslides
+2026-11-28 14:51 | landslides update
+2026-11-28 15:02 | PDA lazy
+2026-11-28 15:10 | lazy true
+2026-11-28 15:17 | Hydrogeo lazy
+2026-11-28 15:23 | unconsolided lazy
+2026-11-28 15:26 | quaternary lazy
+2026-11-28 15:28 | Karst Lazy
+2026-11-28 15:50 | LOAD
+2026-11-28 15:52 | loadliq fix
+2026-11-28 16:01 | liq nixed
+2026-11-28 16:20 | Edited About
+2026-11-28 16:22 | more about changes
+2026-11-28 16:53 | MM49
+2026-11-28 17:01 | pointinpoly
+2026-11-28 17:43 | Style MAP
+2026-11-28 18:18 | map updates
+2026-11-28 19:06 | click handler
+2026-11-28 19:14 | 49 preloader
+2026-11-29 06:13 | bedrock fix
+2026-11-29 06:16 | took soil lazy away
+2026-11-29 06:28 | bedrock fix
+2026-11-29 06:41 | switch to feature server
+2026-11-29 06:52 | preloader
+2026-11-29 06:57 | map units
+2026-11-29 06:58 | syntax
+2026-11-29 09:09 | Bedrock color change
+2026-11-29 09:19 | 250K colors
+2026-11-29 09:27 | Style logger
+2026-11-29 10:36 | Added files
+2026-11-29 11:22 | princeton
+2026-11-29 11:28 | Princeton
+2026-11-29 11:41 | removed biggies
+2026-11-29 11:45 | removed joined
+2026-11-29 11:48 | Removed princeton units
+2026-11-29 12:06 | click handler
+2026-11-29 12:16 | click handler update
+2026-11-29 12:25 | princeton fix
+2026-11-29 14:06 | Princton colors
+2026-11-29 14:14 | Source links
+2026-11-29 14:18 | source fix
+2026-11-29 14:54 | wash jasper
+2026-11-29 15:34 | colors
+2026-11-29 15:44 | identify
+2026-11-29 15:52 | point in poly
+2026-11-29 15:55 | Point in poly function update
+2026-11-29 15:59 | Poly fix
+2026-11-29 16:11 | pulled out of chain
+2026-11-29 16:23 | Click handler update
+2026-11-29 18:21 | Indianapolis Bedrock
+2026-11-29 18:35 | indianapol
+2026-12-01 17:23 | counties public proxy
+2026-12-01 17:28 | Local counties
+2026-12-01 17:34 | Updated counties
+2026-12-01 17:40 | Counties loader back
+2026-12-01 17:47 | mm49 local
+2026-12-01 17:52 | Liquefaction Remote
+2026-12-01 17:58 | local glacial
+2026-12-01 18:04 | hydrogeo local
+2026-12-01 18:12 | landslide loader
+2026-12-01 18:21 | landslide split
+2026-12-01 18:29 | Bore records with broken link
+2026-12-01 18:37 | refreshBoreRecords
+2026-12-01 18:40 | no file exits
+2026-12-01 18:46 | fixed URL
+2026-12-01 18:50 | not broken
+2026-12-01 18:58 | local bedrock
+2026-12-01 19:05 | 250 loader
+2026-12-01 19:11 | updated bedrocks
+2026-12-01 19:17 | Counties 2023
+2026-12-01 19:22 | local PLSS
+2026-12-01 19:27 | unconsolidated thickness
+2026-12-01 19:34 | spms LOCAL
+2026-12-01 19:43 | SPMS live
+2026-12-01 20:06 | Hells wells
+2026-12-01 20:09 | BROKEN
+2026-12-01 20:11 | fixed link
+2026-12-01 20:20 | pile tests
+2026-12-01 20:22 | fixed link
+2026-12-01 20:39 | loader cleanup
+2026-12-01 20:42 | WELLS LOADING
+2026-12-01 20:48 | wells bar
+2026-12-01 20:58 | wells update
+2026-12-01 21:02 | reverted loader
+2026-12-01 21:06 | wells loader bar
+2026-12-01 21:11 | more wells update
+2026-12-01 21:23 | dnr
+2026-12-01 21:28 | dnr update
+2026-12-01 21:33 | local only
+2026-12-01 21:38 | back to the first
+2026-12-01 21:41 | loader
+2026-12-01 21:45 | last time
+2026-12-01 21:50 | oh my lord
+2026-12-01 21:56 | logging
+2026-12-01 22:10 | oh wells
+2026-12-01 22:12 | BROKEN LINK
+2026-12-01 22:14 | FIXED LINK
+2026-12-02 07:09 | SPMS lightened
+2026-12-02 12:02 | lakebed
+2026-12-02 17:52 | Wells and PDA timer
+2026-12-02 17:59 | SPMS filter
+2026-12-02 18:08 | Bore Records timeout
+2026-12-02 18:20 | SPMS changes
+2026-12-04 16:53 | Added toolbars
+2026-12-04 17:04 | Tab controller
+2026-12-04 17:19 | Removed some buttons
+2026-12-04 17:22 | Coming Soon
+2026-12-08 19:14 | SPMS update
+2026-12-08 19:17 | SPMS ACTIVE
+2026-12-08 19:30 | SPMS sources
+2026-12-08 19:45 | Results
+2026-12-08 20:00 | Source
+2026-12-08 20:08 | show fix
+2026-12-08 21:23 | Goole open
+2026-12-08 21:26 | Open in Google
+2026-12-08 21:34 | Open in Google Maps
+2026-12-09 14:23 | Added contracts for PDA
+2026-12-09 14:37 | Sanborn
+2026-12-09 15:36 | cleanup
+2026-12-09 15:48 | link update
+2026-12-09 15:48 | space
+2026-12-10 15:57 | pavement cores layer
+2026-12-10 16:06 | Viewport cores
+2026-12-10 16:10 | cores refresh
+2026-12-10 16:27 | pavement clicker
+2026-12-10 16:39 | DES lookup
+2026-12-10 17:47 | unrecognized subbase
+2026-12-10 18:48 | elkart overlay
+2026-12-10 19:41 | Diagonistic
+2026-12-10 19:45 | elkart
+2026-12-10 19:48 | grandma
+2026-12-10 20:02 | elkhart loar
+2026-12-10 20:17 | elkhart
+2026-12-11 08:42 | soil data troubleshoot
+2026-12-11 09:23 | elkhart clicker
+2026-12-11 09:32 | Head change
+2026-12-11 09:40 | Notes and disclaimers
+2026-12-11 11:22 | Changed elkhart map
+2026-12-11 11:47 | shared loader
+2026-12-11 12:05 | updated geolocate
+2026-12-11 12:34 | Logansport overlay
+2026-12-11 12:44 | logansport
+2026-12-11 13:07 | logansport units
+2026-12-11 13:44 | South Bend
+2026-12-11 14:52 | New SB units
+2026-12-11 15:14 | east
+2026-12-11 15:20 | new render overlay
+2026-12-11 16:56 | NW Indiana
+2026-12-11 17:03 | metric loader
+2026-12-11 17:44 | kankakee
+2026-12-11 17:47 | Removed download
+2026-12-12 07:26 | Bloomington quaternary
+2026-12-12 07:30 | Bloomington update
+2026-12-12 08:09 | Mooresville
+2026-12-12 08:12 | added mooresville
+2026-12-12 08:27 | building mode
+2026-12-12 11:24 | Indy 250
+2026-12-12 12:08 | cin250
+2026-12-12 12:29 | indy split
+2026-12-12 12:51 | cin two
+2026-12-12 14:46 | danville maps
+2026-12-12 14:50 | danville
+2026-12-12 14:54 | danville
+2026-12-12 15:02 | Overlay clicker
+2026-12-12 15:13 | new stitch loader
+2026-12-12 15:44 | muncie maps
+2026-12-12 15:47 | muncie
+2026-12-12 15:50 | muncie loader
+2026-12-12 15:53 | Muncie units
+2026-12-12 16:39 | peat
+2026-12-12 17:29 | Pushing maps
+2026-12-12 17:31 | chiacago
+2026-12-12 18:14 | vin web
+2026-12-12 18:19 | vincennes
+2026-12-12 18:49 | elkharts
+2026-12-12 21:23 | fw
+2026-12-12 21:28 | Harry balls
+2026-12-12 21:30 | reorder
+2026-12-13 08:16 | louisville
+2026-12-13 08:55 | jasper files
+2026-12-13 08:59 | jasper added
+2026-12-13 11:09 | new chicago units
+2026-12-13 11:27 | cin units
+2026-12-13 11:44 | danville units
+2026-12-13 13:06 | Ffrt wayne
+2026-12-13 14:10 | indy symbol
+2026-12-13 14:32 | louisville symbol
+2026-12-13 14:46 | muncie units
+2026-12-13 15:11 | vincennes units
+2026-12-13 15:41 | bloomington update
+2026-12-13 16:26 | jasper tell
+2026-12-13 16:50 | kankakee
+2026-12-13 17:06 | jasper update
+2026-12-13 17:09 | bloomington update
+2026-12-13 17:20 | bloomington units
+2026-12-13 17:45 | NWIN UNITS
+2026-12-13 17:55 | note updates
+2026-12-13 18:27 | sb east
+2026-12-14 07:07 | Daviess isopach
+2026-12-14 07:58 | Daviess T and B
+2026-12-14 12:28 | tools site
+2026-12-14 12:39 | Tools update
+2026-12-14 12:50 | tools update
+2026-12-14 13:06 | cache buster
+2026-12-14 13:10 | new tools
+2026-12-14 13:15 | map tools change
+2026-12-15 11:59 | Button handlers
+2026-12-15 12:04 | New tools.js
+2026-12-15 12:26 | tools.js changes
+2026-12-15 12:28 | JS Changes
+2026-12-15 12:35 | window results.
+2026-12-15 12:51 | tools.js readjust
+2026-12-15 13:02 | tools ready
+2026-12-15 13:16 | updated CS
+2026-12-15 13:23 | fixed 276
+2026-12-15 13:46 | error
+2026-12-15 13:51 | Closed brace.
+2026-12-15 14:00 | remove.kmz layer
+2026-12-15 14:13 | section line
+2026-12-15 14:32 | Boring editor
+2026-12-15 14:45 | js
+2026-12-15 15:00 | Tighter menu
+2026-12-15 15:08 | smaller boxes
+2026-12-15 15:16 | starting interval
+2026-12-15 15:28 | removed 1 ft
+2026-12-15 15:36 | elevation
+2026-12-15 15:41 | back to feet
+2026-12-15 16:00 | stationing
+2026-12-15 16:10 | new lines
+2026-12-15 16:17 | statinoing defaults
+2026-12-15 16:31 | plotter
+2026-12-15 16:42 | 11x17
+2026-12-15 16:56 | elevation
+2026-12-15 17:03 | stationing
+2026-12-15 17:33 | cleanup
+2026-12-15 17:35 | scale on the fly
+2026-12-15 17:44 | filename update
+2026-12-15 17:50 | Fixed duplicate save
+2026-12-15 17:56 | matchline
+2026-12-16 06:06 | Matchline and consistent scale
+2026-12-16 06:24 | x and y
+2026-12-16 06:38 | gorund line
+2026-12-16 06:53 | sta start
+2026-12-16 07:08 | x axis scale
+2026-12-16 07:10 | x gridlines
+2026-12-16 07:22 | 1 to 1
+2026-12-16 07:34 | Plot area focus
+2026-12-16 14:11 | DEM profile
+2026-12-16 14:26 | new handler
+2026-12-16 15:06 | NEW borings on bottom
+2026-12-16 15:30 | canvas
+2026-12-16 15:36 | better preview
+2026-12-16 15:52 | new CSV
+2026-12-16 16:29 | reset2
+2026-12-16 16:51 | settings and toolist
+2026-12-16 16:59 | tools menu change
+2026-12-17 04:52 | seismic tool
+2026-12-17 05:12 | site class updates
+2026-12-17 05:27 | AASHTO seizmic zone
+2026-12-17 05:40 | zone
+2026-12-17 16:29 | core reports
+2026-12-17 17:05 | Google last
+2026-12-17 17:13 | whendone
+2026-12-17 17:24 | google link
+2026-12-18 06:47 | new seisemic pin
+2026-12-18 06:52 | Old marker
+2026-12-18 06:59 | pin icon
+2026-12-18 08:50 | pin change
+2026-12-18 09:00 | another marker update
+2026-12-18 09:26 | roadlife logs
+2026-12-18 09:40 | New tools
+2026-12-18 10:04 | Roadlife layer
+2026-12-18 10:13 | tooltip changes
+2026-12-18 10:24 | roadlife click handler
+2026-12-18 12:33 | Developing .kmz tool
+2026-12-18 13:10 | kmz edits
+2026-12-18 13:23 | marker change
+2026-12-18 13:34 | click behavior
+2026-12-18 14:14 | editable points
+2026-12-18 14:55 | line maker
+2026-12-18 15:01 | new line
+2026-12-18 15:15 | old function removed
+2026-12-18 15:34 | export kmz
+2026-12-18 15:50 | DEM profile
+2026-12-18 17:09 | draw cross to canvas
+2026-12-18 17:22 | sheet count
+2026-12-18 17:33 | sheet count 2
+2026-12-18 17:49 | sheet index
+2026-12-18 17:57 | weather.js
+2026-12-18 18:04 | weather.js update
+2026-12-18 19:28 | new weather
+2026-12-18 19:34 | Tools and weather
+2026-12-19 06:31 | weather update
+2026-12-19 06:52 | buttons and weather
+2026-12-19 07:16 | backup .js
+2026-12-19 07:26 | traffic camera.png
+2026-12-19 07:43 | NWS warnings
+2026-12-19 10:22 | forecast
+2026-12-19 11:09 | forecast card
+2026-12-19 11:30 | sidebar and card edits
+2026-12-19 14:05 | truck cameras
+2026-12-19 14:05 | Switched over website
+2026-12-19 14:23 | Merge branch 'main' of https://github.com/anajafiarab/OldIndianaMAP into main
+2026-12-19 14:24 | new push
+2026-12-19 14:38 | building off
+2026-12-19 15:14 | Lidar update
+2026-12-19 15:20 | refresh lidar update
+2026-12-20 07:29 | soils coming soon
+2026-12-20 10:56 | Geology tightened
+2026-12-20 11:07 | expandable list
+2026-12-20 11:20 | list cleanup
+2026-12-20 16:49 | new button contrast
+2026-12-20 17:08 | Compact weather list
+2026-12-20 17:24 | check boxes and such
+2026-12-20 18:53 | new
+2026-12-21 11:54 | seismic update
+2026-12-21 12:15 | DROPDOWN UPDATE
+2026-12-21 12:31 | site class update
+2026-12-21 12:48 | updated seismic
+2026-12-21 12:57 | disclaimer
+2026-12-21 13:50 | new boring list
+2026-12-21 17:22 | indiana map
+2026-12-21 17:30 | State of Indiana
+2026-12-21 18:01 | spline
+2026-12-21 18:56 | new splitter
+2026-12-21 21:34 | false
+2026-12-22 17:11 | new tools
+2026-12-22 17:35 | new tools
+2026-12-22 18:00 | new plotter
+2026-12-22 18:27 | tools importer
+2026-12-22 19:05 | N values
+2026-12-23 07:47 | new tools
+2026-12-23 08:28 | jointing map
+2026-12-23 10:54 | new joint map
+2026-12-23 11:41 | New joint map
+2026-12-23 11:57 | new joint map
+2026-12-23 12:06 | Single tile correction.
+2026-12-23 13:56 | blob
+2026-12-23 14:03 | no t
+2026-12-23 14:19 | single loader
+2026-12-23 14:24 | map container
+2026-12-23 14:42 | 10000
+2026-12-23 15:28 | new peat map
+2026-12-23 15:39 | joined
+2026-12-23 15:40 | About
+2026-12-23 15:46 | about
+2026-12-23 15:54 | about link
+2026-12-23 16:08 | new tools
+2026-12-23 16:14 | logansport 2
+2026-12-23 16:31 | big big loader
+2026-12-23 16:44 | new reduce
+2026-12-23 17:24 | tools custom
+2026-12-24 07:31 | nw IN
+2026-12-24 08:47 | build false
+2026-12-24 12:10 | soil plotter
+2026-12-24 12:23 | leaving it there for now
+2026-12-24 15:00 | New logo
+2026-12-27 07:56 | new DNR presettlement
+2026-12-27 08:10 | remembering dropdowns
+2026-12-27 08:26 | Presettlement description  update
+2026-12-27 12:00 | flood best
+2026-12-27 12:29 | floodbest update
+2026-12-27 12:48 | new flood best click block
+2026-12-27 12:55 | new unit code
+2026-12-27 14:56 | new floodBest detail
+2026-12-27 16:03 | flood elevation points
+2026-12-27 16:21 | DNR dams
+2026-12-27 16:39 | dam files lookup
+2026-12-27 17:00 | unity clicker
+2026-12-27 17:19 | dam breach
+2026-12-27 17:36 | dams loader changes
+2026-12-27 17:56 | Blue streams
+2026-12-27 18:11 | streams symbology fix
+2026-12-27 18:18 | draw streams
+2026-12-27 18:34 | more zoom
+2026-12-27 18:46 | more zoom 2
+2026-12-27 18:59 | more labels.
+2026-12-27 19:10 | angle averaging
+2026-12-28 07:17 | stream sliders
+2026-12-28 07:33 | full stream range
+2026-12-28 07:58 | stream slider updates
+2026-12-28 11:27 | CMIS
+2026-12-28 12:14 | icons
+2026-12-28 13:37 | icons 2
+2026-12-28 13:58 | coal mine disclaimer
+2026-12-28 16:18 | Updated about
+2026-12-29 07:56 | water wells
+2026-12-29 11:26 | SWWF update
+2026-12-29 11:57 | updated SWWF click and .json
+2026-12-29 12:14 | coming soon
+2026-12-29 12:22 | list collapse
+2026-12-29 12:28 | reset button
+2026-12-29 12:39 | Building False
