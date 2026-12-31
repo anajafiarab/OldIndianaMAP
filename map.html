@@ -2073,6 +2073,18 @@ pdmsShows: {
     url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/54'
   }
 },
+seis: {
+  name: 'IGWS Legacy Seismic',
+  lazy: true,
+  load: loadSeis,
+  group: 'Geology',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IGWS Legacy Seismic data',
+    url: 'https://portal.igs.indiana.edu/arcgis/rest/services/IGWS_Legacy_Seismic_data/FeatureServer/37'
+  }
+},
 
 };
 
@@ -5924,6 +5936,140 @@ async function loadPdmsShows() {
   pdmsShowsLoading = false;
   finishLoad();
 }
+//SEIS LOADER
+let seisCache = null;
+let seisLoading = false;
+function seisNumber(v) {
+  if (v == null || v === '') return null;
+  const s = String(v).trim();
+  if (!s || s.toLowerCase() === 'none') return null;
+  const n = parseFloat(s.replace(/[^0-9.\-]/g, ''));
+  if (!isFinite(n)) return null;
+  return { n: n, assumed: s.indexOf('*') !== -1 };
+}
+function seisPaint(p) {
+  if (p.bedrock_velocity != null && p.bedrock_velocity !== '') {
+    const n = Number(p.bedrock_velocity);
+    if (isFinite(n)) return n;
+  }
+  const keys = ['Seismic_GCS27_Veld', 'Seismic_GCS27_Velc', 'Seismic_GCS27_Velb', 'Seismic_GCS27_Vela'];
+  for (let i = 0; i < keys.length; i++) {
+    const v = seisNumber(p[keys[i]]);
+    if (v) return v.n;
+  }
+  return null;
+}
+function seisColor(fps) {
+  if (fps == null) return '#888888';
+  if (fps < 3000) return '#c4a574';
+  if (fps < 8000) return '#3d7ea6';
+  if (fps < 13000) return '#8a8a3a';
+  return '#7a3e6d';
+}
+function seisLayerText(vel, depth, elev) {
+  const parts = [];
+  const v = seisNumber(vel);
+  if (v) parts.push(Math.round(v.n).toLocaleString() + ' ft/s' + (v.assumed ? ', assumed' : ''));
+  const d = seisNumber(depth);
+  if (d) parts.push('base ' + Math.round(d.n).toLocaleString() + ' ft deep' + (d.assumed ? ', assumed' : ''));
+  const e = seisNumber(elev);
+  if (e) parts.push('elevation ' + Math.round(e.n).toLocaleString() + ' ft' + (e.assumed ? ', assumed' : ''));
+  return parts.join(', ');
+}
+function seisRangeHtml() {
+  return '<details style="margin:6px 0 2px;">' +
+    '<summary style="font-weight:bold; cursor:pointer;">What these velocities usually mean</summary>' +
+    '<div style="margin:6px 0 2px 8px; font-size:12px; line-height:1.4;">' +
+    '<table style="border-collapse:collapse; font-size:12px;">' +
+    '<tr><td style="padding:1px 8px 1px 0;">about 1,000 ft/s</td><td>dry, aerated, or weathered unconsolidated material</td></tr>' +
+    '<tr><td style="padding:1px 8px 1px 0;">about 6,000 ft/s</td><td>water-saturated glacial drift, or other unconsolidated material</td></tr>' +
+    '<tr><td style="padding:1px 8px 1px 0;">about 10,000 ft/s</td><td>shale or sandstone</td></tr>' +
+    '<tr><td style="padding:1px 8px 1px 0;">about 16,000 ft/s</td><td>limestone or dolomite</td></tr>' +
+    '</table>' +
+    '<div style="margin-top:6px;">These are the groups reported for this catalog by Rudman, Biggs, Blakely, and Whaley (1973). They describe where velocities in these shots tended to fall. A velocity in one group does not identify the material at the shot. The lithology is the pick stored on that record. The map colors are only bins drawn around those groups. The boundaries at 3,000, 8,000, and 13,000 ft/s are not lines in the paper.</div>' +
+    '</div></details>';
+}
+function seisRefHtml() {
+  return '<details style="margin:6px 0 2px;">' +
+    '<summary style="font-weight:bold; cursor:pointer;">References</summary>' +
+    '<div style="margin:6px 0 2px 8px; font-size:12px; line-height:1.45;">' +
+    '<div>Rudman, A. J., Biggs, M. E., Blakely, R. F., and Whaley, J. F., 1973, Statistical studies of Indiana bedrock velocities: mapping applications: Proceedings of the Indiana Academy of Science, v. 83. ' +
+    '<a href="https://journals.iupui.edu/index.php/ias/article/view/7908" target="_blank" rel="noopener">Article</a>' +
+    ' · <a href="https://journals.iupui.edu/index.php/ias/article/download/7908/7989/14153" target="_blank" rel="noopener">PDF</a></div>' +
+    '<div style="margin-top:4px;">Biggs, M. E., Blakely, R. F., and Rudman, A. J., 1960, Seismic velocities and synthetic seismogram computed from a continuous velocity log of a test well to the basement complex in Lawrence County, Indiana: Indiana Geological Survey Report of Progress 21. ' +
+    '<a href="https://hdl.handle.net/2022/27659" target="_blank" rel="noopener">PDF</a></div>' +
+    '<div style="margin-top:4px;">Report of Progress 21 is one sonic log, not a value at this shot. It is the Survey\'s comparison of a continuous velocity log with refraction shots.</div>' +
+    '</div></details>';
+}
+function renderSeisControls() {
+  const el = document.getElementById('seis-controls');
+  if (!el) return;
+  const row = (color, text) =>
+    '<div style="margin:2px 0; font-size:12px;"><span style="display:inline-block; width:9px; height:9px; margin-right:4px; background:' + color + '; border:1px solid #111; vertical-align:middle;"></span>' + text + '</div>';
+  el.innerHTML =
+    '<div style="margin:2px 0 6px 8px; padding-bottom:6px; border-bottom:1px solid #ccc; font-size:12px; line-height:1.35;">' +
+    '<div style="margin-bottom:6px;">Each point is one refraction shot. The color is the bedrock velocity. Click the point for the depth to that bedrock and the velocities of the layers above it.</div>' +
+    row('#c4a574', 'Under 3,000 ft/s') +
+    row('#3d7ea6', '3,000–8,000 ft/s') +
+    row('#8a8a3a', '8,000–13,000 ft/s') +
+    row('#7a3e6d', 'Over 13,000 ft/s') +
+    row('#888888', 'No velocity') +
+    '<div style="margin-top:6px;">The colors are bins around the 1973 groups. They are not a rock identification, and a velocity here is not a design value.</div>' +
+    '</div>';
+}
+function drawSeis() {
+  const def = layerDefs.seis;
+  if (!def || !def.layer || !seisCache) return;
+  def.layer.clearLayers();
+  const op = def.opacity != null ? def.opacity : 1;
+  L.geoJSON({ type: 'FeatureCollection', features: seisCache }, {
+    pointToLayer: (f, latlng) => {
+      const fps = seisPaint(f.properties || {});
+      return L.circleMarker(latlng, {
+        radius: 4,
+        fillColor: seisColor(fps),
+        color: '#111',
+        weight: 1,
+        opacity: op > 0 ? 1 : 0,
+        fillOpacity: op
+      });
+    }
+  }).addTo(def.layer);
+}
+async function loadSeis() {
+  if (!layerDefs.seis.layer) layerDefs.seis.layer = L.layerGroup();
+  if (seisCache) { drawSeis(); return; }
+  if (seisLoading) return;
+  seisLoading = true;
+  startLoad('IGWS Legacy Seismic');
+  try {
+    const fields = [
+      'Seismic_GCS27_StationID', 'Seismic_GCS27_Landmark', 'Seismic_GCS27_Bdrklith',
+      'Seismic_GCS27_Stratigraphy', 'Seismic_GCS27_Quality', 'Seismic_GCS27_Elevation',
+      'Seismic_GCS27_Vela', 'Seismic_GCS27_Velb', 'Seismic_GCS27_Velc', 'Seismic_GCS27_Veld',
+      'Seismic_GCS27_Deptha', 'Seismic_GCS27_Depthb', 'Seismic_GCS27_Depthc',
+      'Seismic_GCS27_Eleva', 'Seismic_GCS27_Elevb', 'Seismic_GCS27_Elevc', 'Seismic_GCS27_Year',
+      'PLSS_grid_Q4', 'Rene_quality', 'bedrock', 'bedrock_velocity', 'deepest_velocity',
+      'EbMax', 'Minimum_bedrock_elevation', 'Maximum_bedrock_elevation'
+    ].join(',');
+    let features = [];
+    for (let offset = 0; offset < 20000; offset += 1000) {
+      const url = 'https://portal.igs.indiana.edu/arcgis/rest/services/IGWS_Legacy_Seismic_data/FeatureServer/37/query'
+        + '?where=1%3D1&outFields=' + fields
+        + '&f=geojson&outSR=4326&resultRecordCount=1000&resultOffset=' + offset;
+      const data = await fetchWithTimeout(url, 20000);
+      const page = (data && data.features) || [];
+      features = features.concat(page);
+      if (page.length < 1000) break;
+    }
+    seisCache = features;
+    drawSeis();
+  } catch (e) {
+    console.warn('Legacy seismic failed', e);
+  }
+  seisLoading = false;
+  finishLoad();
+}
 //End of layer loaders
 
 
@@ -5951,6 +6097,7 @@ async function loadPdmsShows() {
                 ${id === 'pdmsWells' ? '<div id="pdms-well-controls"></div>' : ''}
                 ${id === 'pdmsFields' ? '<div id="pdms-field-controls"></div>' : ''}
                 ${id === 'pdmsShows' ? '<div id="pdms-show-controls"></div>' : ''}
+                ${id === 'seis' ? '<div id="seis-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -6033,6 +6180,7 @@ if (active.includes('wells')) renderWellControls();
 if (active.includes('pdmsWells')) renderPdmsWellControls();
 if (active.includes('pdmsFields')) renderPdmsFieldControls();
 if (active.includes('pdmsShows')) renderPdmsShowControls();
+if (active.includes('seis')) renderSeisControls();
   }
 
 async function addLayer(id) {
@@ -7045,6 +7193,58 @@ if (layerDefs.pdmsShows && layerDefs.pdmsShows.layer && map.hasLayer(layerDefs.p
     });
   });
 }
+if (layerDefs.seis && layerDefs.seis.layer && map.hasLayer(layerDefs.seis.layer)) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  layerDefs.seis.layer.eachLayer(group => {
+    group.eachLayer(l => {
+      if (!l.getLatLng) return;
+      if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+      const p = (l.feature && l.feature.properties) || {};
+      const text = v => v != null && String(v).trim() && String(v).trim().toLowerCase() !== 'none' ? String(v).trim() : '';
+      const attrs = {};
+      if (text(p.Seismic_GCS27_StationID)) attrs['Station'] = text(p.Seismic_GCS27_StationID);
+      if (p.Seismic_GCS27_Year) attrs['Year'] = String(p.Seismic_GCS27_Year);
+      if (text(p.Seismic_GCS27_Quality)) attrs['Quality'] = text(p.Seismic_GCS27_Quality);
+      if (text(p.PLSS_grid_Q4)) attrs['Location'] = text(p.PLSS_grid_Q4);
+      if (text(p.Seismic_GCS27_Landmark)) attrs['Landmark'] = text(p.Seismic_GCS27_Landmark);
+      if (p.Seismic_GCS27_Elevation != null) attrs['Ground elevation'] = Number(p.Seismic_GCS27_Elevation).toLocaleString() + ' ft';
+      const layers = [
+        ['First layer', p.Seismic_GCS27_Vela, p.Seismic_GCS27_Deptha, p.Seismic_GCS27_Eleva],
+        ['Second layer', p.Seismic_GCS27_Velb, p.Seismic_GCS27_Depthb, p.Seismic_GCS27_Elevb],
+        ['Third layer', p.Seismic_GCS27_Velc, p.Seismic_GCS27_Depthc, p.Seismic_GCS27_Elevc],
+        ['Fourth layer', p.Seismic_GCS27_Veld, null, null]
+      ];
+      layers.forEach(row => {
+        const line = seisLayerText(row[1], row[2], row[3]);
+        if (line) attrs[row[0]] = line;
+      });
+      if (text(p.Seismic_GCS27_Bdrklith)) attrs['Bedrock lithology'] = text(p.Seismic_GCS27_Bdrklith);
+      if (text(p.Seismic_GCS27_Stratigraphy)) attrs['Stratigraphy'] = text(p.Seismic_GCS27_Stratigraphy);
+      if (text(p.bedrock)) attrs['Later bedrock assignment'] = text(p.bedrock);
+      if (p.bedrock_velocity != null && p.bedrock_velocity !== '') attrs['Bedrock velocity'] = Number(p.bedrock_velocity).toLocaleString() + ' ft/s';
+      if (p.deepest_velocity != null && p.deepest_velocity !== '') attrs['Deepest velocity'] = Number(p.deepest_velocity).toLocaleString() + ' ft/s';
+      if (p.EbMax != null && p.EbMax !== '') attrs['Interpreted bedrock elevation'] = Math.round(Number(p.EbMax)).toLocaleString() + ' ft';
+      const score = text(p.Rene_quality);
+      if (score && score.indexOf('augur') === -1) attrs['Later quality'] = score;
+      if (score.toLowerCase().indexOf('augur') !== -1) attrs['Auger'] = 'This shot is marked as augured.';
+      const noteA = text(p.Minimum_bedrock_elevation);
+      const noteB = text(p.Maximum_bedrock_elevation);
+      const notes = [];
+      if (noteA && !/^-?\d+(\.\d+)?$/.test(noteA)) notes.push(noteA);
+      if (noteB && noteB !== noteA && !/^-?\d+(\.\d+)?$/.test(noteB)) notes.push(noteB);
+      if (notes.length) attrs["Interpreter's note"] = notes.join('; ');
+      attrs['Note'] = 'This is a refraction shot, not a well and not a log. Read the depth beside a well, a core, or the unconsolidated-thickness contours. The shot estimates the thickness of material over bedrock. A velocity here is not a design value. An asterisk in the record is kept as "assumed."';
+      attrs['Ranges'] = seisRangeHtml();
+      attrs['References'] = seisRefHtml();
+      hits.push({
+        layerName: 'IGWS Legacy Seismic',
+        layer: l,
+        attrs: attrs,
+        source: layerDefs.seis.source
+      });
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -7587,7 +7787,7 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="piletests" style="margin-left:12px; font-size:12px;">PDA & Static Test Data</div>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Railroads (FRA / NTAD)</div>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Floodplains (FEMA NFHL / INFIP)</div>
-  <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">Floodplains (DNR)</div>
+  
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Facilities</div>
@@ -7604,6 +7804,7 @@ const sidebar = document.getElementById('sidebar');
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Boreholes & Subsurface</summary>
   <div class="basemap-item" data-add="bedrockCores" style="margin-left:12px; font-size:12px;">Bedrock Cores Archived</div>
+  <div class="basemap-item" data-add="seis" style="margin-left:12px; font-size:12px;">IGWS Legacy Seismic</div>
   <div class="basemap-item" data-add="nibi" style="margin-left:12px; font-size:12px;">Natl Index of Borehole Info</div>
 </details>
 
