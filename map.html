@@ -6612,9 +6612,10 @@ if (layerDefs.pdmsWells && layerDefs.pdmsWells.layer && map.hasLayer(layerDefs.p
       const text = pdmsSymbolText(p.Symbol);
       if (text) attrs['Symbol'] = text;
       if (id) attrs['IGS ID'] = id;
-      if (p.Field_Name) attrs['Field'] = p.Field_Name;
-      if (p.County) attrs['County'] = p.County;
+      if (p.Field_Name && String(p.Field_Name).trim()) attrs['Field'] = String(p.Field_Name).trim();
+      if (p.County && String(p.County).trim()) attrs['County'] = String(p.County).trim();
       if (p.Posted_TD != null && p.Posted_TD !== '') attrs['Total depth'] = Number(p.Posted_TD).toLocaleString() + ' ft';
+      if (p.TD_Formation && String(p.TD_Formation).trim()) attrs['TD formation'] = String(p.TD_Formation).trim();
       if (id) {
         attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
         attrs['Previous search'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">old.igws.iu.edu/gdms</a>';
