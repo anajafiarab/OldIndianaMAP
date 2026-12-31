@@ -649,6 +649,30 @@ html, body {
   line-height: 1;
 }
 .well-mark { background: none !important; border: none !important; }
+#pdms-field-controls input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  margin: 0 4px 0 0;
+}
+#pdms-field-controls input[type=checkbox]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -4px;
+  left: 0;
+  font-size: 11px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+#pdms-field-controls input[type=checkbox]:active { background: #e0e0e0; }
 
 
   </style>
@@ -1999,6 +2023,19 @@ pdmsWells: {
   source: {
     label: 'IGWS PDMS wells',
    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/17'
+  }
+},
+pdmsFields: {
+  name: 'Petroleum Fields',
+  lazy: true,
+  load: loadPdmsFields,
+  group: 'Petroleum',
+  layer: null,
+  opacity: 1,
+  fillScale: 0.4,
+  source: {
+    label: 'IGWS PDMS fields',
+    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer'
   }
 },
 
@@ -5574,6 +5611,106 @@ async function refreshPdmsWells() {
   finishLoad();
 }
 map.on('moveend', refreshPdmsWells);
+
+//Petroleum Fields Loader
+const pdmsFieldShow = { og: true, nas: true, storage: true };
+let pdmsFieldCache = null;
+let pdmsFieldsLoading = false;
+const PDMS_FIELD_TYPE = { O: 'Oil', G: 'Gas', OG: 'Oil and gas', S: 'Gas storage' };
+const PDMS_FIELD_KIND = {
+  og: 'Oil and gas field',
+  nas: 'New Albany Shale field',
+  storage: 'Gas storage field'
+};
+const PDMS_FIELD_FILL = { O: '#4ce600', G: '#e60000', OG: '#e6a817', S: '#e85a9b' };
+function pdmsRingArea(ring) {
+  const R = 6378137;
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const lat1 = ring[j][1] * Math.PI / 180;
+    const lat2 = ring[i][1] * Math.PI / 180;
+    sum += (ring[i][0] - ring[j][0]) * Math.PI / 180 * (2 + Math.sin(lat1) + Math.sin(lat2));
+  }
+  return Math.abs(sum * R * R / 2);
+}
+function pdmsAcres(geom) {
+  if (!geom) return 0;
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  let m2 = 0;
+  polys.forEach(poly => {
+    if (!poly.length) return;
+    m2 += pdmsRingArea(poly[0]);
+    for (let h = 1; h < poly.length; h++) m2 -= pdmsRingArea(poly[h]);
+  });
+  return m2 / 4046.8564224;
+}
+function pdmsFieldStyle(f) {
+  const t = String((f.properties && f.properties.F_Type_New) || '').trim();
+  const def = layerDefs.pdmsFields;
+  const op = def.opacity != null ? def.opacity : 1;
+  return {
+    color: '#111',
+    weight: 1.25,
+    dashArray: '6 4',
+    opacity: op,
+    fillColor: PDMS_FIELD_FILL[t] || '#888',
+    fillOpacity: (def.fillScale != null ? def.fillScale : 0.4) * op
+  };
+}
+function renderPdmsFieldControls() {
+  const container = document.getElementById('pdms-field-controls');
+  if (!container) return;
+  const row = (key, label) =>
+    '<label style="display:block; margin:2px 0; font-size:12px;"><input type="checkbox" data-field="' + key + '"' +
+    (pdmsFieldShow[key] ? ' checked' : '') + '> ' + label + '</label>';
+  container.innerHTML =
+    '<div style="margin:2px 0 6px 8px; padding-bottom:6px; border-bottom:1px solid #ccc;">' +
+    row('og', 'Oil and gas fields') +
+    row('nas', 'New Albany Shale fields') +
+    row('storage', 'Gas storage fields') +
+    '</div>';
+  container.querySelectorAll('input').forEach(el => {
+    el.onchange = () => {
+      pdmsFieldShow[el.dataset.field] = el.checked;
+      drawPdmsFields();
+    };
+  });
+}
+function drawPdmsFields() {
+  const def = layerDefs.pdmsFields;
+  if (!def || !def.layer || !pdmsFieldCache) return;
+  def.layer.clearLayers();
+  const features = pdmsFieldCache.filter(f => pdmsFieldShow[f.properties && f.properties._kind]);
+  L.geoJSON({ type: 'FeatureCollection', features: features }, { style: pdmsFieldStyle }).addTo(def.layer);
+}
+async function fetchPdmsFields(layerId, kind) {
+  const url = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/' + layerId
+    + '/query?where=1%3D1&outFields=FIELD_NAME,Field_Name,F_Type_New,IGS_Field_ID_&f=geojson&outSR=4326';
+  const data = await fetchWithTimeout(url, 20000);
+  const feats = (data && data.features) || [];
+  feats.forEach(f => { if (f.properties) f.properties._kind = kind; });
+  return feats;
+}
+async function loadPdmsFields() {
+  if (!layerDefs.pdmsFields.layer) layerDefs.pdmsFields.layer = L.layerGroup();
+  if (pdmsFieldCache) { drawPdmsFields(); return; }
+  if (pdmsFieldsLoading) return;
+  pdmsFieldsLoading = true;
+  startLoad('Petroleum Fields');
+  try {
+    const parts = await Promise.all([
+      fetchPdmsFields(8, 'og'),
+      fetchPdmsFields(9, 'nas'),
+      fetchPdmsFields(10, 'storage')
+    ]);
+    pdmsFieldCache = parts[0].concat(parts[1], parts[2]);
+    drawPdmsFields();
+  } catch (e) {
+    console.warn('Petroleum fields failed', e);
+  }
+  pdmsFieldsLoading = false;
+  finishLoad();
+}
 //End of layer loaders
 
 
@@ -5599,6 +5736,7 @@ map.on('moveend', refreshPdmsWells);
                 ${id === 'streams' ? '<div id="stream-controls"></div>' : ''}
                 ${id === 'wells' ? '<div id="well-controls"></div>' : ''}
                 ${id === 'pdmsWells' ? '<div id="pdms-well-controls"></div>' : ''}
+                ${id === 'pdmsFields' ? '<div id="pdms-field-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -5679,6 +5817,7 @@ if (id === 'lidarhs') {
 if (active.includes('streams')) renderStreamControls();
 if (active.includes('wells')) renderWellControls();
 if (active.includes('pdmsWells')) renderPdmsWellControls();
+if (active.includes('pdmsFields')) renderPdmsFieldControls();
   }
 
 async function addLayer(id) {
@@ -5744,6 +5883,7 @@ async function addLayer(id) {
   if (id === 'cmis') await loadCmis();
   if (id === 'bedrockCores') await loadBedrockCores();
   if (id === 'pdmsWells') await loadPdmsWells();
+  if (id === 'pdmsFields') await loadPdmsFields();
 
 
   const def = layerDefs[id];
@@ -6629,6 +6769,31 @@ if (layerDefs.pdmsWells && layerDefs.pdmsWells.layer && map.hasLayer(layerDefs.p
     });
   });
 }
+if (layerDefs.pdmsFields && layerDefs.pdmsFields.layer && map.hasLayer(layerDefs.pdmsFields.layer)) {
+  layerDefs.pdmsFields.layer.eachLayer(group => {
+    group.eachLayer(l => {
+      if (!l.feature || !pointInPoly(e.latlng, l)) return;
+      const p = l.feature.properties || {};
+      const type = String(p.F_Type_New || '').trim();
+      const name = String(p.FIELD_NAME || p.Field_Name || '').trim();
+      const acres = pdmsAcres(l.feature.geometry);
+      const attrs = {};
+      if (name) attrs['Field'] = name;
+      if (PDMS_FIELD_KIND[p._kind]) attrs['Kind'] = PDMS_FIELD_KIND[p._kind];
+      if (PDMS_FIELD_TYPE[type]) attrs['Type'] = PDMS_FIELD_TYPE[type];
+      else if (type) attrs['Type'] = type;
+      if (p.IGS_Field_ID_) attrs['Field ID'] = String(p.IGS_Field_ID_).trim();
+      if (acres >= 1) attrs['Area'] = Math.round(acres).toLocaleString() + ' acres';
+      attrs['Note'] = 'The dashed line is the field as carried by the Indiana Geological and Water Survey. It is not a lease line or a surveyed boundary.';
+      hits.push({
+        layerName: 'Petroleum Fields',
+        layer: l,
+        attrs: attrs,
+        source: layerDefs.pdmsFields.source
+      });
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -7262,6 +7427,10 @@ const sidebar = document.getElementById('sidebar');
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Petroleum (PDMS)</div>
+<details style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Fields</summary>
+  <div class="basemap-item" data-add="pdmsFields" style="margin-left:12px; font-size:12px;">Petroleum Fields</div>
+</details>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Wells</summary>
   <div class="basemap-item" data-add="pdmsWells" style="margin-left:12px; font-size:12px;">Petroleum Wells</div>
