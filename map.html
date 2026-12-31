@@ -7267,6 +7267,7 @@ if (layerDefs.seis && layerDefs.seis.layer && map.hasLayer(layerDefs.seis.layer)
         layerName: 'IGWS Legacy Seismic',
         layer: l,
         attrs: attrs,
+        seisGuide:true,
         source: layerDefs.seis.source
       });
     });
@@ -7488,6 +7489,9 @@ if (!hits.length) {
     }
     html += `</div>`;
   }
+// Seismic guide link for IGWS Legacy Seismic
+  if (h.seisGuide) html += `<div id="seis-guides" style="margin-top:8px;"></div>`;
+  if (h.seisGuide) renderSeisGuides();
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
