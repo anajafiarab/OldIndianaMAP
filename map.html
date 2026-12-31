@@ -5828,7 +5828,7 @@ function renderPdmsShowControls() {
   forms += row('', 'Formation not named', '#888888', !!pdmsShowOn['']);
   container.innerHTML =
     '<div style="margin:2px 0 6px 8px; padding-bottom:6px; border-bottom:1px solid #ccc; font-size:12px;">' +
-    '<div style="margin:0 8px 6px 0; line-height:1.35;">A show is a reported trace of oil or gas in a well. It is not another well, and it is not a producing zone. The dots are those reports, colored by formation.</div>' +
+    '<div style="margin:0 8px 6px 0; line-height:1.35;">A show is a reported trace of oil or gas in a well.</div>' +
     row('all', 'All', '', pdmsShowAll) +
     '<div style="max-height:220px; overflow:auto; margin-top:4px;">' + forms + '</div>' +
     '</div>';
@@ -5867,6 +5867,36 @@ function drawPdmsShows() {
       });
     }
   }).addTo(def.layer);
+}
+function pdmsShowWords(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const words = {
+    so: 'show of oil',
+    sso: 'slight show of oil',
+    vsso: 'very slight show of oil',
+    gso: 'good show of oil',
+    fso: 'fair show of oil',
+    pso: 'poor show of oil',
+    sg: 'show of gas',
+    ssg: 'slight show of gas',
+    vssg: 'very slight show of gas',
+    sog: 'show of oil and gas',
+    ssog: 'slight show of oil and gas',
+    gsog: 'good show of oil and gas',
+    vssog: 'very slight show of oil and gas',
+    og: 'oil and gas',
+    sosg: 'show of oil and show of gas',
+    sfo: 'show of free oil',
+    ssfo: 'slight show of free oil',
+    vssfo: 'very slight show of free oil',
+    gsfo: 'good show of free oil',
+    ocm: 'oil-cut mud'
+  };
+  const plain = words[key];
+  if (!plain || raw.toLowerCase() === plain) return raw;
+  return raw + ' — ' + plain;
 }
 async function loadPdmsShows() {
   if (!layerDefs.pdmsShows.layer) layerDefs.pdmsShows.layer = L.layerGroup();
@@ -6995,7 +7025,7 @@ if (layerDefs.pdmsShows && layerDefs.pdmsShows.layer && map.hasLayer(layerDefs.p
       attrs['Show'] = formation || 'Formation not named';
       if (top != null && bottom != null) attrs['Interval'] = top.toLocaleString() + '–' + bottom.toLocaleString() + ' ft';
       else if (top != null) attrs['Interval'] = top.toLocaleString() + ' ft, bottom not reported';
-      if (p.ShowDescription && String(p.ShowDescription).trim()) attrs['Description'] = String(p.ShowDescription).trim();
+     if (p.ShowDescription && String(p.ShowDescription).trim()) attrs['Description'] = pdmsShowWords(p.ShowDescription);
       if (p.ShowSource && String(p.ShowSource).trim()) attrs['Source'] = String(p.ShowSource).trim();
       if (p.ShowComments && String(p.ShowComments).trim()) attrs['Comments'] = String(p.ShowComments).trim();
       const symbol = pdmsSymbolText(p.Symbol);
