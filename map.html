@@ -1998,7 +1998,7 @@ pdmsWells: {
   opacity: 1,
   source: {
     label: 'IGWS PDMS wells',
-    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/6'
+   url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/17'
   }
 },
 
@@ -5421,6 +5421,7 @@ async function loadIndianapolisBedrock() {
 
   if (active.includes('indianapolisBedrock')) def.layer.addTo(map);
 }
+// PDMS Loader
 const pdmsShow = { oil: true, gas: true, storage: false, service: false, dry: false, strat: false, other: false };
 let pdmsWellsLoading = false;
 const PDMS_OIL = new Set(['AOIL-LC','AOIL','OIL','AOIL-L','AWIO','WIO','AOIL-C','AOAG-LC','AOAG_LC','TAOIL','ASWDO','SWDO','AOAG','OAG','NPWSO','GSO','AOAG-L','AOAG-C','AGSO','WIOG','AWIOG','TAOG']);
@@ -5515,10 +5516,10 @@ async function fetchPdmsClass(bounds, codes, includeNull) {
     xmin: bounds.getWest(), ymin: bounds.getSouth(), xmax: bounds.getEast(), ymax: bounds.getNorth(),
     spatialReference: { wkid: 4326 }
   });
-  const fields = 'Symbol,IGS_ID,Field_Name,Posted_TD,County';
+  const fields = 'Symbol,IGS_ID,Field_Name,Posted_TD,County,TD_Formation';
   let features = [];
   for (let offset = 0; offset < 2000; offset += 1000) {
-    const url = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/6/query'
+  const url = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/17/query'
       + '?where=' + encodeURIComponent(where)
       + '&geometry=' + encodeURIComponent(geom)
       + '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects'
@@ -5534,7 +5535,7 @@ async function refreshPdmsWells() {
   const def = layerDefs.pdmsWells;
   if (!def || !def.layer) return;
   if (!active.includes('pdmsWells') || !map.hasLayer(def.layer)) { def.layer.clearLayers(); return; }
-  if (map.getZoom() < 10) { def.layer.clearLayers(); return; }
+  if (map.getZoom() < 9) { def.layer.clearLayers(); return; }
   if (pdmsWellsLoading) return;
   pdmsWellsLoading = true;
   startLoad('Petroleum Wells');
