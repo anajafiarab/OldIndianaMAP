@@ -1122,25 +1122,26 @@ let openSections = JSON.parse(localStorage.getItem('openSections') || '[]');
 function saveOpenSections() { localStorage.setItem('openSections', JSON.stringify(openSections)); }
 
 
-function applyOpacity(layer, opacity, fillScale) {
+function applyOpacity(layer, opacity, fillScale, solidLine) {
   if (!layer) return;
 
+  const solid = solidLine || layer._solidLine;
   const fill = (fillScale !== undefined ? fillScale : 1) * opacity;
+  const line = solid ? (opacity > 0 ? 1 : 0) : opacity;
 
   if (typeof layer.eachLayer === 'function') {
-    layer.eachLayer(l => applyOpacity(l, opacity, fillScale));
+    layer.eachLayer(l => applyOpacity(l, opacity, fillScale, solid));
   }
 
   if (typeof layer.setStyle === 'function') {
     layer.setStyle({
-      opacity: opacity,
+      opacity: line,
       fillOpacity: fill
     });
   } else if (typeof layer.setOpacity === 'function') {
     layer.setOpacity(opacity);
   }
 
-  // tooltips (unchanged)
   if (typeof layer.eachLayer === 'function') {
     layer.eachLayer(l => {
       const tip = l.getTooltip && l.getTooltip();
@@ -5622,7 +5623,7 @@ const PDMS_FIELD_KIND = {
   nas: 'New Albany Shale field',
   storage: 'Gas storage field'
 };
-const PDMS_FIELD_FILL = { O: '#4ce600', G: '#e60000', OG: '#e6a817', S: '#e85a9b' };
+const PDMS_FIELD_FILL = { O: '#4ce600', G: '#e60000', OG: '#e6a817', S: '#2f6fd6' };
 function pdmsRingArea(ring) {
   const R = 6378137;
   let sum = 0;
@@ -5647,16 +5648,17 @@ function pdmsAcres(geom) {
 function pdmsFieldStyle(f) {
   const t = String((f.properties && f.properties.F_Type_New) || '').trim();
   const def = layerDefs.pdmsFields;
-  const op = def.opacity != null ? def.opacity : 1;
+  const op = def.opacity != null ? def.opacity : 0.4;
   return {
     color: '#111',
     weight: 1.25,
     dashArray: '6 4',
-    opacity: op,
+    opacity: op > 0 ? 1 : 0,
     fillColor: PDMS_FIELD_FILL[t] || '#888',
-    fillOpacity: (def.fillScale != null ? def.fillScale : 0.4) * op
+    fillOpacity: op
   };
 }
+
 function renderPdmsFieldControls() {
   const container = document.getElementById('pdms-field-controls');
   if (!container) return;
@@ -5692,7 +5694,10 @@ async function fetchPdmsFields(layerId, kind) {
   return feats;
 }
 async function loadPdmsFields() {
-  if (!layerDefs.pdmsFields.layer) layerDefs.pdmsFields.layer = L.layerGroup();
+if (!layerDefs.pdmsFields.layer) {
+  layerDefs.pdmsFields.layer = L.layerGroup();
+  layerDefs.pdmsFields.layer._solidLine = true;
+}
   if (pdmsFieldCache) { drawPdmsFields(); return; }
   if (pdmsFieldsLoading) return;
   pdmsFieldsLoading = true;
