@@ -7253,7 +7253,7 @@ if (layerDefs.seis && layerDefs.seis.layer && map.hasLayer(layerDefs.seis.layer)
       if (text(p.bedrock)) attrs['Later bedrock assignment'] = text(p.bedrock);
       if (p.bedrock_velocity != null && p.bedrock_velocity !== '') attrs['Bedrock velocity'] = Number(p.bedrock_velocity).toLocaleString() + ' ft/s';
       if (p.deepest_velocity != null && p.deepest_velocity !== '') attrs['Deepest velocity'] = Number(p.deepest_velocity).toLocaleString() + ' ft/s';
-      if (p.EbMax != null && p.EbMax !== '') attrs['Interpreted bedrock elevation'] = Math.round(Number(p.EbMax)).toLocaleString() + ' ft';
+      if (p.EbMax != null && p.EbMax !== '') attrs['EbMax'] = Number(p.EbMax).toLocaleString() + ' ft';
       const score = text(p.Rene_quality);
       if (score && score.indexOf('augur') === -1) attrs['Later quality'] = score;
       if (score.toLowerCase().indexOf('augur') !== -1) attrs['Auger'] = 'This shot is marked as augured.';
@@ -7491,7 +7491,8 @@ if (!hits.length) {
   }
 // Seismic guide link for IGWS Legacy Seismic
   if (h.seisGuide) html += `<div id="seis-guides" style="margin-top:8px;"></div>`;
-  if (h.seisGuide) renderSeisGuides();
+
+
 // NIBI Log Links
 if (h.logsHtml) html += h.logsHtml;
     
@@ -7545,8 +7546,9 @@ if (h.requestForm) {
       html += `</div>`;
     }
 
-    sb.innerHTML = html;
-    if (h.overlayId) renderOverlayUnits(h.overlayId);
+sb.innerHTML = html;
+if (h.overlayId) renderOverlayUnits(h.overlayId);
+if (h.seisGuide) renderSeisGuides();
     document.getElementById('prev-hit').onclick = () => show(idx - 1);
     document.getElementById('next-hit').onclick = () => show(idx + 1);
     document.getElementById('clear-hit').onclick = () => {
