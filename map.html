@@ -2085,6 +2085,27 @@ seis: {
     url: 'https://portal.igs.indiana.edu/arcgis/rest/services/IGWS_Legacy_Seismic_data/FeatureServer/37'
   }
 },
+payZones: {
+  name: 'Pay Zones',
+  lazy: true,
+  load: loadPayZones,
+  group: 'Geology',
+  layer: null,
+  opacity: 1,
+  payClasses: {
+    'Oil': true,
+    'Gas': true,
+    'Enhanced Recovery': false,
+    'Gas Storage & Observation': false,
+    'Other': false
+  },
+  payAllFormations: true,
+  payFormations: {},
+  source: {
+    label: 'IGWS Petroleum Database Management System — Pay zones',
+    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/165'
+  }
+},
 
 };
 
@@ -6100,6 +6121,207 @@ async function loadSeis() {
   seisLoading = false;
   finishLoad();
 }
+
+//Payzone loader
+const PAY_MIN_ZOOM = 11;
+const PAY_URL = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer';
+const PAY_COLORS = {
+  'Oil': '#55ff00',
+  'Gas': '#ff0000',
+  'Enhanced Recovery': '#73dfff',
+  'Gas Storage & Observation': '#ffaa00'
+};
+const PAY_CLASS_LABEL = {
+  'Oil': 'Oil',
+  'Gas': 'Gas',
+  'Enhanced Recovery': 'Enhanced recovery',
+  'Gas Storage & Observation': 'Gas storage',
+  'Other': 'Other'
+};
+const PAY_FORMATIONS = [
+  'Unknown', 'Mount Simon', 'Eau Claire', 'Davis', 'Knox', 'St. Peter', 'Ancell',
+  'Trenton/Black River Undif.', 'Black River', 'Lexington', 'Trenton', 'Maquoketa',
+  'Silurian', 'New Harmony', 'Muscatatuck', 'Antrim', 'New Albany', 'Borden (Carper)',
+  'Muldraugh', 'Harrodsburg', 'Salem', 'St. Louis', 'Ste. Genevieve', 'Paoli', 'Bethel',
+  'Sample (Paint Creek)', 'Cypress', 'Big Clifty (Jackson)', 'Hardinsburg', 'Tar Springs',
+  'Waltersburg', 'Palestine', 'Clore', 'Degonia', 'Penn. Coal MV', 'Penn. Coal CBM',
+  'Pennsylvanian', 'None'
+];
+let payCache = [];
+let payToken = 0;
+
+function payTrim(v) {
+  return v == null ? '' : String(v).trim();
+}
+function payClass(type) {
+  const t = payTrim(type);
+  return PAY_COLORS[t] ? t : 'Other';
+}
+function payZoneName(p) {
+  const z = payTrim(p.PayZone);
+  return z || 'None';
+}
+function payKey(igs, zone, type) {
+  return payTrim(igs) + '|' + payTrim(zone) + '|' + payTrim(type);
+}
+function payWanted(p) {
+  const def = layerDefs.payZones;
+  if (!def.payClasses[payClass(p.completionType)]) return false;
+  if (def.payAllFormations) return true;
+  return !!def.payFormations[payZoneName(p)];
+}
+function drawPayZones() {
+  const def = layerDefs.payZones;
+  if (!def.layer) def.layer = L.layerGroup();
+  def.layer.clearLayers();
+  if (!active.includes('payZones') || map.getZoom() < PAY_MIN_ZOOM) return;
+  payCache.forEach(f => {
+    const p = f.properties || {};
+    if (!payWanted(p)) return;
+    const c = f.geometry && f.geometry.coordinates;
+    if (!c) return;
+    const marker = L.circleMarker([c[1], c[0]], {
+      radius: 5,
+      color: '#111',
+      weight: 1,
+      opacity: def.opacity,
+      fillColor: PAY_COLORS[payClass(p.completionType)] || '#9a9a9a',
+      fillOpacity: def.opacity
+    });
+    marker.feature = f;
+    marker.addTo(def.layer);
+  });
+  if (active.includes('payZones') && !map.hasLayer(def.layer)) def.layer.addTo(map);
+}
+async function payFetch(id, bbox, fields, geom) {
+  const out = [];
+  let offset = 0;
+  while (out.length < 6000) {
+    const q = new URLSearchParams({
+      where: '1=1',
+      geometry: bbox,
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outFields: fields,
+      returnGeometry: geom ? 'true' : 'false',
+      outSR: '4326',
+      f: 'geojson',
+      resultRecordCount: '2000',
+      resultOffset: String(offset)
+    });
+    const r = await fetch(PAY_URL + '/' + id + '/query?' + q);
+    if (!r.ok) throw new Error('pay ' + id);
+    const data = await r.json();
+    const batch = data.features || [];
+    out.push.apply(out, batch);
+    if (batch.length < 2000) break;
+    offset += batch.length;
+  }
+  return out;
+}
+async function loadPayZones() {
+  if (!layerDefs.payZones.layer) layerDefs.payZones.layer = L.layerGroup();
+  await refreshPayZones();
+}
+async function refreshPayZones() {
+  const def = layerDefs.payZones;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (!active.includes('payZones') || map.getZoom() < PAY_MIN_ZOOM) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++payToken;
+  const b = map.getBounds();
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+  startLoad('Pay Zones');
+  try {
+    const fields165 = 'IGS_ID_,PayZone,FormationCompleted,completionType,Status,Active,CompletionIntervalTop,CompletionIntervalBottom';
+    const fieldsIP = 'IGS_ID_,PayZone,completionType,IP_Oil,IP_Gas,IP_Water';
+    const packs = await Promise.all([
+      payFetch(165, bbox, fields165, true),
+      payFetch(163, bbox, fieldsIP, false),
+      payFetch(162, bbox, fieldsIP, false),
+      payFetch(122, bbox, fieldsIP, false)
+    ]);
+    if (token !== payToken) return;
+    const ip = new Map();
+    packs.slice(1).forEach(list => {
+      list.forEach(f => {
+        const p = f.properties || {};
+        ip.set(payKey(p.IGS_ID_, p.PayZone, p.completionType), p);
+      });
+    });
+    packs[0].forEach(f => {
+      const p = f.properties || {};
+      const extra = ip.get(payKey(p.IGS_ID_, p.PayZone, p.completionType));
+      if (!extra) return;
+      if (extra.IP_Oil != null && extra.IP_Oil !== '') p.IP_Oil = extra.IP_Oil;
+      if (extra.IP_Gas != null && extra.IP_Gas !== '') p.IP_Gas = extra.IP_Gas;
+      if (extra.IP_Water != null && extra.IP_Water !== '') p.IP_Water = extra.IP_Water;
+    });
+    payCache = packs[0];
+    drawPayZones();
+  } catch (e) {
+    console.warn('Pay zones', e);
+  } finally {
+    finishLoad();
+  }
+}
+function renderPayControls() {
+  const host = document.getElementById('pay-controls');
+  if (!host) return;
+  const def = layerDefs.payZones;
+  const swatch = hex => '<span style="display:inline-block;width:10px;height:10px;border:1px solid #111;background:' + hex + ';margin-right:4px;vertical-align:middle;"></span>';
+  let html = '<div style="margin:4px 0 6px 8px;font-size:12px;">';
+  html += '<div style="font-weight:bold;margin-bottom:2px;">Completion</div>';
+  Object.keys(PAY_CLASS_LABEL).forEach(key => {
+    const color = PAY_COLORS[key] || '#9a9a9a';
+    html += '<label style="display:block;margin:1px 0;cursor:pointer;">' +
+      '<input type="checkbox" class="pay-class" data-pay="' + key + '" ' + (def.payClasses[key] ? 'checked' : '') +
+      ' style="width:13px;height:13px;margin:0 4px 0 0;vertical-align:middle;">' +
+      swatch(color) + PAY_CLASS_LABEL[key] + '</label>';
+  });
+  html += '<div style="font-weight:bold;margin:8px 0 2px;">Formation</div>';
+  html += '<label style="display:block;margin:1px 0;cursor:pointer;">' +
+    '<input type="checkbox" id="pay-all-form" ' + (def.payAllFormations ? 'checked' : '') +
+    ' style="width:13px;height:13px;margin:0 4px 0 0;vertical-align:middle;">All formations</label>';
+  html += '<div style="max-height:180px;overflow:auto;margin-left:14px;">';
+  PAY_FORMATIONS.forEach(name => {
+    html += '<label style="display:block;margin:1px 0;cursor:pointer;">' +
+      '<input type="checkbox" class="pay-form" data-form="' + name.replace(/"/g, '&quot;') + '" ' +
+      (def.payFormations[name] ? 'checked' : '') +
+      ' style="width:13px;height:13px;margin:0 4px 0 0;vertical-align:middle;">' + name + '</label>';
+  });
+  html += '</div></div>';
+  host.innerHTML = html;
+  host.querySelectorAll('.pay-class').forEach(box => {
+    box.onchange = () => {
+      def.payClasses[box.dataset.pay] = box.checked;
+      drawPayZones();
+    };
+  });
+  document.getElementById('pay-all-form').onchange = () => {
+    def.payAllFormations = document.getElementById('pay-all-form').checked;
+    if (def.payAllFormations) {
+      PAY_FORMATIONS.forEach(name => { def.payFormations[name] = false; });
+      host.querySelectorAll('.pay-form').forEach(el => { el.checked = false; });
+    }
+    drawPayZones();
+  };
+  host.querySelectorAll('.pay-form').forEach(box => {
+    box.onchange = () => {
+      def.payFormations[box.dataset.form] = box.checked;
+      if (box.checked) {
+        def.payAllFormations = false;
+        document.getElementById('pay-all-form').checked = false;
+      }
+      drawPayZones();
+    };
+  });
+}
+map.on('moveend', refreshPayZones);
+
 //End of layer loaders
 
 
@@ -6128,6 +6350,7 @@ async function loadSeis() {
                 ${id === 'pdmsFields' ? '<div id="pdms-field-controls"></div>' : ''}
                 ${id === 'pdmsShows' ? '<div id="pdms-show-controls"></div>' : ''}
                 ${id === 'seis' ? '<div id="seis-controls"></div>' : ''}
+                ${id === 'payZones' ? '<div id="pay-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -6211,6 +6434,7 @@ if (active.includes('pdmsWells')) renderPdmsWellControls();
 if (active.includes('pdmsFields')) renderPdmsFieldControls();
 if (active.includes('pdmsShows')) renderPdmsShowControls();
 if (active.includes('seis')) renderSeisControls();
+if (active.includes('payZones')) renderPayControls();
   }
 
 async function addLayer(id) {
@@ -6278,6 +6502,7 @@ async function addLayer(id) {
   if (id === 'pdmsWells') await loadPdmsWells();
   if (id === 'pdmsFields') await loadPdmsFields();
   if (id === 'pdmsShows') await loadPdmsShows();
+  if (id === 'payZones') await loadPayZones();
 
 
   const def = layerDefs[id];
@@ -7273,6 +7498,41 @@ if (layerDefs.seis && layerDefs.seis.layer && map.hasLayer(layerDefs.seis.layer)
     });
   });
 }
+if (layerDefs.payZones && layerDefs.payZones.layer && map.hasLayer(layerDefs.payZones.layer)) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  layerDefs.payZones.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    const p = (l.feature && l.feature.properties) || {};
+    const text = v => v != null && String(v).trim() && String(v).trim().toLowerCase() !== 'none' ? String(v).trim() : '';
+    const num = v => v != null && v !== '' && isFinite(Number(v)) ? Number(v).toLocaleString() : '';
+    const attrs = {};
+    const zone = text(p.PayZone);
+    const formed = text(p.FormationCompleted);
+    if (zone) attrs['Pay zone'] = zone;
+    if (formed && formed !== zone) attrs['Formation completed'] = formed;
+    const kind = text(p.completionType);
+    if (kind) attrs['Completion'] = PAY_CLASS_LABEL[kind] || kind;
+    if (text(p.Status)) attrs['Status'] = text(p.Status);
+    const top = num(p.CompletionIntervalTop);
+    const bot = num(p.CompletionIntervalBottom);
+    if (top && bot) attrs['Completed interval'] = top + '–' + bot + ' ft';
+    else if (top) attrs['Completed interval'] = top + ' ft';
+    if (p.Active === 1 || p.Active === 0) attrs['Active'] = p.Active === 1 ? 'Yes' : 'No';
+    if (num(p.IP_Oil)) attrs['Initial oil'] = num(p.IP_Oil);
+    if (num(p.IP_Gas)) attrs['Initial gas'] = num(p.IP_Gas);
+    if (num(p.IP_Water)) attrs['Initial water'] = num(p.IP_Water);
+    const igs = text(p.IGS_ID_);
+    if (igs) attrs['IGS ID'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + igs + '" target="_blank" rel="noopener">' + igs + '</a>';
+    hits.push({
+      layerName: 'Pay Zones',
+      layer: l,
+      attrs: attrs,
+      source: layerDefs.payZones.source,
+      sourceText: 'A pay is the interval the well was completed in. The colors are the PDMS completion colors: green oil, red gas, light blue enhanced recovery, orange gas storage. Initial production is the figure reported at completion. The service does not name the units. On an Indiana completion report those figures are ordinarily barrels of oil per day and thousand cubic feet of gas per day. Active is the flag stored on the record, not a measured rate.'
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -7917,6 +8177,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Wells</summary>
   <div class="basemap-item" data-add="pdmsShows" style="margin-left:12px; font-size:12px;">Petroleum Shows</div>
   <div class="basemap-item" data-add="pdmsWells" style="margin-left:12px; font-size:12px;">Petroleum Wells</div>
+  <div class="basemap-item" data-add="payZones" style="margin-left:12px; font-size:12px;">Pay Zones</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Soils</div>
