@@ -674,7 +674,30 @@ html, body {
 }
 #pdms-field-controls input[type=checkbox]:active { background: #e0e0e0; }
 
-
+#pdms-show-controls input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  margin: 0 4px 0 0;
+}
+#pdms-show-controls input[type=checkbox]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -4px;
+  left: 0;
+  font-size: 11px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+#pdms-show-controls input[type=checkbox]:active { background: #e0e0e0; }
   </style>
 </head>
 <body>
@@ -2032,10 +2055,22 @@ pdmsFields: {
   load: loadPdmsFields,
   group: 'Petroleum',
   layer: null,
-  opacity: 1,
+  opacity: 0.4,
   source: {
     label: 'IGWS PDMS fields',
     url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer'
+  }
+},
+pdmsShows: {
+  name: 'Petroleum Shows',
+  lazy: true,
+  load: loadPdmsShows,
+  group: 'Petroleum',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IGWS PDMS shows',
+    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/54'
   }
 },
 
@@ -5715,6 +5750,150 @@ if (!layerDefs.pdmsFields.layer) {
   pdmsFieldsLoading = false;
   finishLoad();
 }
+
+//Shows Loader
+let pdmsShowAll = true;
+const pdmsShowOn = {};
+let pdmsShowCache = null;
+let pdmsShowsLoading = false;
+const PDMS_SHOW_FORMATIONS = [
+  ['Knox', '#99ffcb'],
+  ['Ancell', '#ff9999'],
+  ['Black River', '#ffcbff'],
+  ['Trenton', '#ff66cc'],
+  ['Maquoketa', '#cb0065'],
+  ['Silurian', '#cb99cb'],
+  ['New Harmony', '#8e00ff'],
+  ['Muscatatuck', '#ffcb99'],
+  ['Devonian Ls.', '#888888'],
+  ['Antrim', '#996500'],
+  ['New Albany', '#996500'],
+  ['Rockford', '#222222'],
+  ['Borden (Carper)', '#cbffff'],
+  ['Muldraugh', '#f9f5a8'],
+  ['Harrodsburg', '#0099ff'],
+  ['Salem', '#ff9999'],
+  ['St. Louis', '#65ffff'],
+  ['Ste. Genevieve', '#bfff00'],
+  ['Paoli', '#6565cb'],
+  ['Bethel', '#99cb65'],
+  ['Beaver Bend (L. Paint Creek)', '#222222'],
+  ['Sample (Paint Creek)', '#ffcb33'],
+  ['Reelsville (U. Paint Creek)', '#222222'],
+  ['Cypress', '#ffff00'],
+  ['Beech Creek (Barlow)', '#222222'],
+  ['Big Clifty (Jackson)', '#cbcbff'],
+  ['Haney (Golconda)', '#222222'],
+  ['Hardinsburg', '#cbcbcb'],
+  ['Glen Dean', '#222222'],
+  ['Tar Springs', '#c90033'],
+  ['Vienna', '#222222'],
+  ['Waltersburg', '#cb65ff'],
+  ['Menard', '#222222'],
+  ['Palestine', '#ff4c00'],
+  ['Clore', '#999999'],
+  ['Degonia', '#ff9900'],
+  ['Kinkaid', '#222222'],
+  ['Linton', '#888888'],
+  ['Mansfield', '#a5f57a'],
+  ['Brazil', '#a5f57a'],
+  ['Petersburg', '#a5f57a'],
+  ['Dugger', '#a5f57a'],
+  ['Penn. Coal CBM', '#bee4be'],
+  ['Pennsylvanian', '#a5f57a'],
+  ['Unknown', '#222222']
+];
+const PDMS_SHOW_COLOR = {};
+PDMS_SHOW_FORMATIONS.forEach(pair => { PDMS_SHOW_COLOR[pair[0]] = pair[1]; });
+function pdmsShowKey(name) {
+  const s = name == null ? '' : String(name).trim();
+  return s || '';
+}
+function pdmsShowWanted(name) {
+  if (pdmsShowAll) return true;
+  return !!pdmsShowOn[pdmsShowKey(name)];
+}
+function renderPdmsShowControls() {
+  const container = document.getElementById('pdms-show-controls');
+  if (!container) return;
+  const row = (key, label, color, checked) =>
+    '<label style="display:block; margin:2px 0; font-size:12px;">' +
+    '<input type="checkbox" data-show="' + key + '"' + (checked ? ' checked' : '') + '> ' +
+    (color ? '<span style="display:inline-block; width:9px; height:9px; margin-right:4px; background:' + color + '; border:1px solid #111; vertical-align:middle;"></span>' : '') +
+    label + '</label>';
+  let forms = '';
+  PDMS_SHOW_FORMATIONS.forEach(pair => {
+    forms += row(pair[0], pair[0], pair[1], !!pdmsShowOn[pair[0]]);
+  });
+  forms += row('', 'Formation not named', '#888888', !!pdmsShowOn['']);
+  container.innerHTML =
+    '<div style="margin:2px 0 6px 8px; padding-bottom:6px; border-bottom:1px solid #ccc; font-size:12px;">' +
+    '<div style="margin:0 8px 6px 0; line-height:1.35;">A show is a reported trace of oil or gas in a well. It is not another well, and it is not a producing zone. The dots are those reports, colored by formation.</div>' +
+    row('all', 'All', '', pdmsShowAll) +
+    '<div style="max-height:220px; overflow:auto; margin-top:4px;">' + forms + '</div>' +
+    '</div>';
+  container.querySelectorAll('input').forEach(el => {
+    el.onchange = () => {
+      if (el.dataset.show === 'all') {
+        pdmsShowAll = el.checked;
+      } else {
+        pdmsShowOn[el.dataset.show] = el.checked;
+        if (el.checked) {
+          pdmsShowAll = false;
+          const all = container.querySelector('input[data-show="all"]');
+          if (all) all.checked = false;
+        }
+      }
+      drawPdmsShows();
+    };
+  });
+}
+function drawPdmsShows() {
+  const def = layerDefs.pdmsShows;
+  if (!def || !def.layer || !pdmsShowCache) return;
+  def.layer.clearLayers();
+  const features = pdmsShowCache.filter(f => pdmsShowWanted(f.properties && f.properties.ShowFormation));
+  const op = def.opacity != null ? def.opacity : 1;
+  L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    pointToLayer: (f, latlng) => {
+      const name = pdmsShowKey(f.properties && f.properties.ShowFormation);
+      return L.circleMarker(latlng, {
+        radius: 4,
+        fillColor: PDMS_SHOW_COLOR[name] || '#888888',
+        color: '#111',
+        weight: 1,
+        opacity: op > 0 ? 1 : 0,
+        fillOpacity: op
+      });
+    }
+  }).addTo(def.layer);
+}
+async function loadPdmsShows() {
+  if (!layerDefs.pdmsShows.layer) layerDefs.pdmsShows.layer = L.layerGroup();
+  if (pdmsShowCache) { drawPdmsShows(); return; }
+  if (pdmsShowsLoading) return;
+  pdmsShowsLoading = true;
+  startLoad('Petroleum Shows');
+  try {
+    const fields = 'Symbol,ShowFormation,ShowTop,ShowBottom,ShowDescription,ShowSource,ShowComments,IGS_ID_';
+    let features = [];
+    for (let offset = 0; offset < 8000; offset += 1000) {
+      const url = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/54/query'
+        + '?where=1%3D1&outFields=' + fields
+        + '&f=geojson&outSR=4326&resultRecordCount=1000&resultOffset=' + offset;
+      const data = await fetchWithTimeout(url, 20000);
+      const page = (data && data.features) || [];
+      features = features.concat(page);
+      if (page.length < 1000) break;
+    }
+    pdmsShowCache = features;
+    drawPdmsShows();
+  } catch (e) {
+    console.warn('Petroleum shows failed', e);
+  }
+  pdmsShowsLoading = false;
+  finishLoad();
+}
 //End of layer loaders
 
 
@@ -5741,6 +5920,7 @@ if (!layerDefs.pdmsFields.layer) {
                 ${id === 'wells' ? '<div id="well-controls"></div>' : ''}
                 ${id === 'pdmsWells' ? '<div id="pdms-well-controls"></div>' : ''}
                 ${id === 'pdmsFields' ? '<div id="pdms-field-controls"></div>' : ''}
+                ${id === 'pdmsShows' ? '<div id="pdms-show-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -5822,6 +6002,7 @@ if (active.includes('streams')) renderStreamControls();
 if (active.includes('wells')) renderWellControls();
 if (active.includes('pdmsWells')) renderPdmsWellControls();
 if (active.includes('pdmsFields')) renderPdmsFieldControls();
+if (active.includes('pdmsShows')) renderPdmsShowControls();
   }
 
 async function addLayer(id) {
@@ -5888,6 +6069,7 @@ async function addLayer(id) {
   if (id === 'bedrockCores') await loadBedrockCores();
   if (id === 'pdmsWells') await loadPdmsWells();
   if (id === 'pdmsFields') await loadPdmsFields();
+  if (id === 'pdmsShows') await loadPdmsShows();
 
 
   const def = layerDefs[id];
@@ -6798,6 +6980,41 @@ if (layerDefs.pdmsFields && layerDefs.pdmsFields.layer && map.hasLayer(layerDefs
     });
   });
 }
+if (layerDefs.pdmsShows && layerDefs.pdmsShows.layer && map.hasLayer(layerDefs.pdmsShows.layer)) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  layerDefs.pdmsShows.layer.eachLayer(group => {
+    group.eachLayer(l => {
+      if (!l.getLatLng) return;
+      if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+      const p = (l.feature && l.feature.properties) || {};
+      const id = p.IGS_ID_ != null && String(p.IGS_ID_).trim() ? String(p.IGS_ID_).trim() : '';
+      const formation = pdmsShowKey(p.ShowFormation);
+      const top = p.ShowTop != null && p.ShowTop !== '' ? Number(p.ShowTop) : null;
+      const bottom = p.ShowBottom != null && p.ShowBottom !== '' ? Number(p.ShowBottom) : null;
+      const attrs = {};
+      attrs['Show'] = formation || 'Formation not named';
+      if (top != null && bottom != null) attrs['Interval'] = top.toLocaleString() + '–' + bottom.toLocaleString() + ' ft';
+      else if (top != null) attrs['Interval'] = top.toLocaleString() + ' ft, bottom not reported';
+      if (p.ShowDescription && String(p.ShowDescription).trim()) attrs['Description'] = String(p.ShowDescription).trim();
+      if (p.ShowSource && String(p.ShowSource).trim()) attrs['Source'] = String(p.ShowSource).trim();
+      if (p.ShowComments && String(p.ShowComments).trim()) attrs['Comments'] = String(p.ShowComments).trim();
+      const symbol = pdmsSymbolText(p.Symbol);
+      if (symbol) attrs['Well'] = symbol;
+      if (id) attrs['IGS ID'] = id;
+      if (id) {
+        attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
+        attrs['Previous search'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">old.igws.iu.edu/gdms</a>';
+      }
+      attrs['Note'] = 'A show is a reported trace of oil or gas in this well.';
+      hits.push({
+        layerName: 'Petroleum Shows',
+        layer: l,
+        attrs: attrs,
+        source: layerDefs.pdmsShows.source
+      });
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -7356,11 +7573,8 @@ const sidebar = document.getElementById('sidebar');
 
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Boreholes & Subsurface</summary>
+  <div class="basemap-item" data-add="bedrockCores" style="margin-left:12px; font-size:12px;">Bedrock Cores Archived</div>
   <div class="basemap-item" data-add="nibi" style="margin-left:12px; font-size:12px;">Natl Index of Borehole Info</div>
-  <div style="font-size:12px; color:#888; font-style:italic; margin:4px 0 2px 12px;">
-    <a href="https://portal.igs.indiana.edu/portal/apps/experiencebuilder/experience/?id=ca139c945cb847208b60b8a5d24691ff" target="_blank" rel="noopener" style="color:#888;">Geological Database Management System (IGWS)</a>
-  </div>
-<div class="basemap-item" data-add="bedrockCores" style="margin-left:12px; font-size:12px;">Bedrock Cores Archived</div>
 </details>
 
 <details style="margin:2px 0 4px 6px;">
@@ -7437,6 +7651,7 @@ const sidebar = document.getElementById('sidebar');
 </details>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Wells</summary>
+  <div class="basemap-item" data-add="pdmsShows" style="margin-left:12px; font-size:12px;">Petroleum Shows</div>
   <div class="basemap-item" data-add="pdmsWells" style="margin-left:12px; font-size:12px;">Petroleum Wells</div>
 </details>
 
