@@ -2033,7 +2033,6 @@ pdmsFields: {
   group: 'Petroleum',
   layer: null,
   opacity: 1,
-  fillScale: 0.4,
   source: {
     label: 'IGWS PDMS fields',
     url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer'
@@ -6789,7 +6788,7 @@ if (layerDefs.pdmsFields && layerDefs.pdmsFields.layer && map.hasLayer(layerDefs
       else if (type) attrs['Type'] = type;
       if (p.IGS_Field_ID_) attrs['Field ID'] = String(p.IGS_Field_ID_).trim();
       if (acres >= 1) attrs['Area'] = Math.round(acres).toLocaleString() + ' acres';
-      attrs['Note'] = 'The dashed line is the field as carried by the Indiana Geological and Water Survey. It is not a lease line or a surveyed boundary.';
+      attrs['Note'] = 'The outline encloses wells assigned to this field. It does not necessarily show the full extent of the reservoir.';
       hits.push({
         layerName: 'Petroleum Fields',
         layer: l,
