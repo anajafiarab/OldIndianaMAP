@@ -1966,6 +1966,18 @@ bedrockJointing: {
     url: 'https://hdl.handle.net/2022/28048'
   }
 },
+pdmsWells: {
+  name: 'Petroleum Wells',
+  lazy: true,
+  load: loadPdmsWells,
+  group: 'Petroleum',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IGWS PDMS wells',
+    url: 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/6'
+  }
+},
 
 };
 
@@ -5386,6 +5398,111 @@ async function loadIndianapolisBedrock() {
 
   if (active.includes('indianapolisBedrock')) def.layer.addTo(map);
 }
+let pdmsShowSymbols = false;
+let pdmsWellsLoading = false;
+const PDMS_OIL = new Set(['AOIL-LC','AOIL','OIL','AOIL-L','AWIO','WIO','AOIL-C','AOAG-LC','TAOIL','ASWDO','SWDO','AOAG','OAG','NPWSO','GSO','AOAG-L','AOAG-C','AGSO','WIOG','AWIOG','TAOG']);
+const PDMS_GAS = new Set(['GAS','AGAS-LC','AGAS','AGAS-L','AGAS-C','AOAG-LC','TAGAS','GSG','AOAG','AGSG','OAG','OBG','WIG','AOAG-L','AOAG-C','SWDG','ASWDG','AWIG','WIOG','AWIOG','TAOG','GAS-L']);
+const PDMS_STORAGE = new Set(['GS','OBS','GSG','AGS','AOBS','AGSG','TAGS','GSO','TAOBS','OBG','SWDGS','AGSO','OBGS']);
+const PDMS_SERVICE = new Set(['AWIO','WIO','AWI','WI','ASWD','SWD','ASWDO','NPWS','SWDO','TAWI','NPWSO','WD','TASWD','WIG','AWD','SWDGS','SWDG','ASWDG','TAWS','AWIG','WIOG','AWIOG','AWI-C','ASWD-LC']);
+const PDMS_BASE = {
+  OIL: 'Oil', GAS: 'Gas', OAG: 'Oil and gas', DRY: 'Dry hole',
+  GS: 'Gas storage', GSG: 'Gas storage and gas', GSO: 'Gas storage and oil',
+  WI: 'Water injection', WIO: 'Oil and water injection', WIG: 'Gas and water injection', WIOG: 'Oil, gas, and water injection',
+  SWD: 'Salt water disposal', SWDG: 'Salt water disposal, formerly gas', SWDO: 'Salt water disposal, formerly oil', SWDGS: 'Salt water disposal and gas storage',
+  OBS: 'Observation', OBG: 'Observation and gas', OBGS: 'Observation and gas storage',
+  WD: 'Waste disposal', STRT: 'Stratigraphic test', PATH: 'Point along a deviated hole',
+  SURFACE: 'Surface location of a deviated hole', BOR: 'Boring', PWS: 'Potable water supply'
+};
+function pdmsSymbolText(code) {
+  if (!code) return '';
+  let c = String(code).trim();
+  const notes = [];
+  if (/-LC$|_LC$/.test(c)) { notes.push('location and completion type uncertain'); c = c.replace(/-LC$|_LC$/, ''); }
+  else if (/-L$/.test(c)) { notes.push('location uncertain'); c = c.replace(/-L$/, ''); }
+  else if (/-C$/.test(c)) { notes.push('completion type uncertain'); c = c.replace(/-C$/, ''); }
+  let status = '';
+  if (c.startsWith('TA') && PDMS_BASE[c.slice(2)]) { status = 'Temporarily abandoned'; c = c.slice(2); }
+  else if (c.startsWith('A') && PDMS_BASE[c.slice(1)]) { status = 'Abandoned'; c = c.slice(1); }
+  const base = PDMS_BASE[c];
+  if (!base) return String(code);
+  return [status, base.toLowerCase()].filter(Boolean).join(' ') + (notes.length ? ', ' + notes.join(', ') : '') + ' (' + code + ')';
+}
+function pdmsWellColor(sym) {
+  const s = String(sym || '');
+  const oil = PDMS_OIL.has(s), gas = PDMS_GAS.has(s);
+  if (oil && gas) return ['#4ce600', '#e60000'];
+  if (oil) return ['#4ce600', '#111'];
+  if (gas) return ['#e60000', '#111'];
+  if (PDMS_STORAGE.has(s)) return ['#ffaa00', '#111'];
+  if (PDMS_SERVICE.has(s)) return ['#2e2d2d', '#111'];
+  if (s.startsWith('DRY')) return ['#ffffff', '#111'];
+  return ['#bdbdbd', '#111'];
+}
+function pdmsWellWanted(sym) {
+  const s = String(sym || '');
+  if (PDMS_OIL.has(s) || PDMS_GAS.has(s)) return true;
+  return pdmsShowSymbols;
+}
+function renderPdmsWellControls() {
+  const container = document.getElementById('pdms-well-controls');
+  if (!container) return;
+  container.innerHTML =
+    '<label style="display:block; margin:2px 0 6px 8px; font-size:12px;">' +
+    '<input type="checkbox" id="pdms-symbols"' + (pdmsShowSymbols ? ' checked' : '') + '> All well symbols</label>';
+  container.querySelector('#pdms-symbols').onchange = (e) => {
+    pdmsShowSymbols = e.target.checked;
+    refreshPdmsWells();
+  };
+}
+async function loadPdmsWells() {
+  if (!layerDefs.pdmsWells.layer) layerDefs.pdmsWells.layer = L.layerGroup();
+  await refreshPdmsWells();
+}
+async function refreshPdmsWells() {
+  const def = layerDefs.pdmsWells;
+  if (!def || !def.layer) return;
+  if (!active.includes('pdmsWells') || !map.hasLayer(def.layer)) { def.layer.clearLayers(); return; }
+  if (map.getZoom() < 10) { def.layer.clearLayers(); return; }
+  if (pdmsWellsLoading) return;
+  pdmsWellsLoading = true;
+  startLoad('Petroleum Wells');
+  try {
+    const b = map.getBounds();
+    const geom = JSON.stringify({
+      xmin: b.getWest(), ymin: b.getSouth(), xmax: b.getEast(), ymax: b.getNorth(),
+      spatialReference: { wkid: 4326 }
+    });
+    const oilGas = [...PDMS_OIL, ...PDMS_GAS].map(s => "'" + s + "'").join(',');
+    const where = pdmsShowSymbols ? '1=1' : 'Symbol IN (' + oilGas + ')';
+    const fields = 'Symbol,IGS_ID,Field_Name,Posted_TD,County';
+    let features = [];
+    for (let offset = 0; offset < 4000; offset += 1000) {
+      const url = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer/6/query'
+        + '?where=' + encodeURIComponent(where)
+        + '&geometry=' + encodeURIComponent(geom)
+        + '&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects'
+        + '&outFields=' + fields + '&f=geojson&resultRecordCount=1000&resultOffset=' + offset;
+      const data = await fetchWithTimeout(url, 15000);
+      const page = (data && data.features) || [];
+      features = features.concat(page);
+      if (page.length < 1000) break;
+    }
+    def.layer.clearLayers();
+    L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => {
+        const sym = f.properties && f.properties.Symbol;
+        const color = pdmsWellColor(sym);
+        return L.circleMarker(latlng, { radius: 4, fillColor: color[0], color: color[1], weight: 1, fillOpacity: 0.9 });
+      },
+      filter: f => pdmsWellWanted(f.properties && f.properties.Symbol)
+    }).addTo(def.layer);
+  } catch (e) {
+    console.warn('Petroleum wells failed', e);
+  }
+  pdmsWellsLoading = false;
+  finishLoad();
+}
+map.on('moveend', refreshPdmsWells);
 //End of layer loaders
 
 
@@ -5410,6 +5527,7 @@ async function loadIndianapolisBedrock() {
                 ${id === 'lidarhs' ? '<div id="hs-controls"></div>' : ''}
                 ${id === 'streams' ? '<div id="stream-controls"></div>' : ''}
                 ${id === 'wells' ? '<div id="well-controls"></div>' : ''}
+                ${id === 'pdmsWells' ? '<div id="pdms-well-controls"></div>' : ''}
       `;
       }).join('');
 
@@ -5489,6 +5607,7 @@ if (id === 'lidarhs') {
         if (active.includes('lidarhs')) renderHSControls();
 if (active.includes('streams')) renderStreamControls();
 if (active.includes('wells')) renderWellControls();
+if (active.includes('pdmsWells')) renderPdmsWellControls();
   }
 
 async function addLayer(id) {
@@ -5553,6 +5672,7 @@ async function addLayer(id) {
   if (id === 'streams') await loadStreams();
   if (id === 'cmis') await loadCmis();
   if (id === 'bedrockCores') await loadBedrockCores();
+  if (id === 'pdmsWells') await loadPdmsWells();
 
 
   const def = layerDefs[id];
@@ -6409,6 +6529,34 @@ if (id) {
     });
   });
 }
+if (layerDefs.pdmsWells && layerDefs.pdmsWells.layer && map.hasLayer(layerDefs.pdmsWells.layer)) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  layerDefs.pdmsWells.layer.eachLayer(group => {
+    group.eachLayer(l => {
+      if (!l.getLatLng) return;
+      if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+      const p = (l.feature && l.feature.properties) || {};
+      const id = p.IGS_ID != null && p.IGS_ID !== '' ? String(p.IGS_ID).replace(/\.0$/, '') : '';
+      const attrs = {};
+      const text = pdmsSymbolText(p.Symbol);
+      if (text) attrs['Symbol'] = text;
+      if (id) attrs['IGS ID'] = id;
+      if (p.Field_Name) attrs['Field'] = p.Field_Name;
+      if (p.County) attrs['County'] = p.County;
+      if (p.Posted_TD != null && p.Posted_TD !== '') attrs['Total depth'] = Number(p.Posted_TD).toLocaleString() + ' ft';
+      if (id) {
+        attrs['Record'] = '<a href="https://igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">Geological Database Management System</a>';
+        attrs['Previous search'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + id + '" target="_blank" rel="noopener">old.igws.iu.edu/gdms</a>';
+      }
+      hits.push({
+        layerName: 'Petroleum Wells',
+        layer: l,
+        attrs: attrs,
+        source: layerDefs.pdmsWells.source
+      });
+    });
+  });
+}
 if (layerDefs.mm49.layer && map.hasLayer(layerDefs.mm49.layer)) {
   layerDefs.mm49.layer.eachLayer(l => {
     if (l.feature && pointInPoly(e.latlng, l)) {
@@ -7041,8 +7189,13 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="unconsolidatedPSM" style="margin-left:12px; font-size:12px;">Unconsolidated Potentiometric Surface</div>
 </details>
 
-<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Soils</div>
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Petroleum (PDMS)</div>
+<details style="margin:2px 0 4px 6px;" open>
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Wells</summary>
+  <div class="basemap-item" data-add="pdmsWells" style="margin-left:12px; font-size:12px;">Petroleum Wells</div>
+</details>
 
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Soils</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Soil Survey (SSURGO)</summary>
   <div class="basemap-item" data-add="soils" style="margin-left:12px; font-size:12px;">SSURGO Soil Map Units</div>
