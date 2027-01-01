@@ -302,6 +302,15 @@ html, body {
 }
 
 /* Labels */
+.plss-sec-label {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: bold;
+  color: #555;
+  text-shadow: 1px 1px 1px #fff, -1px -1px 1px #fff;
+}
 .plss-label {
   background: transparent;
   border: none;
@@ -1562,6 +1571,20 @@ counties: {
     fillScale: 0.15,
     source: { label: 'Indiana GIO PLSS Townships', url: 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/2' }
   },
+
+plssSec: {
+  name: 'PLSS Sections',
+  lazy: true,
+  load: loadPlssSections,
+  group: 'Boundaries',
+  layer: null,
+  opacity: 0.4,
+  source: {
+    label: 'Indiana GIO — PLSS Section Boundaries (1:24,000)',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/3'
+  }
+},
+
 parcels: {
   name: 'Indiana Parcels (2025)',
   group: 'Boundaries',
@@ -5262,6 +5285,89 @@ function updatePLSSLabels() {
 }
 map.on('zoomend', updatePLSSLabels);
 
+//PLSS Sections loader
+const PLSS_SEC_MIN = 11;
+const PLSS_SEC_LABEL = 13;
+const PLSS_SEC_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/3/query';
+let plssSecToken = 0;
+
+function plssSecStyle() {
+  const op = layerDefs.plssSec.opacity != null ? layerDefs.plssSec.opacity : 0.4;
+  return {
+    color: '#6e6e6e',
+    weight: 1.25,
+    opacity: op > 0 ? 1 : 0,
+    fillColor: '#9a9a9a',
+    fillOpacity: op * 0.35
+  };
+}
+function drawPlssSections(features) {
+  const def = layerDefs.plssSec;
+  if (!def.layer) def.layer = L.layerGroup();
+  def.layer.clearLayers();
+  if (!active.includes('plssSec') || map.getZoom() < PLSS_SEC_MIN) return;
+  const show = map.getZoom() >= PLSS_SEC_LABEL;
+  const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    style: plssSecStyle,
+    onEachFeature: (f, l) => {
+      const n = f.properties && String(f.properties.parcel_id || '').trim();
+      if (!n) return;
+      l.bindTooltip(n, { permanent: true, direction: 'center', className: 'plss-sec-label', opacity: show ? 1 : 0 });
+    }
+  });
+  gj.addTo(def.layer);
+  if (!map.hasLayer(def.layer)) def.layer.addTo(map);
+}
+async function loadPlssSections() {
+  if (!layerDefs.plssSec.layer) layerDefs.plssSec.layer = L.layerGroup();
+  await refreshPlssSections();
+}
+async function refreshPlssSections() {
+  const def = layerDefs.plssSec;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (!active.includes('plssSec') || map.getZoom() < PLSS_SEC_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++plssSecToken;
+  const b = map.getBounds();
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+  startLoad('PLSS Sections');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 4000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: bbox,
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'parcel_id,twp,twpd,rng,rngd,search,type,meridian',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const r = await fetch(PLSS_SEC_URL + '?' + q);
+      if (!r.ok) throw new Error('plss sections');
+      const data = await r.json();
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== plssSecToken) return;
+    drawPlssSections(features);
+  } catch (e) {
+    console.warn('PLSS sections', e);
+  } finally {
+    finishLoad();
+  }
+}
+map.on('moveend', refreshPlssSections);
+
 const PARCEL_MIN_ZOOM = 15; // soils use 14; parcels are heavier
 const PARCEL_COLORS = {
   agricultural: '#7ea84a',
@@ -6547,6 +6653,11 @@ if (id === 'lidarhs') {
 } else if (def.layer) {
   applyOpacity(def.layer, def.opacity, def.fillScale);
 }
+if (id === 'plssSec') {
+  def.layer.eachLayer(g => { if (g.setStyle) g.setStyle(plssSecStyle()); });
+} else if (def.layer) {
+  applyOpacity(def.layer, def.opacity, def.fillScale);
+}
 
   saveActive();
 });
@@ -6655,6 +6766,7 @@ async function addLayer(id) {
   if (id === 'pdmsShows') await loadPdmsShows();
   if (id === 'payZones') await loadPayZones();
   if (id === 'parcels') refreshParcels();
+  if (id === 'plssSec') await loadPlssSections();
 
 
   const def = layerDefs[id];
@@ -6851,6 +6963,18 @@ if (id === 'counties') {
         'Range': p.rng || '—',
         'Range Direction': (p.rngd || '').trim() || '—'
       }));
+      } else if (id === 'plssSec') {
+  checkLayer(def, 'PLSS Sections', p => {
+    const t = p.twp ? 'T' + p.twp + String(p.twpd || '').trim() : '';
+    const r = p.rng ? 'R' + p.rng + String(p.rngd || '').trim() : '';
+    const attrs = {};
+    if (p.parcel_id) attrs['Section'] = String(p.parcel_id).trim();
+    if (t) attrs['Township'] = t;
+    if (r) attrs['Range'] = r;
+    if (p.meridian) attrs['Meridian'] = String(p.meridian).trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+    if (p.type && String(p.type).trim() !== 'SEC') attrs['Type'] = String(p.type).trim();
+    return attrs;
+  });
     } else if (id === 'soils') {
       checkLayer(def, 'SSURGO Soil Map Units', p => {
         const lat = e.latlng.lat;
@@ -8245,6 +8369,7 @@ const sidebar = document.getElementById('sidebar');
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">County GIS Portals</div>
   <div class="basemap-item" data-add="counties" style="margin-left:12px; font-size:12px;">Indiana Counties</div>
   <div class="basemap-item" data-add="parcels" style="margin-left:12px; font-size:12px;">Indiana Parcels</div>
+  <div class="basemap-item" data-add="plssSec" style="margin-left:12px; font-size:12px;">PLSS Sections</div>
   <div class="basemap-item" data-add="plss" style="margin-left:12px; font-size:12px;">PLSS Townships</div>
 </details>
 
