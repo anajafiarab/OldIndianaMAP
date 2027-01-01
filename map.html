@@ -698,6 +698,35 @@ html, body {
   line-height: 1;
 }
 #pdms-show-controls input[type=checkbox]:active { background: #e0e0e0; }
+
+.layer-item input[type=checkbox],
+#pay-controls input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  margin: 0;
+}
+.layer-item input[type=checkbox]:checked::after,
+#pay-controls input[type=checkbox]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -3px;
+  left: 1px;
+  font-size: 13px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+.layer-item input[type=checkbox]:active,
+#pay-controls input[type=checkbox]:active { background: #e0e0e0; }
+
   </style>
 </head>
 <body>
@@ -1533,7 +1562,16 @@ counties: {
     fillScale: 0.15,
     source: { label: 'Indiana GIO PLSS Townships', url: 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/2' }
   },
-
+parcels: {
+  name: 'Indiana Parcels (2025)',
+  group: 'Boundaries',
+  layer: null,
+  opacity: 0.4,
+  source: {
+    label: 'IGIO Parcel Boundaries of Indiana 2025',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_2025/FeatureServer'
+  }
+},
   // Geology
   thickness: {
     name: 'Unconsolidated Thickness Contours',
@@ -5224,6 +5262,118 @@ function updatePLSSLabels() {
 }
 map.on('zoomend', updatePLSSLabels);
 
+const PARCEL_MIN_ZOOM = 15; // soils use 14; parcels are heavier
+const PARCEL_COLORS = {
+  agricultural: '#7ea84a',
+  mineral: '#a67c52',
+  industrial: '#d06a3a',
+  commercial: '#2f86b8',
+  residential: '#e0b03a',
+  exempt: '#8a74b0',
+  utility: '#6e787f',
+  unclassified: '#eadfcb'
+};
+const PARCEL_GROUP_NAME = {
+  agricultural: 'Agricultural',
+  mineral: 'Mineral',
+  industrial: 'Industrial',
+  commercial: 'Commercial',
+  residential: 'Residential',
+  exempt: 'Exempt',
+  utility: 'Utility',
+  unclassified: 'Class not published'
+};
+const PARCEL_CLASS_NAMES = {
+  '100': 'Agricultural vacant land',
+  '101': 'Cash grain / general farm',
+  '400': 'Commercial vacant land',
+  '401': 'Apartments, 4–19 units',
+  '447': 'Office building, 1–2 stories',
+  '499': 'Other commercial structure',
+  '500': 'Residential vacant platted lot',
+  '510': 'One-family dwelling, platted lot',
+  '511': 'One-family dwelling, under 10 acres',
+  '520': 'Two-family dwelling, platted lot',
+  '550': 'Condominium',
+  '599': 'Other residential structure',
+  '600': 'Exempt, United States government'
+};
+
+function parcelGroup(code) {
+  const n = parseInt(code, 10);
+  if (!isFinite(n)) return 'unclassified';
+  if (n >= 100 && n <= 199) return 'agricultural';
+  if (n >= 200 && n <= 299) return 'mineral';
+  if (n >= 300 && n <= 399) return 'industrial';
+  if (n >= 400 && n <= 499) return 'commercial';
+  if (n >= 500 && n <= 599) return 'residential';
+  if (n >= 600 && n <= 799) return 'exempt';
+  if (n >= 800 && n <= 899) return 'utility';
+  return 'unclassified';
+}
+
+function parcelClassLabel(code) {
+  const raw = String(code == null ? '' : code).trim();
+  if (!raw) return 'Not published on this layer';
+  if (PARCEL_CLASS_NAMES[raw]) return raw + ' — ' + PARCEL_CLASS_NAMES[raw];
+  const group = parcelGroup(raw);
+  if (group === 'unclassified') return raw;
+  return raw + ' — ' + PARCEL_GROUP_NAME[group];
+}
+
+function parcelStyle(feature) {
+  const group = parcelGroup(feature && feature.properties && feature.properties.dlgf_prop_class_code);
+  return {
+    color: '#3a3328',
+    weight: 1,
+    fillColor: PARCEL_COLORS[group],
+    fillOpacity: 0.4
+  };
+}
+
+const parcelsLayer = L.geoJSON(null, {
+  style: parcelStyle,
+  renderer: L.canvas({ padding: 0.5 })
+});
+parcelsLayer._solidLine = true; // outline stays until the slider hits 0
+layerDefs.parcels.layer = parcelsLayer;
+
+let parcelToken = 0;
+function refreshParcels() {
+  if (!map.hasLayer(parcelsLayer)) return;
+  const token = ++parcelToken;
+  if (map.getZoom() < PARCEL_MIN_ZOOM) {
+    parcelsLayer.clearLayers();
+    return;
+  }
+
+  startLoad('Parcels');
+  const b = map.getBounds();
+  const url = 'https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_2025/FeatureServer/0/query' +
+    '?where=1%3D1' +
+    '&geometry=' + encodeURIComponent(b.toBBoxString()) +
+    '&geometryType=esriGeometryEnvelope' +
+    '&inSR=4326&outSR=4326' +
+    '&spatialRel=esriSpatialRelIntersects' +
+    '&outFields=parcel_id,state_parcel_id,prop_add,prop_city,prop_zip,dlgf_prop_class_code,source_originator,tax_county,esri_poname' +
+    '&geometryPrecision=5' +
+    '&f=geojson' +
+    '&resultRecordCount=2000';
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      if (token !== parcelToken) return;
+      parcelsLayer.clearLayers();
+      if (data.features) parcelsLayer.addData(data);
+      applyOpacity(parcelsLayer, layerDefs.parcels.opacity);
+    })
+    .catch(err => console.error('Parcels refresh failed:', err))
+    .finally(finishLoad);
+}
+
+map.on('moveend', refreshParcels);
+
 // Unconsolidated Thickness Contours (lazy)
 async function loadThickness() {
   if (layerDefs.thickness.layer) return;          // already loaded
@@ -6123,7 +6273,7 @@ async function loadSeis() {
 }
 
 //Payzone loader
-const PAY_MIN_ZOOM = 11;
+const PAY_MIN_ZOOM = 8;
 const PAY_URL = 'https://services5.arcgis.com/IbvYBHPoRfsshd4f/ArcGIS/rest/services/PDMS_Basic/FeatureServer';
 const PAY_COLORS = {
   'Oil': '#55ff00',
@@ -6237,7 +6387,7 @@ async function refreshPayZones() {
   startLoad('Pay Zones');
   try {
     const fields165 = 'IGS_ID_,PayZone,FormationCompleted,completionType,Status,Active,CompletionIntervalTop,CompletionIntervalBottom';
-    const fieldsIP = 'IGS_ID_,PayZone,completionType,IP_Oil,IP_Gas,IP_Water';
+const fieldsIP = 'IGS_ID_,PayZone,completionType,IP_Oil,IP_Gas,IP_Water,County,Land_Number,Twp_Number,Twp_Direction,Rng_Number,Rng_Direction,Top_SubSea';
     const packs = await Promise.all([
       payFetch(165, bbox, fields165, true),
       payFetch(163, bbox, fieldsIP, false),
@@ -6252,14 +6402,14 @@ async function refreshPayZones() {
         ip.set(payKey(p.IGS_ID_, p.PayZone, p.completionType), p);
       });
     });
-    packs[0].forEach(f => {
-      const p = f.properties || {};
-      const extra = ip.get(payKey(p.IGS_ID_, p.PayZone, p.completionType));
-      if (!extra) return;
-      if (extra.IP_Oil != null && extra.IP_Oil !== '') p.IP_Oil = extra.IP_Oil;
-      if (extra.IP_Gas != null && extra.IP_Gas !== '') p.IP_Gas = extra.IP_Gas;
-      if (extra.IP_Water != null && extra.IP_Water !== '') p.IP_Water = extra.IP_Water;
-    });
+packs[0].forEach(f => {
+  const p = f.properties || {};
+  const extra = ip.get(payKey(p.IGS_ID_, p.PayZone, p.completionType));
+  if (!extra) return;
+  ['IP_Oil', 'IP_Gas', 'IP_Water', 'County', 'Land_Number', 'Twp_Number', 'Twp_Direction', 'Rng_Number', 'Rng_Direction', 'Top_SubSea'].forEach(k => {
+    if (extra[k] != null && extra[k] !== '') p[k] = extra[k];
+  });
+});
     payCache = packs[0];
     drawPayZones();
   } catch (e) {
@@ -6376,6 +6526,7 @@ cb.addEventListener('change', async () => {
   if (cb.checked) {
     def.layer.addTo(map);
     if (id === 'soils') refreshSoils();
+    if (id === 'parcels') refreshParcels();
   } else {
     map.removeLayer(def.layer);
   }
@@ -6503,6 +6654,7 @@ async function addLayer(id) {
   if (id === 'pdmsFields') await loadPdmsFields();
   if (id === 'pdmsShows') await loadPdmsShows();
   if (id === 'payZones') await loadPayZones();
+  if (id === 'parcels') refreshParcels();
 
 
   const def = layerDefs[id];
@@ -6719,6 +6871,29 @@ if (id === 'counties') {
           mukey: p.mukey || null   // used by fetchSoilDetails, not shown in the list
         };
       });
+  } else if (id === 'parcels') {
+  checkLayer(def, 'Indiana Parcels (2025)', p => {
+    const street = p.prop_add || '';
+    const city = p.prop_city || p.esri_poname || '';
+    const zip = p.prop_zip || '';
+    const place = [street, city, zip ? 'IN ' + zip : 'IN'].filter(Boolean).join(', ');
+    const q = encodeURIComponent(place || (e.latlng.lat.toFixed(5) + ',' + e.latlng.lng.toFixed(5)));
+    const slug = encodeURIComponent((place || '').replace(/,/g, '').replace(/\s+/g, '-'));
+    return {
+      'Parcel ID': p.parcel_id || '—',
+      'State parcel ID': p.state_parcel_id || '—',
+      'Address': street || '—',
+      'City': p.prop_city || '—',
+      'ZIP': zip || '—',
+      'County': p.tax_county || p.source_originator || '—',
+      'Property class': parcelClassLabel(p.dlgf_prop_class_code),
+      'Look up': place
+        ? '<a href="https://www.zillow.com/homes/' + q + '_rb/" target="_blank" rel="noopener">Zillow</a>'
+          + ' · <a href="https://www.realtor.com/realestateandhomes-search/' + slug + '" target="_blank" rel="noopener">Realtor.com</a>'
+          + ' · <a href="https://www.google.com/maps/search/?api=1&query=' + q + '" target="_blank" rel="noopener">Google Maps</a>'
+        : '—'
+    };
+  });
 } else if (id === 'thickness') {
   checkLayer(def, 'Unconsolidated Thickness Contours', p => ({
     'Thickness (ft)': p.Contour != null ? Math.round(p.Contour) : '—'
@@ -7506,30 +7681,53 @@ if (layerDefs.payZones && layerDefs.payZones.layer && map.hasLayer(layerDefs.pay
     const p = (l.feature && l.feature.properties) || {};
     const text = v => v != null && String(v).trim() && String(v).trim().toLowerCase() !== 'none' ? String(v).trim() : '';
     const num = v => v != null && v !== '' && isFinite(Number(v)) ? Number(v).toLocaleString() : '';
-    const attrs = {};
+    const row = (k, v) => '<div style="margin:3px 0;"><span style="color:#555;">' + k + ':</span> ' + v + '</div>';
+    let html = '';
+
+    html += '<div style="font-weight:bold;margin:6px 0 2px;">Completion</div>';
     const zone = text(p.PayZone);
     const formed = text(p.FormationCompleted);
-    if (zone) attrs['Pay zone'] = zone;
-    if (formed && formed !== zone) attrs['Formation completed'] = formed;
+    if (zone) html += row('Pay zone', zone);
+    if (formed && formed !== zone) html += row('Formation completed', formed);
     const kind = text(p.completionType);
-    if (kind) attrs['Completion'] = PAY_CLASS_LABEL[kind] || kind;
-    if (text(p.Status)) attrs['Status'] = text(p.Status);
+    if (kind) html += row('Completion', PAY_CLASS_LABEL[kind] || kind);
+    const status = text(p.Status);
+    if (status && status.toLowerCase() !== (kind || '').toLowerCase()) html += row('Status', status);
     const top = num(p.CompletionIntervalTop);
     const bot = num(p.CompletionIntervalBottom);
-    if (top && bot) attrs['Completed interval'] = top + '–' + bot + ' ft';
-    else if (top) attrs['Completed interval'] = top + ' ft';
-    if (p.Active === 1 || p.Active === 0) attrs['Active'] = p.Active === 1 ? 'Yes' : 'No';
-    if (num(p.IP_Oil)) attrs['Initial oil'] = num(p.IP_Oil);
-    if (num(p.IP_Gas)) attrs['Initial gas'] = num(p.IP_Gas);
-    if (num(p.IP_Water)) attrs['Initial water'] = num(p.IP_Water);
+    if (top && bot) html += row('Completed interval', top + '–' + bot + ' ft');
+    else if (top) html += row('Completed interval', top + ' ft');
+    if (p.Active === 1 || p.Active === 0) html += row('Active', p.Active === 1 ? 'Yes' : 'No');
     const igs = text(p.IGS_ID_);
-    if (igs) attrs['IGS ID'] = '<a href="https://old.igws.iu.edu/gdms?igsID=' + igs + '" target="_blank" rel="noopener">' + igs + '</a>';
+    if (igs) html += row('IGS ID', '<a href="https://old.igws.iu.edu/gdms?igsID=' + igs + '" target="_blank" rel="noopener">' + igs + '</a>');
+
+    const sec = text(p.Land_Number);
+    const twp = text(p.Twp_Number);
+    const rng = text(p.Rng_Number);
+    const place = [];
+    if (sec) place.push('Sec. ' + sec);
+    if (twp) place.push('T' + twp + text(p.Twp_Direction));
+    if (rng) place.push('R' + rng + text(p.Rng_Direction));
+    const reported = [];
+    if (text(p.County)) reported.push(row('County', text(p.County)));
+    if (place.length) reported.push(row('Location', place.join(', ')));
+    if (num(p.Top_SubSea)) reported.push(row('Subsea elevation of the top', num(p.Top_SubSea) + ' ft'));
+    if (num(p.IP_Oil)) reported.push(row('Initial oil', num(p.IP_Oil)));
+    if (num(p.IP_Gas)) reported.push(row('Initial gas', num(p.IP_Gas)));
+    if (num(p.IP_Water)) reported.push(row('Initial water', num(p.IP_Water)));
+    if (reported.length) {
+      html += '<div style="font-weight:bold;margin:8px 0 2px;">Reported at completion</div>';
+      html += reported.join('');
+      html += '<div style="margin:4px 0 0;font-size:12px;color:#555;">Initial production is the figure stored for this completion. The service does not name the units.</div>';
+    }
+
     hits.push({
       layerName: 'Pay Zones',
       layer: l,
-      attrs: attrs,
+      attrs: {},
+      detailHtml: html,
       source: layerDefs.payZones.source,
-      sourceText: 'A pay is the interval the well was completed in. The colors are the PDMS completion colors: green oil, red gas, light blue enhanced recovery, orange gas storage. Initial production is the figure reported at completion. The service does not name the units. On an Indiana completion report those figures are ordinarily barrels of oil per day and thousand cubic feet of gas per day. Active is the flag stored on the record, not a measured rate.'
+      sourceText: 'The completion is the interval the well was finished in. Reported at completion is the matching record from the color-coded pay zones. Active is the flag stored on the completion, not a measured rate.'
     });
   });
 }
@@ -8045,6 +8243,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div style="margin-left:12px; font-size:12px; color:#aaa; font-style:italic;">County GIS Portals</div>
   <div class="basemap-item" data-add="counties" style="margin-left:12px; font-size:12px;">Indiana Counties</div>
+  <div class="basemap-item" data-add="parcels" style="margin-left:12px; font-size:12px;">Indiana Parcels</div>
   <div class="basemap-item" data-add="plss" style="margin-left:12px; font-size:12px;">PLSS Townships</div>
 </details>
 
