@@ -2389,6 +2389,17 @@ sampleWells: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/15'
   }
 },
+surfImp: {
+  name: 'Surface Impoundments',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'IDEM Office of Land Quality — Surface impoundments',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Surface_Impoundments/FeatureServer/2220'
+  }
+},
 
 };
 
@@ -2396,6 +2407,83 @@ sampleWells: {
 // LOADERS
 // ──────────────────────────────────────────────
 
+//Surface Impoundments
+const SURF_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Surface_Impoundments/FeatureServer/2220/query';
+const SURF_WASTE = {
+  'Bio Solids': 'Biosolids',
+  'Industrial Waste': 'Industrial waste',
+  'Coal Waste': 'Coal waste'
+};
+function surfStyle() {
+  const op = layerDefs.surfImp.opacity != null ? layerDefs.surfImp.opacity : 0.75;
+  return { color: '#6e6e6e', weight: 0.7, opacity: op > 0 ? 1 : 0, fillColor: '#f2dd9d', fillOpacity: op };
+}
+function surfText(v) {
+  return v != null && String(v).trim() && String(v).trim() !== 'None' ? String(v).trim() : '';
+}
+function surfDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function surfAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (surfText(p.name)) attrs['Name'] = surfText(p.name);
+  const waste = surfText(p.waste_type);
+  if (waste) attrs['Waste'] = SURF_WASTE[waste] || waste;
+  if (surfText(p.oper_stat)) attrs['Operating status'] = surfText(p.oper_stat);
+  const struct = surfText(p.structure);
+  if (struct === 'Y' || struct === 'N') attrs['Structure'] = struct === 'Y' ? 'Yes' : 'No';
+  const place = [surfText(p.address), surfText(p.municipality), surfText(p.zip_code), surfText(p.county)].filter(Boolean).join(', ');
+  if (place) attrs['Location'] = place;
+  if (surfDate(p.bndy_date)) attrs['Boundary date'] = surfDate(p.bndy_date);
+  if (surfDate(p.close_date)) attrs['Closed'] = surfDate(p.close_date);
+  if (surfDate(p.post_cl_da)) attrs['Post-closure date'] = surfDate(p.post_cl_da);
+  if (surfText(p.npdes_permit)) attrs['NPDES permit'] = surfText(p.npdes_permit);
+  if (surfText(p.swp_id)) attrs['Solid waste program id'] = surfText(p.swp_id);
+  if (surfText(p.la_permit)) attrs['Land application permit'] = surfText(p.la_permit);
+  if (surfText(p.hwp_id)) attrs['Hazardous waste id'] = surfText(p.hwp_id);
+  if (p.ai_id) attrs['Agency interest'] = String(p.ai_id);
+  if (surfText(p.comments)) attrs['Comments'] = surfText(p.comments);
+  if (surfText(p.vfc_url)) attrs['Document'] = '<a href="' + surfText(p.vfc_url) + '" target="_blank" rel="noopener">Virtual File Cabinet document</a>';
+  const vfc = olqVfc(p.ai_id);
+  if (vfc) attrs['Files'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
+  attrs['Note'] = 'This is IDEM\'s inventory of surface impoundments, current through November 2021. Biosolids, industrial waste, and coal waste are in the same file. The line was taken from an air photo or a surveyed map. Operating status is the status in that inventory. Coal-ash ponds from the post-Kingston mapping are a separate layer.';
+  return attrs;
+}
+async function loadSurfImp() {
+  const def = layerDefs.surfImp;
+  if (def.layer) return;
+  startLoad('Surface Impoundments');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        outFields: 'name,bndy_date,npdes_permit,ai_id,close_date,post_cl_da,county,structure,waste_type,oper_stat,swp_id,comments,la_permit,hwp_id,vfc_url,address,municipality,zip_code',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(SURF_URL + '?' + q, 20000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (!features.length) throw new Error('surface impoundments');
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { style: surfStyle });
+  } catch (e) {
+    console.warn('Surface impoundments', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //IDEM Sample wells
 const SAMPLE_WELL_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/15/query';
@@ -7873,6 +7961,7 @@ async function addLayer(id) {
   if (id === 'ccw') await loadCcw();
   if (id === 'cfo') await loadCfo();
   if (id === 'sampleWells') await loadSampleWells();
+  if (id === 'surfImp') await loadSurfImp();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8574,6 +8663,9 @@ hits.push({
       source: def.source
     });
   });
+} else if (id === 'surfImp') {
+  checkLayer(def, 'Surface Impoundments', surfAttrs);
+
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -9618,6 +9710,7 @@ const sidebar = document.getElementById('sidebar');
 <div class="basemap-item" data-add="spills" style="margin-left:12px; font-size:12px;">Spills</div>
 <div class="basemap-item" data-add="scLoc" style="margin-left:12px; font-size:12px;">State Cleanup Locations</div>
 <div class="basemap-item" data-add="superfund" style="margin-left:12px; font-size:12px;">Superfund Sites</div>
+<div class="basemap-item" data-add="surfImp" style="margin-left:12px; font-size:12px;">Surface Impoundments</div>
 <div class="basemap-item" data-add="tires" style="margin-left:12px; font-size:12px;">Tire Sites</div>
 <div class="basemap-item" data-add="ust" style="margin-left:12px; font-size:12px;">Underground Storage Tanks</div>
 <div class="basemap-item" data-add="vrp" style="margin-left:12px; font-size:12px;">Voluntary Remediation</div>
