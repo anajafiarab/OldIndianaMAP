@@ -6873,10 +6873,11 @@ if (id === 'counties') {
       });
   } else if (id === 'parcels') {
   checkLayer(def, 'Indiana Parcels (2025)', p => {
-    const street = p.prop_add || '';
-    const city = p.prop_city || p.esri_poname || '';
-    const zip = p.prop_zip || '';
-    const place = [street, city, zip ? 'IN ' + zip : 'IN'].filter(Boolean).join(', ');
+const zipOf = v => (String(v || '').match(/\d{5}/) || [''])[0];
+const street = p.prop_add || p.dlgf_prop_address || '';
+const city = p.prop_city || p.dlgf_prop_address_city || p.esri_poname || '';
+const zip = zipOf(p.prop_zip) || zipOf(p.dlgf_prop_address_zip) || zipOf(p.esri_zip);
+const place = [street, city, zip ? 'IN ' + zip : 'IN'].filter(Boolean).join(', ');
     const q = encodeURIComponent(place || (e.latlng.lat.toFixed(5) + ',' + e.latlng.lng.toFixed(5)));
     const slug = encodeURIComponent((place || '').replace(/,/g, '').replace(/\s+/g, '-'));
     return {
@@ -6887,11 +6888,11 @@ if (id === 'counties') {
       'ZIP': zip || '—',
       'County': p.tax_county || p.source_originator || '—',
       'Property class': parcelClassLabel(p.dlgf_prop_class_code),
-      'Look up': place
-        ? '<a href="https://www.zillow.com/homes/' + q + '_rb/" target="_blank" rel="noopener">Zillow</a>'
-          + ' · <a href="https://www.realtor.com/realestateandhomes-search/' + slug + '" target="_blank" rel="noopener">Realtor.com</a>'
-          + ' · <a href="https://www.google.com/maps/search/?api=1&query=' + q + '" target="_blank" rel="noopener">Google Maps</a>'
-        : '—'
+'Look up': place
+  ? '<br><a href="https://www.zillow.com/homes/' + q + '_rb/" target="_blank" rel="noopener">Zillow</a>'
+    + '<br><a href="https://www.realtor.com/realestateandhomes-search/' + slug + '" target="_blank" rel="noopener">Realtor.com</a>'
+    + '<br><a href="https://www.google.com/maps/search/?api=1&query=' + q + '" target="_blank" rel="noopener">Google Maps</a>'
+  : '—'
     };
   });
 } else if (id === 'thickness') {
