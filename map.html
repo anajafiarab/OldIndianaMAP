@@ -2366,6 +2366,17 @@ ccw: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Coal_Combustion_Waste_Impoundments/FeatureServer/2280'
   }
 },
+cfo: {
+  name: 'Confined Feeding Operations',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — Confined feeding operations',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1400'
+  }
+},
 
 };
 
@@ -2373,6 +2384,145 @@ ccw: {
 // LOADERS
 // ──────────────────────────────────────────────
 
+//CFO Loader
+const CFO_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1400/query';
+const CFO_MIN = 9;
+const CFO_CLASS = { CFO: 'Confined feeding operation', CAFO: 'Concentrated animal feeding operation' };
+const CFO_ANIMALS = [
+  ['nursery_pigs', 'Nursery pigs'],
+  ['finishers', 'Finishers'],
+  ['sows', 'Sows'],
+  ['boars', 'Boars'],
+  ['beef_cattle', 'Beef cattle'],
+  ['beef_calves', 'Beef calves'],
+  ['dairy_cattle', 'Dairy cattle'],
+  ['dairy_calves', 'Dairy calves'],
+  ['veal_calves', 'Veal calves'],
+  ['diary_heifers', 'Dairy heifers'],
+  ['layers', 'Layers'],
+  ['pullets', 'Pullets'],
+  ['broilers', 'Broilers'],
+  ['poults', 'Young turkeys'],
+  ['turkeys', 'Turkeys'],
+  ['ducks', 'Ducks'],
+  ['sheep', 'Sheep'],
+  ['horses', 'Horses']
+];
+let cfoToken = 0;
+function cfoText(v) {
+  return v != null && String(v).trim() ? String(v).trim() : '';
+}
+function cfoDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function cfoMarker(latlng) {
+  const op = layerDefs.cfo.opacity != null ? layerDefs.cfo.opacity : 1;
+  return L.marker(latlng, {
+    opacity: op,
+    icon: L.divIcon({
+      className: '',
+      iconSize: [8, 8],
+      iconAnchor: [4, 4],
+      html: '<div style="width:8px;height:8px;background:#343434;border:1px solid #111;box-sizing:border-box;"></div>'
+    })
+  });
+}
+function cfoAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (cfoText(p.alternate_ai_name)) attrs['Name'] = cfoText(p.alternate_ai_name);
+  const size = cfoText(p.farm_size_desc);
+  const program = cfoText(p.sub_program_code);
+  if (CFO_CLASS[size]) attrs['Class'] = CFO_CLASS[size];
+  if (CFO_CLASS[program] && program !== size) attrs['Program class'] = CFO_CLASS[program];
+  if (cfoText(p.approval_number)) attrs['Approval'] = cfoText(p.approval_number);
+  if (p.master_ai_id) attrs['Agency interest'] = String(p.master_ai_id);
+  if (cfoText(p.alternate_ai_id)) attrs['Alternate id'] = cfoText(p.alternate_ai_id);
+  const place = [cfoText(p.physical_address_line_1), cfoText(p.physical_address_line_2), cfoText(p.physical_address_municipallity), cfoText(p.physical_address_zip), cfoText(p.parish_or_county_desc)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  const sec = cfoText(p.section_desc);
+  const twp = cfoText(p.township_code);
+  const rng = cfoText(p.range_code);
+  if (sec || twp || rng) attrs['Location'] = [sec && ('Section ' + sec), twp && ('T' + twp), rng && ('R' + rng)].filter(Boolean).join(', ');
+  const animals = CFO_ANIMALS.filter(([k]) => Number(p[k]) > 0).map(([k, label]) => '<div style="margin-left:8px;">' + label + ': ' + Number(p[k]).toLocaleString() + '</div>').join('');
+  if (animals) attrs['Animals'] = animals;
+  const dates = [
+    ['Application received', p.app_received_date],
+    ['Approved', p.approval_date],
+    ['Effective', p.effective_date],
+    ['Manure management plan received', p.mmp_app_recvd],
+    ['Manure management plan issued', p.mmp_issue_date],
+    ['Notice due', p.notice_due_date],
+    ['Notice received', p.notice_recvd_date],
+    ['Affidavit due', p.affidavit_due_date],
+    ['Affidavit received', p.affidavit_recvd_date],
+    ['NPDES issued', p.npdes_issued_date]
+  ];
+  dates.forEach(([label, v]) => { const d = cfoDate(v); if (d) attrs[label] = d; });
+  if (cfoText(p.affidavit_status)) attrs['Affidavit'] = cfoText(p.affidavit_status);
+  if (cfoText(p.npdes_permit_nbr)) attrs['NPDES permit'] = cfoText(p.npdes_permit_nbr);
+  if (cfoText(p.npdes_type)) attrs['NPDES type'] = cfoText(p.npdes_type);
+  if (cfoText(p.transition_to_cfo) === 'Yes') attrs['Transition'] = 'Entered the confined feeding program from an earlier approval';
+  const vfc = olqVfc(p.master_ai_id);
+  if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
+  attrs['Program'] = '<a href="https://www.in.gov/idem/cfo/" target="_blank" rel="noopener">Confined Feeding Program</a>';
+  attrs['Note'] = 'A confined feeding operation is an animal farm large enough that IDEM regulates the manure. A concentrated animal feeding operation is the larger class. IDEM regulates both. The square is the regulated farm, not the property line. Approval of the farm does not decide local zoning.';
+  return attrs;
+}
+async function refreshCfo() {
+  const def = layerDefs.cfo;
+  if (!def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes('cfo') || map.getZoom() < CFO_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++cfoToken;
+  const b = map.getBounds();
+  startLoad('Confined Feeding Operations');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'master_ai_id,alternate_ai_id,alternate_ai_name,parish_or_county_desc,physical_address_line_1,physical_address_line_2,physical_address_municipallity,physical_address_zip,section_desc,township_code,range_code,sub_program_code,farm_size_desc,app_received_date,approval_date,effective_date,approval_number,npdes_permit_nbr,npdes_issued_date,npdes_type,transition_to_cfo,mmp_app_recvd,mmp_issue_date,notice_due_date,notice_recvd_date,affidavit_due_date,affidavit_recvd_date,affidavit_status,nursery_pigs,finishers,sows,boars,beef_cattle,beef_calves,dairy_cattle,dairy_calves,veal_calves,diary_heifers,layers,pullets,broilers,poults,turkeys,ducks,sheep,horses',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(CFO_URL + '?' + q, 12000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== cfoToken) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => cfoMarker(latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn('Confined feeding', e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadCfo() {
+  if (!layerDefs.cfo.layer) layerDefs.cfo.layer = L.layerGroup();
+  await refreshCfo();
+}
+map.on('moveend', refreshCfo);
 
 //CCW Loader
 const CCW_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Coal_Combustion_Waste_Impoundments/FeatureServer/2280/query';
@@ -7560,6 +7710,7 @@ async function addLayer(id) {
   if (OLQ[id]) await loadOlq(id);
   if (id === 'brownfields') await loadBrownfields();
   if (id === 'ccw') await loadCcw();
+  if (id === 'cfo') await loadCfo();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8237,6 +8388,18 @@ hits.push({
   });
   } else if (id === 'ccw') {
   checkLayer(def, 'Coal Combustion Waste Impoundments', ccwAttrs);
+} else if (id === 'cfo') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Confined Feeding Operations',
+      layer: l,
+      attrs: cfoAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -9232,6 +9395,8 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="plss" style="margin-left:12px; font-size:12px;">PLSS Townships</div>
 </details>
 
+
+
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">DNR</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
@@ -9272,6 +9437,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="brownfields" style="margin-left:12px; font-size:12px;">Brownfields</div>
   <div class="basemap-item" data-add="ccw" style="margin-left:12px; font-size:12px;">Coal Combustion Waste Impoundments</div>
+  <div class="basemap-item" data-add="cfo" style="margin-left:12px; font-size:12px;">Confined Feeding Operations</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
 <div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
@@ -9395,6 +9561,12 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="daviessEng" style="margin-left:12px; font-size:12px;">Daviess Co. Engineering Soils Map (1984)</div>
   <div class="basemap-item" data-add="daviessLoess" style="margin-left:12px; font-size:12px;">Daviess Co. Loess Thickness</div>
   <div style="margin-left:12px; font-size:12px; color:#888; font-style:italic;">Additional county maps coming soon</div>
+</details>
+
+<div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Utilities</div>
+<details style="margin:2px 0 4px 6px;">
+  <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+
 </details>
 
          <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc;">
