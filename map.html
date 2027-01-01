@@ -2355,12 +2355,99 @@ brownfields: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1100'
   }
 },
+ccw: {
+  name: 'Coal Combustion Waste Impoundments',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 0.75,
+  source: {
+    label: 'IDEM Office of Land Quality — Coal combustion waste impoundments',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Coal_Combustion_Waste_Impoundments/FeatureServer/2280'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+
+//CCW Loader
+const CCW_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Coal_Combustion_Waste_Impoundments/FeatureServer/2280/query';
+function ccwStyle() {
+  const op = layerDefs.ccw.opacity != null ? layerDefs.ccw.opacity : 0.75;
+  return { color: '#6e6e6e', weight: 0.7, opacity: op > 0 ? 1 : 0, fillColor: '#d3ffbe', fillOpacity: op };
+}
+function ccwText(v) {
+  return v != null && String(v).trim() ? String(v).trim() : '';
+}
+function ccwYes(v) {
+  const s = ccwText(v).toUpperCase();
+  if (!s) return '';
+  if (s === 'TRUE' || s === 'YES' || s === 'Y') return 'Yes';
+  if (s === 'FALSE' || s === 'NO' || s === 'N' || s === 'FLASE') return 'No';
+  return ccwText(v);
+}
+function ccwDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function ccwAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (ccwText(p.facility)) attrs['Facility'] = ccwText(p.facility);
+  if (ccwText(p.unit)) attrs['Unit'] = ccwText(p.unit);
+  if (ccwText(p.company)) attrs['Company'] = ccwText(p.company);
+  if (ccwText(p.county)) attrs['County'] = ccwText(p.county);
+  if (p.acres != null && Number(p.acres) > 0) attrs['Acres'] = Number(p.acres).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  if (p.storage_ca != null && Number(p.storage_ca) > 0) attrs['Storage capacity'] = Number(p.storage_ca).toLocaleString();
+  if (p.lowest_dam != null && Number(p.lowest_dam) > 0) attrs['Lowest dam'] = Number(p.lowest_dam).toLocaleString();
+  if (ccwText(p.hazard_pot)) attrs['Hazard potential'] = ccwText(p.hazard_pot);
+  const wastes = [
+    ['Fly ash', p.fly_ash],
+    ['Bottom ash', p.bottom_ash],
+    ['Boiler slag', p.boiler_sla],
+    ['Flue-gas desulfurization', p.fgd]
+  ];
+  wastes.forEach(([label, v]) => { const yn = ccwYes(v); if (yn) attrs[label] = yn; });
+  const other = ccwText(p.other_resi);
+  if (other && other.toUpperCase() !== 'OTHER') attrs['Other residual'] = other;
+  if (ccwText(p.waste_note)) attrs['Waste note'] = ccwText(p.waste_note);
+  if (ccwText(p.comments)) attrs['Comments'] = ccwText(p.comments);
+  if (ccwText(p.npdes_perm)) attrs['NPDES permit'] = ccwText(p.npdes_perm);
+  const epa = ccwYes(p.epa_report);
+  if (epa) attrs['EPA assessment'] = epa;
+  if (ccwDate(p.epa_repo_1)) attrs['EPA report date'] = ccwDate(p.epa_repo_1);
+  if (epa === 'Yes') attrs['EPA reports'] = '<a href="https://www3.epa.gov/epawaste/coal/html/index-4.html" target="_blank" rel="noopener">Coal ash impoundment assessments</a>';
+attrs['Note'] = 'IDEM inventoried Indiana coal-ash ponds from aerial photographs after the Kingston failure in Tennessee in 2008. This line is that inventory boundary, not a survey of the pond. Hazard potential is the damage expected if the pond failed. It is not a rating of the pond\'s condition. An EPA report date means this plant was included in the national assessment.';
+  return attrs;
+}
+async function loadCcw() {
+  const def = layerDefs.ccw;
+  if (def.layer) return;
+  startLoad('Coal Combustion Waste Impoundments');
+  try {
+    const q = new URLSearchParams({
+      where: '1=1',
+      outFields: 'county,company,facility,unit,acres,comments,waste_note,epa_report,storage_ca,epa_repo_1,fly_ash,bottom_ash,boiler_sla,fgd,other_resi,hazard_pot,npdes_perm,lowest_dam',
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultRecordCount: '1000'
+    });
+    const data = await fetchWithTimeout(CCW_URL + '?' + q, 12000);
+    if (!data.features) throw new Error('ccw');
+    def.layer = L.geoJSON(data, { style: ccwStyle });
+  } catch (e) {
+    console.warn('Coal combustion waste', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //Brownfields loader
 const BROWNFIELD_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1100/query';
@@ -2411,7 +2498,7 @@ function brownfieldAttrs(p) {
   const vfc = olqVfc(p.master_ai_id);
   if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
   attrs['Program'] = '<a href="https://www.in.gov/ifa/brownfields/" target="_blank" rel="noopener">Indiana Brownfields Program</a>';
-  //attrs['Note'] = 'A brownfield is a property where reuse is complicated by a hazardous substance or a petroleum release. Active means the site is still in the program. The point is the program location, not a property boundary. A comfort letter explains a liability exemption. It is not a release from liability.';
+  attrs['Note'] = 'A brownfield is a property where reuse is complicated by a hazardous substance or a petroleum release. Active means the site is still in the program. The point is the program location, not a property boundary. A comfort letter explains a liability exemption. It is not a release from liability.';
   return attrs;
 }
 async function refreshBrownfields() {
@@ -7472,6 +7559,7 @@ async function addLayer(id) {
   if (id === 'landfills') await loadLandfills();
   if (OLQ[id]) await loadOlq(id);
   if (id === 'brownfields') await loadBrownfields();
+  if (id === 'ccw') await loadCcw();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8147,6 +8235,8 @@ hits.push({
       source: def.source
     });
   });
+  } else if (id === 'ccw') {
+  checkLayer(def, 'Coal Combustion Waste Impoundments', ccwAttrs);
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -9181,6 +9271,7 @@ const sidebar = document.getElementById('sidebar');
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="brownfields" style="margin-left:12px; font-size:12px;">Brownfields</div>
+  <div class="basemap-item" data-add="ccw" style="margin-left:12px; font-size:12px;">Coal Combustion Waste Impoundments</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
 <div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
