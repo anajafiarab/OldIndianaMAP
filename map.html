@@ -512,6 +512,21 @@ html, body {
 }
 #pdms-well-controls input[type=checkbox]:active { background: #e0e0e0; }
 /* Windows-style checkboxes */
+.la-check {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 0;
+  border: 1px solid #6a6a6a;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #b5b5b5;
+  vertical-align: -1px;
+  flex: 0 0 auto;
+}
+.la-check:checked {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6 l3 3 5-6' fill='none' stroke='%23111' stroke-width='1.6'/%3E%3C/svg%3E") center/10px no-repeat;
+}
 .layer-item input[type=checkbox] {
   appearance: none;
   -webkit-appearance: none;
@@ -2406,6 +2421,7 @@ landApp: {
   group: 'Environmental',
   layer: null,
   opacity: 1,
+  parts: { users: true, facilities: true, storage: true, septage: true },
   source: {
     label: 'IDEM Office of Land Quality — Land application users',
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2150'
@@ -2418,81 +2434,151 @@ landApp: {
 // LOADERS
 // ──────────────────────────────────────────────
 //Land application
-const LAND_APP_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2150/query';
-const LAND_APP_MIN = 11;
+const LA = {
+  users:      { url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2150/query', fields: 'site_id,acres_perm,permittee,permit_no', minZoom: 11 },
+  facilities: { url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2130/query', fields: 'permittee,permit_no' },
+  storage:    { url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2160/query', fields: 'permit_no,storage_un,capacity_g,capacity_c' },
+  septage:    { url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2170/query', fields: 'permitnumber,idnumber' }
+};
+const LA_NAME = {
+  users: 'Land Application Users',
+  facilities: 'Land Application Facilities',
+  storage: 'Land Application Storage',
+  septage: 'Septage Storage'
+};
 let landAppToken = 0;
 let landAppIcon = null;
-function landAppText(v) {
+const landAppCache = {};
+function laText(v) {
   return v != null && String(v).trim() ? String(v).trim() : '';
 }
-function landAppMarker(latlng) {
-  const op = layerDefs.landApp.opacity != null ? layerDefs.landApp.opacity : 1;
-  if (!landAppIcon) {
-    landAppIcon = L.icon({
-      iconUrl: 'images/olq/land.app.png',
-      iconSize: [16, 16],
-      iconAnchor: [8, 8]
-    });
-  }
-  return L.marker(latlng, { icon: landAppIcon, opacity: op });
+function laFiles(permit) {
+  const id = laText(permit).replace(/`/g, '');
+  if (!id) return '';
+  const url = 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+    + encodeURIComponent('xSWProgramID <matches> `' + id + '`')
+    + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
+  return '<a href="' + url + '" target="_blank" rel="noopener">Search by solid waste program id</a>';
 }
-function landAppAttrs(p) {
+function laMarker(part, latlng) {
+  const op = layerDefs.landApp.opacity != null ? layerDefs.landApp.opacity : 1;
+  if (part === 'users') {
+    if (!landAppIcon) landAppIcon = L.icon({ iconUrl: 'images/olq/land_app.png', iconSize: [16, 16], iconAnchor: [8, 8] });
+    return L.marker(latlng, { icon: landAppIcon, opacity: op, laPart: part });
+  }
+  const box = {
+    facilities: '<div style="width:9px;height:9px;background:#1f4e79;border:1px solid #111;box-sizing:border-box;"></div>',
+    storage: '<div style="width:8px;height:8px;background:#c47b00;border:1px solid #111;box-sizing:border-box;transform:rotate(45deg);"></div>',
+    septage: '<div style="width:9px;height:9px;background:#6b3fa0;border:1px solid #111;border-radius:50%;box-sizing:border-box;"></div>'
+  }[part];
+  const size = part === 'storage' ? 14 : 9;
+  return L.marker(latlng, {
+    opacity: op,
+    laPart: part,
+    icon: L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: box })
+  });
+}
+function laAttrs(part, p) {
   p = p || {};
   const attrs = {};
-  if (landAppText(p.permittee)) attrs['Permittee'] = landAppText(p.permittee);
-  const permit = landAppText(p.permit_no);
-  if (permit) attrs['Permit'] = permit;
-  if (landAppText(p.site_id)) attrs['Site'] = landAppText(p.site_id);
-  if (p.acres_perm != null && Number(p.acres_perm) > 0) attrs['Acres'] = Number(p.acres_perm).toLocaleString();
-  if (permit) {
-    const url = 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
-      + encodeURIComponent('xSWProgramID <contains> `' + permit.replace(/`/g, '') + '`')
-      + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
-    attrs['Files'] = '<a href="' + url + '" target="_blank" rel="noopener">Search by solid waste program id</a>';
+  if (part === 'users') {
+    if (laText(p.permittee)) attrs['Permittee'] = laText(p.permittee);
+    if (laText(p.permit_no)) attrs['Permit'] = laText(p.permit_no);
+    if (laText(p.site_id)) attrs['Site'] = laText(p.site_id);
+    if (p.acres_perm != null && Number(p.acres_perm) > 0) attrs['Acres'] = Number(p.acres_perm).toLocaleString();
+    const files = laFiles(p.permit_no);
+    if (files) attrs['Files'] = files;
+    attrs['Note'] = 'This point is a permittee using a land-application site. It is not the boundary of the field. One site can have more than one user.';
+  } else if (part === 'facilities') {
+    if (laText(p.permittee)) attrs['Permittee'] = laText(p.permittee);
+    if (laText(p.permit_no)) attrs['Permit'] = laText(p.permit_no);
+    const files = laFiles(p.permit_no);
+    if (files) attrs['Files'] = files;
+    attrs['Note'] = 'This is the facility that generates the waste. It is not the field where the waste is applied.';
+  } else if (part === 'storage') {
+    if (laText(p.storage_un)) attrs['Structure'] = laText(p.storage_un);
+    if (laText(p.permit_no)) attrs['Permit'] = laText(p.permit_no);
+    if (Number(p.capacity_g) > 0) attrs['Capacity, gallons'] = Number(p.capacity_g).toLocaleString();
+    if (Number(p.capacity_c) > 0) attrs['Capacity, cubic yards'] = Number(p.capacity_c).toLocaleString();
+    const files = laFiles(p.permit_no);
+    if (files) attrs['Files'] = files;
+    attrs['Note'] = 'This is a storage structure for biosolids, industrial waste, or pollutant-bearing water. The permit belongs to the generator.';
+  } else if (part === 'septage') {
+    if (laText(p.idnumber)) attrs['Storage'] = laText(p.idnumber);
+    if (laText(p.permitnumber)) attrs['Permit'] = laText(p.permitnumber);
+    const files = laFiles(p.permitnumber);
+    if (files) attrs['Files'] = files;
+    attrs['Note'] = 'This is a septage storage point. It is not a biosolids field.';
   }
-  attrs['Note'] = 'This point is a permittee using a land-application site. It is not the boundary of the field. One site can have more than one user. The permit number is the solid waste program id.';
   return attrs;
+}
+function drawLandApp() {
+  const def = layerDefs.landApp;
+  if (!def.layer) def.layer = L.layerGroup();
+  def.layer.clearLayers();
+  if (def.off || !active.includes('landApp')) return;
+  Object.keys(LA).forEach(part => {
+    if (!def.parts[part]) return;
+    if (LA[part].minZoom && map.getZoom() < LA[part].minZoom) return;
+    const features = landAppCache[part];
+    if (!features || !features.length) return;
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => laMarker(part, latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  });
+}
+async function laFetch(part, bounds) {
+  const spec = LA[part];
+  const features = [];
+  let offset = 0;
+  while (features.length < 2000) {
+    const params = {
+      where: '1=1',
+      outFields: spec.fields,
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultRecordCount: '1000',
+      resultOffset: String(offset)
+    };
+    if (bounds) {
+      params.geometry = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(',');
+      params.geometryType = 'esriGeometryEnvelope';
+      params.inSR = '4326';
+      params.spatialRel = 'esriSpatialRelIntersects';
+    }
+    const data = await fetchWithTimeout(spec.url + '?' + new URLSearchParams(params), 12000);
+    const batch = data.features || [];
+    features.push.apply(features, batch);
+    if (batch.length < 1000) break;
+    offset += batch.length;
+  }
+  return features;
 }
 async function refreshLandApp() {
   const def = layerDefs.landApp;
   if (!def) return;
   if (!def.layer) def.layer = L.layerGroup();
-  if (def.off || !active.includes('landApp') || map.getZoom() < LAND_APP_MIN) {
+  if (def.off || !active.includes('landApp')) {
     def.layer.clearLayers();
     return;
   }
   const token = ++landAppToken;
-  const b = map.getBounds();
+  const jobs = [];
+  if (def.parts.users && map.getZoom() >= LA.users.minZoom) {
+    const b = map.getBounds();
+    jobs.push(laFetch('users', b).then(f => { if (token === landAppToken) landAppCache.users = f; }));
+  } else landAppCache.users = [];
+  ['facilities', 'storage', 'septage'].forEach(part => {
+    if (def.parts[part] && !landAppCache[part]) jobs.push(laFetch(part).then(f => { landAppCache[part] = f; }));
+  });
+  if (!jobs.length) { drawLandApp(); return; }
   startLoad('Land Application Sites');
   try {
-    const features = [];
-    let offset = 0;
-    while (features.length < 2000) {
-      const q = new URLSearchParams({
-        where: '1=1',
-        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
-        geometryType: 'esriGeometryEnvelope',
-        inSR: '4326',
-        spatialRel: 'esriSpatialRelIntersects',
-        outFields: 'site_id,acres_perm,permittee,permit_no',
-        returnGeometry: 'true',
-        outSR: '4326',
-        f: 'geojson',
-        resultRecordCount: '1000',
-        resultOffset: String(offset)
-      });
-      const data = await fetchWithTimeout(LAND_APP_URL + '?' + q, 12000);
-      const batch = data.features || [];
-      features.push.apply(features, batch);
-      if (batch.length < 1000) break;
-      offset += batch.length;
-    }
+    await Promise.all(jobs);
     if (token !== landAppToken) return;
-    def.layer.clearLayers();
-    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
-      pointToLayer: (f, latlng) => landAppMarker(latlng)
-    });
-    gj.eachLayer(l => def.layer.addLayer(l));
+    drawLandApp();
   } catch (e) {
     console.warn('Land application', e);
   } finally {
@@ -2504,6 +2590,26 @@ async function loadLandApp() {
   await refreshLandApp();
 }
 map.on('moveend', refreshLandApp);
+function renderLandAppControls() {
+  const el = document.getElementById('la-controls');
+  if (!el || !layerDefs.landApp) return;
+  const parts = layerDefs.landApp.parts;
+  const row = (key, label, swatch, hint) =>
+    '<label style="display:flex;align-items:center;margin:2px 0 2px 8px;font-size:12px;cursor:pointer;">'
+    + '<input type="checkbox" class="la-check" data-la="' + key + '"' + (parts[key] ? ' checked' : '') + '>'
+    + swatch
+    + '<span>' + label + (hint ? ' <span style="color:#777;">' + hint + '</span>' : '') + '</span></label>';
+  el.innerHTML = row('users', 'Users', '<img src="images/olq/land.app.png" width="12" height="12" style="margin:0 5px;">', '(closer zoom)')
+    + row('facilities', 'Facilities', '<span style="width:9px;height:9px;margin:0 6px;background:#1f4e79;border:1px solid #111;box-sizing:border-box;display:inline-block;"></span>')
+    + row('storage', 'Storage structures', '<span style="width:8px;height:8px;margin:0 7px;background:#c47b00;border:1px solid #111;box-sizing:border-box;display:inline-block;transform:rotate(45deg);"></span>')
+    + row('septage', 'Septage storage', '<span style="width:9px;height:9px;margin:0 6px;background:#6b3fa0;border:1px solid #111;border-radius:50%;box-sizing:border-box;display:inline-block;"></span>');
+  el.querySelectorAll('.la-check').forEach(box => {
+    box.addEventListener('change', () => {
+      layerDefs.landApp.parts[box.dataset.la] = box.checked;
+      refreshLandApp();
+    });
+  });
+}
 
 //Surface Impoundments
 const SURF_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Surface_Impoundments/FeatureServer/2220/query';
@@ -7878,6 +7984,9 @@ function syncActiveCheck(id) {
                 ${id === 'pdmsShows' ? '<div id="pdms-show-controls"></div>' : ''}
                 ${id === 'seis' ? '<div id="seis-controls"></div>' : ''}
                 ${id === 'payZones' ? '<div id="pay-controls"></div>' : ''}
+                ${id === 'landApp' ? '<div id="la-controls"></div>' : ''}
+
+                
       `;
       }).join('');
 
@@ -7980,6 +8089,7 @@ if (active.includes('pdmsFields')) renderPdmsFieldControls();
 if (active.includes('pdmsShows')) renderPdmsShowControls();
 if (active.includes('seis')) renderSeisControls();
 if (active.includes('payZones')) renderPayControls();
+if (active.includes('landApp')) renderLandAppControls();
   }
 
 async function addLayer(id) {
@@ -8769,14 +8879,15 @@ hits.push({
   def.layer.eachLayer(l => {
     if (!l.getLatLng) return;
     if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    const part = l.options.laPart;
     hits.push({
-      layerName: 'Land Application Sites',
+      layerName: LA_NAME[part] || 'Land Application Sites',
       layer: l,
-      attrs: landAppAttrs(l.feature && l.feature.properties),
+      attrs: laAttrs(part, l.feature && l.feature.properties),
       source: def.source
     });
   });
-} else if (id === 'sanborn') {
+}else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
     if (!l.getLatLng) return;
