@@ -5347,8 +5347,9 @@ async function loadPLSS() {
   await refreshPLSS();
 }
 async function refreshPLSS() {
-  if (def.off) return;
+ 
   const def = layerDefs.plss;
+   if (def.off) return;
   if (!active.includes('plss')) {
     if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
     return;
@@ -5470,8 +5471,9 @@ async function loadPlssSections() {
   await refreshPlssSections();
 }
 async function refreshPlssSections() {
-  if (def.off) return;
+  
   const def = layerDefs.plssSec;
+  if (def.off) return;
   if (!def.layer) def.layer = L.layerGroup();
   if (!active.includes('plssSec') || map.getZoom() < PLSS_SEC_MIN) {
     if (map.hasLayer(def.layer)) map.removeLayer(def.layer);
@@ -6866,6 +6868,9 @@ if (active.includes('payZones')) renderPayControls();
   }
 
 async function addLayer(id) {
+  const def = layerDefs[id];
+  if (!def) return;
+  def.off = false;
   if (!active.includes(id)) {
     active.push(id);
     saveActive();
@@ -6935,8 +6940,7 @@ async function addLayer(id) {
   if (id === 'plssSec') await loadPlssSections();
 
 
-  const def = layerDefs[id];
-  if (def.layer && !map.hasLayer(def.layer)) {
+    if (def.layer && !map.hasLayer(def.layer)) {
     def.layer.addTo(map);
     applyOpacity(def.layer, def.opacity, def.fillScale);
   }
