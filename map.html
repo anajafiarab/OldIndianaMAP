@@ -2438,12 +2438,107 @@ tri: {
     url: 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/23'
   }
 },
+triLead: {
+  name: 'Facilities Reporting Lead',
+  lazy: true,
+  group: 'Land Quality',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'U.S. EPA — TRI National Analysis, facilities reporting lead',
+    url: 'https://gispub.epa.gov/arcgis/rest/services/OCSPP/TRI_NA_WhereYouLive_2024/MapServer/39'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//TRI Lead Loader
+const TRI_LEAD_URL = 'https://gispub.epa.gov/arcgis/rest/services/OCSPP/TRI_NA_WhereYouLive_2024/MapServer/39/query';
+function triLeadText(v) {
+  return v != null && String(v).trim() ? String(v).trim() : '';
+}
+function triLeadLb(v, unit) {
+  const n = Number(v);
+  if (!n) return '';
+  const digits = Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1;
+  return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) + ' ' + unit;
+}
+function triLeadMarker(latlng, pounds) {
+  const op = layerDefs.triLead.opacity != null ? layerDefs.triLead.opacity : 1;
+  const n = Number(pounds) || 0;
+  const radius = n >= 100000 ? 9 : n >= 1000 ? 6 : 4;
+  return L.circleMarker(latlng, {
+    radius: radius,
+    color: '#111',
+    weight: 1.25,
+    opacity: op > 0 ? 1 : 0,
+    fillColor: '#8c2f2f',
+    fillOpacity: op
+  });
+}
+function triLeadAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (triLeadText(p.facility_name)) attrs['Name'] = triLeadText(p.facility_name);
+  const place = [triLeadText(p.street_address), triLeadText(p.city_name), triLeadText(p.zip_code)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  if (triLeadText(p.top_industry_sector)) attrs['Industry'] = triLeadText(p.top_industry_sector);
+  if (triLeadText(p.top_naics)) attrs['NAICS'] = triLeadText(p.top_naics);
+  if (triLeadText(p.tri_facility_id)) attrs['TRI id'] = triLeadText(p.tri_facility_id);
+  const lead = triLeadLb(p.lead_releases_lbs, 'lb');
+  if (lead) attrs['Lead'] = lead;
+  const gross = triLeadLb(p.total_gross_releases_lbs, 'lb');
+  if (gross) attrs['All chemicals, gross'] = gross;
+  if (Number(p.total_net_releases_lbs) && Number(p.total_net_releases_lbs) !== Number(p.total_gross_releases_lbs)) {
+    attrs['All chemicals, net'] = triLeadLb(p.total_net_releases_lbs, 'lb');
+  }
+  const air = triLeadLb(p.onsite_air_releases_lbs, 'lb');
+  const water = triLeadLb(p.onsite_water_releases_lbs, 'lb');
+  const land = triLeadLb(p.onsite_land_releases_lbs, 'lb');
+  if (air) attrs['On site to air, all chemicals'] = air;
+  if (water) attrs['On site to water, all chemicals'] = water;
+  if (land) attrs['On site to land, all chemicals'] = land;
+  const carc = triLeadLb(p.carcinogens_air_releases_lbs, 'lb');
+  const hg = triLeadLb(p.mercury_air_releases_lbs, 'lb');
+  const eto = triLeadLb(p.ethylene_oxide_air_releases_lbs, 'lb');
+  const diox = triLeadLb(p.dioxins_releases_g, 'g');
+  if (carc) attrs['Carcinogens to air'] = carc;
+  if (hg) attrs['Mercury to air'] = hg;
+  if (eto) attrs['Ethylene oxide to air'] = eto;
+  if (diox) attrs['Dioxins'] = diox;
+  const id = triLeadText(p.tri_facility_id);
+  if (id) attrs['Report'] = '<a href="https://enviro.epa.gov/facts/tri/ef-facilities/#/Facility/' + encodeURIComponent(id) + '" target="_blank" rel="noopener">Toxics Release Inventory report</a>';
+  attrs['Note'] = 'These figures are the 2024 Toxics Release Inventory national analysis. Lead is elemental lead and lead compounds, in pounds. Air, water, and land are every chemical released on site, not the lead alone. A facility that did not report lead that year is not on this layer.';
+  return attrs;
+}
+async function loadTriLead() {
+  const def = layerDefs.triLead;
+  if (def.layer) return;
+  startLoad('Facilities Reporting Lead');
+  try {
+    const q = new URLSearchParams({
+      where: "state_abbr='IN' AND lead_releases_lbs > 0",
+      outFields: 'tri_facility_id,facility_name,street_address,city_name,zip_code,top_industry_sector,top_naics,total_gross_releases_lbs,total_net_releases_lbs,onsite_air_releases_lbs,onsite_water_releases_lbs,onsite_land_releases_lbs,lead_releases_lbs,dioxins_releases_g,ethylene_oxide_air_releases_lbs,carcinogens_air_releases_lbs,mercury_air_releases_lbs',
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson'
+    });
+    const data = await fetchWithTimeout(TRI_LEAD_URL + '?' + q, 20000);
+    const features = data.features || [];
+    if (!features.length) throw new Error('lead');
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => triLeadMarker(latlng, f.properties && f.properties.lead_releases_lbs)
+    });
+  } catch (e) {
+    console.warn('Facilities Reporting Lead', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //TRI Loader
 const TRI_URL = 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/23/query';
@@ -2485,7 +2580,7 @@ function triAttrs(p) {
   if (triText(p.FED_FACILITY_CODE) === 'Y') attrs['Federal facility'] = triText(p.FEDERAL_AGENCY_NAME) || 'Yes';
   const triId = triText(p.PGM_SYS_ID);
   if (triId) attrs['Releases'] = '<a href="https://enviro.epa.gov/facts/tri/ef-facilities/#/Facility/' + encodeURIComponent(triId) + '" target="_blank" rel="noopener">Toxics Release Inventory report</a>';
-  if (triText(p.FAC_URL)) attrs['Facility registry'] = '<a href="' + triText(p.FAC_URL) + '" target="_blank" rel="noopener">Facility Registry Service</a>';
+  if (triText(p.REGISTRY_ID)) attrs['Facility report'] = '<a href="https://echo.epa.gov/detailed-facility-report?fid=' + encodeURIComponent(triText(p.REGISTRY_ID)) + '" target="_blank" rel="noopener">Enforcement and Compliance History Online</a>';
   attrs['Note'] = 'This facility reports under the Toxics Release Inventory. The point does not carry the chemical or the pounds. Those are on the report. A reporter is not a cleanup site.';
   return attrs;
 }
@@ -8262,6 +8357,7 @@ async function addLayer(id) {
   if (id === 'surfImp') await loadSurfImp();
   if (id === 'landApp') await loadLandApp();
   if (id === 'tri') await loadTri();
+  if (id === 'triLead') await loadTriLead();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8990,7 +9086,19 @@ hits.push({
       source: def.source
     });
   });
-}else if (id === 'sanborn') {
+} else if (id === 'triLead') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Facilities Reporting Lead',
+      layer: l,
+      attrs: triLeadAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
+} else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
     if (!l.getLatLng) return;
@@ -10028,6 +10136,7 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="brownfields" style="margin-left:12px; font-size:12px;">Brownfields</div>
   <div class="basemap-item" data-add="ccw" style="margin-left:12px; font-size:12px;">Coal Combustion Waste Impoundments</div>
   <div class="basemap-item" data-add="cfo" style="margin-left:12px; font-size:12px;">Confined Feeding Operations</div>
+  <div class="basemap-item" data-add="triLead" style="margin-left:12px; font-size:12px;">Facilities Reporting Lead</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
   <div class="basemap-item" data-add="landApp" style="margin-left:12px; font-size:12px;">Land Application Sites</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
