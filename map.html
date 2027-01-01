@@ -2344,12 +2344,127 @@ wasteHandle: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/2400'
   }
 },
+brownfields: {
+  name: 'Brownfields',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — Brownfields',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1100'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//Brownfields loader
+const BROWNFIELD_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1100/query';
+const BROWNFIELD_MIN = 9;
+let brownfieldToken = 0;
+function brownfieldMarker(props, latlng) {
+  const op = layerDefs.brownfields.opacity != null ? layerDefs.brownfields.opacity : 1;
+  const active = String((props && props.status) || '').trim() === 'Active';
+  return L.circleMarker(latlng, {
+    radius: 5,
+    color: '#111',
+    weight: 1.25,
+    opacity: op > 0 ? 1 : 0,
+    fillColor: active ? '#4e4e4e' : '#73dfff',
+    fillOpacity: op
+  });
+}
+function bfItems(s) {
+  if (!s || !String(s).trim()) return '';
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const items = String(s).split(',').map(x => x.trim()).filter(Boolean);
+  items.sort((a, b) => {
+    const da = (a.match(/(\d{2})-(\d{2})-(\d{4})$/) || []).slice(1);
+    const db = (b.match(/(\d{2})-(\d{2})-(\d{4})$/) || []).slice(1);
+    const ta = da.length ? Date.UTC(+da[2], +da[0] - 1, +da[1]) : 0;
+    const tb = db.length ? Date.UTC(+db[2], +db[0] - 1, +db[1]) : 0;
+    return tb - ta;
+  });
+  return items.map(t => '<div style="margin:1px 0 1px 8px;">' + esc(t) + '</div>').join('');
+}
+function brownfieldAttrs(p) {
+  p = p || {};
+  const text = v => v != null && String(v).trim() ? String(v).trim() : '';
+  const attrs = {};
+  const bfd = text(p.bfd_no);
+  let name = text(p.site_names);
+  if (bfd && name.endsWith(bfd)) name = name.slice(0, -bfd.length).trim();
+  if (name) attrs['Name'] = name;
+  if (bfd) attrs['Brownfield number'] = bfd;
+  if (text(p.status)) attrs['Status'] = text(p.status);
+  const place = [text(p.address), text(p.city), text(p.county)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  if (p.master_ai_id) attrs['Agency interest'] = String(p.master_ai_id);
+  const money = bfItems(p.financial_assistance);
+  if (money) attrs['Financial assistance'] = money;
+  const letters = bfItems(p.other_assistance);
+  if (letters) attrs['Letters'] = letters;
+  const vfc = olqVfc(p.master_ai_id);
+  if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
+  attrs['Program'] = '<a href="https://www.in.gov/ifa/brownfields/" target="_blank" rel="noopener">Indiana Brownfields Program</a>';
+  //attrs['Note'] = 'A brownfield is a property where reuse is complicated by a hazardous substance or a petroleum release. Active means the site is still in the program. The point is the program location, not a property boundary. A comfort letter explains a liability exemption. It is not a release from liability.';
+  return attrs;
+}
+async function refreshBrownfields() {
+  const def = layerDefs.brownfields;
+  if (!def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes('brownfields') || map.getZoom() < BROWNFIELD_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++brownfieldToken;
+  const b = map.getBounds();
+  startLoad('Brownfields');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'master_ai_id,status,bfd_no,site_names,address,city,county,financial_assistance,other_assistance',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(BROWNFIELD_URL + '?' + q, 12000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== brownfieldToken) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => brownfieldMarker(f.properties || {}, latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn('Brownfields', e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadBrownfields() {
+  if (!layerDefs.brownfields.layer) layerDefs.brownfields.layer = L.layerGroup();
+  await refreshBrownfields();
+}
+map.on('moveend', refreshBrownfields);
 
 //OLQ Shared loader
 const OLQ_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/';
@@ -7356,6 +7471,7 @@ async function addLayer(id) {
   if (id === 'plssSec') await loadPlssSections();
   if (id === 'landfills') await loadLandfills();
   if (OLQ[id]) await loadOlq(id);
+  if (id === 'brownfields') await loadBrownfields();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8016,6 +8132,18 @@ hits.push({
       layerName: OLQ[id].name,
       layer: l,
       attrs: olqAttrs(id, l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
+} else if (id === 'brownfields') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Brownfields',
+      layer: l,
+      attrs: brownfieldAttrs(l.feature && l.feature.properties),
       source: def.source
     });
   });
@@ -9052,7 +9180,7 @@ const sidebar = document.getElementById('sidebar');
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Environmental</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
-  
+  <div class="basemap-item" data-add="brownfields" style="margin-left:12px; font-size:12px;">Brownfields</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
 <div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
