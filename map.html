@@ -2400,12 +2400,110 @@ surfImp: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Surface_Impoundments/FeatureServer/2220'
   }
 },
+landApp: {
+  name: 'Land Application Sites',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — Land application users',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2150'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+//Land application
+const LAND_APP_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Land_App/FeatureServer/2150/query';
+const LAND_APP_MIN = 11;
+let landAppToken = 0;
+let landAppIcon = null;
+function landAppText(v) {
+  return v != null && String(v).trim() ? String(v).trim() : '';
+}
+function landAppMarker(latlng) {
+  const op = layerDefs.landApp.opacity != null ? layerDefs.landApp.opacity : 1;
+  if (!landAppIcon) {
+    landAppIcon = L.icon({
+      iconUrl: 'images/olq/land.app.png',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+  }
+  return L.marker(latlng, { icon: landAppIcon, opacity: op });
+}
+function landAppAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (landAppText(p.permittee)) attrs['Permittee'] = landAppText(p.permittee);
+  const permit = landAppText(p.permit_no);
+  if (permit) attrs['Permit'] = permit;
+  if (landAppText(p.site_id)) attrs['Site'] = landAppText(p.site_id);
+  if (p.acres_perm != null && Number(p.acres_perm) > 0) attrs['Acres'] = Number(p.acres_perm).toLocaleString();
+  if (permit) {
+    const url = 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+      + encodeURIComponent('xSWProgramID <contains> `' + permit.replace(/`/g, '') + '`')
+      + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
+    attrs['Files'] = '<a href="' + url + '" target="_blank" rel="noopener">Search by solid waste program id</a>';
+  }
+  attrs['Note'] = 'This point is a permittee using a land-application site. It is not the boundary of the field. One site can have more than one user. The permit number is the solid waste program id.';
+  return attrs;
+}
+async function refreshLandApp() {
+  const def = layerDefs.landApp;
+  if (!def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes('landApp') || map.getZoom() < LAND_APP_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++landAppToken;
+  const b = map.getBounds();
+  startLoad('Land Application Sites');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'site_id,acres_perm,permittee,permit_no',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(LAND_APP_URL + '?' + q, 12000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== landAppToken) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => landAppMarker(latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn('Land application', e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadLandApp() {
+  if (!layerDefs.landApp.layer) layerDefs.landApp.layer = L.layerGroup();
+  await refreshLandApp();
+}
+map.on('moveend', refreshLandApp);
 
 //Surface Impoundments
 const SURF_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Surface_Impoundments/FeatureServer/2220/query';
@@ -7962,6 +8060,7 @@ async function addLayer(id) {
   if (id === 'cfo') await loadCfo();
   if (id === 'sampleWells') await loadSampleWells();
   if (id === 'surfImp') await loadSurfImp();
+  if (id === 'landApp') await loadLandApp();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8665,7 +8764,18 @@ hits.push({
   });
 } else if (id === 'surfImp') {
   checkLayer(def, 'Surface Impoundments', surfAttrs);
-
+} else if (id === 'landApp') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Land Application Sites',
+      layer: l,
+      attrs: landAppAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -9705,6 +9815,7 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="ccw" style="margin-left:12px; font-size:12px;">Coal Combustion Waste Impoundments</div>
   <div class="basemap-item" data-add="cfo" style="margin-left:12px; font-size:12px;">Confined Feeding Operations</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
+  <div class="basemap-item" data-add="landApp" style="margin-left:12px; font-size:12px;">Land Application Sites</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
 <div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
 <div class="basemap-item" data-add="sampleWells" style="margin-left:12px; font-size:12px;">Located Monitor Wells and Sampling Sites</div>
