@@ -2378,11 +2378,172 @@ cfo: {
   }
 },
 
+sampleWells: {
+  name: 'Located Monitor Wells and Sampling Sites',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — Located monitor wells and sampling sites',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/15'
+  }
+},
+
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+
+//IDEM Sample wells
+const SAMPLE_WELL_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/15/query';
+const SAMPLE_WELL_MIN = 12;
+const WELL_TYPE = {
+  MSWLF: 'Municipal solid waste landfill',
+  NONMSW: 'Non-municipal solid waste landfill',
+  'C/D': 'Construction/demolition site',
+  'RWS I': 'Restricted waste site, type I',
+  RWSI: 'Restricted waste site, type I',
+  'RWSI (Closure Pile)': 'Restricted waste site, type I, closure pile',
+  RWSII: 'Restricted waste site, type II',
+  RWSIII: 'Restricted waste site, type III',
+  RWSX: 'Restricted waste site',
+  LF: 'Landfill',
+  SWL: 'Solid waste landfill',
+  'Biosolids Landfill': 'Biosolids landfill',
+  'ELTF/UST': 'Excess Liability Trust Fund, underground storage tank',
+  'CFO/CAFO': 'Confined feeding operation',
+  'RCRA-LQG': 'Hazardous waste large quantity generator',
+  'RCRA-SQG': 'Hazardous waste small quantity generator',
+  'SU-NPL': 'Superfund, National Priorities List'
+};
+let sampleWellToken = 0;
+let sampleWellIcon = null;
+function sampleWellText(v) {
+  return v != null && String(v).trim() ? String(v).trim() : '';
+}
+function sampleWellDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function sampleWellVfc(type, programId) {
+  const id = sampleWellText(programId).replace(/`/g, '');
+  if (!id) return null;
+  const t = sampleWellText(type);
+  let field = '';
+  let label = '';
+  if (id.indexOf('-') !== -1) {
+    field = 'xSWProgramID';
+    label = 'Search by solid waste program id';
+  } else if (t === 'CFO/CAFO') {
+    field = 'xCFO_CAFONum';
+    label = 'Search by confined feeding number';
+  } else if (t === 'ELTF/UST') {
+    field = 'xFID';
+    label = 'Search by tank facility id';
+  } else if (t === 'VRP' || t === 'SF' || t.indexOf('SCS') === 0) {
+    field = 'xSiteNum';
+    label = 'Search by land site number';
+  }
+  if (!field) return null;
+  return {
+    label: label,
+    url: 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+      + encodeURIComponent(field + ' <contains> `' + id + '`')
+      + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc'
+  };
+}
+function sampleWellMarker(latlng) {
+  const op = layerDefs.sampleWells.opacity != null ? layerDefs.sampleWells.opacity : 1;
+  if (!sampleWellIcon) {
+    sampleWellIcon = L.icon({
+      iconUrl: 'images/olq/well_flag.png',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+  }
+  return L.marker(latlng, { icon: sampleWellIcon, opacity: op });
+}
+function sampleWellAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  const well = sampleWellText(p.wellname);
+  if (well) attrs['Well'] = well;
+  if (p.wellid != null && String(p.wellid).trim()) attrs['Well id'] = String(Math.round(Number(p.wellid)));
+  if (sampleWellText(p.samplemedium)) attrs['Sampled medium'] = sampleWellText(p.samplemedium);
+  if (sampleWellDate(p.locationdate)) attrs['Located'] = sampleWellDate(p.locationdate);
+  if (sampleWellText(p.facility_name)) attrs['Facility'] = sampleWellText(p.facility_name);
+  const type = sampleWellText(p.facility_type);
+  if (type) attrs['Facility type'] = WELL_TYPE[type] || type;
+  if (sampleWellText(p.county)) attrs['County'] = sampleWellText(p.county);
+  if (p.facility_id != null) attrs['Facility id'] = String(Math.round(Number(p.facility_id)));
+  if (sampleWellText(p.programid)) attrs['Program id'] = sampleWellText(p.programid);
+  if (p.easting != null && p.northing != null) {
+    attrs['Coordinates'] = Number(p.easting).toLocaleString(undefined, { maximumFractionDigits: 0 })
+      + ' E, ' + Number(p.northing).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' N';
+  }
+  const hit = sampleWellVfc(type, p.programid);
+  if (hit) attrs['Files'] = '<a href="' + hit.url + '" target="_blank" rel="noopener">' + hit.label + '</a>';
+  else attrs['Files'] = '<a href="https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_DOC_PAGE&Action=GetTemplatePage&Page=STANDARD_QUERY_PAGE" target="_blank" rel="noopener">Open the Virtual File Cabinet search</a>';
+  attrs['Note'] = 'This flag is a sampling point, not a water-supply well. The program id belongs to the facility. The file link searches that number. It does not open a document for this well alone.';
+  return attrs;
+}
+
+async function refreshSampleWells() {
+  const def = layerDefs.sampleWells;
+  if (!def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes('sampleWells') || map.getZoom() < SAMPLE_WELL_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++sampleWellToken;
+  const b = map.getBounds();
+  startLoad('Located Monitor Wells');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'facility_id,facility_name,facility_type,county,programid,wellid,wellname,samplemedium,locationdate,easting,northing',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(SAMPLE_WELL_URL + '?' + q, 12000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== sampleWellToken) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => sampleWellMarker(latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn('Sample wells', e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadSampleWells() {
+  if (!layerDefs.sampleWells.layer) layerDefs.sampleWells.layer = L.layerGroup();
+  await refreshSampleWells();
+}
+map.on('moveend', refreshSampleWells);
 
 //CFO Loader
 const CFO_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1400/query';
@@ -7711,6 +7872,7 @@ async function addLayer(id) {
   if (id === 'brownfields') await loadBrownfields();
   if (id === 'ccw') await loadCcw();
   if (id === 'cfo') await loadCfo();
+  if (id === 'sampleWells') await loadSampleWells();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -8397,6 +8559,18 @@ hits.push({
       layerName: 'Confined Feeding Operations',
       layer: l,
       attrs: cfoAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
+} else if (id === 'sampleWells') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Located Monitor Wells and Sampling Sites',
+      layer: l,
+      attrs: sampleWellAttrs(l.feature && l.feature.properties),
       source: def.source
     });
   });
