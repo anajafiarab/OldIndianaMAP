@@ -977,8 +977,25 @@ async function fetchWithTimeout(url, timeoutMs = 12000) {
 const viewMemory = {
   _layers: {},
   _slot(id) {
-    if (!this._layers[id]) this._layers[id] = { boxes: [], ids: new Set(), stamp: null };
+    if (!this._layers[id]) this._layers[id] = { boxes: [], ids: new Set(), feats: [], stamp: null };
     return this._layers[id];
+  },
+  _box(f) {
+    const g = f && f.geometry;
+    if (!g) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const walk = c => {
+      if (typeof c[0] === 'number') {
+        if (c[0] < minX) minX = c[0];
+        if (c[1] < minY) minY = c[1];
+        if (c[0] > maxX) maxX = c[0];
+        if (c[1] > maxY) maxY = c[1];
+        return;
+      }
+      for (let i = 0; i < c.length; i++) walk(c[i]);
+    };
+    walk(g.coordinates);
+    return minX === Infinity ? null : [minX, minY, maxX, maxY];
   },
   covers(id, bounds, stamp) {
     const s = this._layers[id];
@@ -988,12 +1005,26 @@ const viewMemory = {
   },
   fresh(id, features, keyFn) {
     const s = this._slot(id);
+    if (!s.feats) s.feats = [];
     const out = [];
     (features || []).forEach(f => {
       const k = keyFn(f);
       if (k == null || k === '' || s.ids.has(k)) return;
       s.ids.add(k);
+      s.feats.push({ f: f, box: this._box(f) });
       out.push(f);
+    });
+    return out;
+  },
+  visible(id, bounds) {
+    const s = this._layers[id];
+    if (!s || !s.feats) return [];
+    const w = bounds.getWest(), e = bounds.getEast(), so = bounds.getSouth(), no = bounds.getNorth();
+    const out = [];
+    s.feats.forEach(item => {
+      const b = item.box;
+      if (!b || b[2] < w || b[0] > e || b[3] < so || b[1] > no) return;
+      out.push(item.f);
     });
     return out;
   },
@@ -5289,16 +5320,10 @@ map.on('zoomend', updateCountyLabels);
 
 
 const PLSS_TWP_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/2/query';
+const PLSS_TWP_MIN = 10;
 let plssTwpToken = 0;
 let plssTwpLocal = null;
 
-function syncActiveCheck(id) {
-  const box = document.querySelector('.layer-item[data-id="' + id + '"] input[type=checkbox]');
-  const def = layerDefs[id];
-  if (!box || !def || !def.layer) return;
-  const on = map.hasLayer(def.layer);
-  if (box.checked !== on) box.checked = on;
-}
 function plssTwpStyle() {
   const op = layerDefs.plss.opacity != null ? layerDefs.plss.opacity : 1;
   return { color: '#000', weight: 2.25, opacity: op, fillOpacity: 0 };
@@ -5327,13 +5352,13 @@ function plssTwpKey(f) {
 function updatePLSSLabels() {
   const lyr = layerDefs.plss.layer;
   if (!lyr || !map.hasLayer(lyr)) return;
-  const show = map.getZoom() >= 11;
+  const show = map.getZoom() >= PLSS_TWP_MIN;
   lyr.eachLayer(l => {
     const tip = l.getTooltip();
     if (tip) show ? l.openTooltip() : l.closeTooltip();
   });
 }
-function addPLSS(features) {
+function showPLSS(features) {
   const def = layerDefs.plss;
   if (!map.getPane('plssTwp')) {
     map.createPane('plssTwp');
@@ -5350,14 +5375,13 @@ function addPLSS(features) {
       }
     });
   }
-  const fresh = viewMemory.fresh('plss', features, plssTwpKey);
-  if (fresh.length) def.layer.addData({ type: 'FeatureCollection', features: fresh });
+  def.layer.clearLayers();
+  if (features.length) def.layer.addData({ type: 'FeatureCollection', features: features });
   updatePLSSLabels();
-  if (!def.off && active.includes('plss')) {
+  if (!def.off && active.includes('plss') && map.getZoom() >= PLSS_TWP_MIN) {
     if (!map.hasLayer(def.layer)) def.layer.addTo(map);
     def.layer.bringToFront();
   }
-  syncActiveCheck('plss');
 }
 async function loadPLSS() {
   await refreshPLSS();
@@ -5365,68 +5389,75 @@ async function loadPLSS() {
 async function refreshPLSS() {
   const def = layerDefs.plss;
   if (def.off) return;
-  if (!active.includes('plss')) {
+  if (!active.includes('plss') || map.getZoom() < PLSS_TWP_MIN) {
     if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
     return;
   }
   const view = map.getBounds();
-  const b = view.pad(0.2);
-  if (viewMemory.covers('plss', view)) {
+  const b = view.pad(0.15);
+  const have = viewMemory.covers('plss', view);
+  if (have && def._window && def._window.contains(view) && def._zoom === map.getZoom()) {
     if (def.layer && !map.hasLayer(def.layer)) def.layer.addTo(map);
     if (def.layer) def.layer.bringToFront();
     updatePLSSLabels();
-    syncActiveCheck('plss');
     return;
   }
   const token = ++plssTwpToken;
-  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
-  startLoad('PLSS Townships');
-  try {
-    const features = [];
-    let offset = 0;
-    while (features.length < 2000) {
-      const q = new URLSearchParams({
-        where: '1=1',
-        geometry: bbox,
-        geometryType: 'esriGeometryEnvelope',
-        inSR: '4326',
-        spatialRel: 'esriSpatialRelIntersects',
-        outFields: 'meridian,twp,twpd,rng,rngd',
-        returnGeometry: 'true',
-        outSR: '4326',
-        f: 'geojson',
-        resultRecordCount: '1000',
-        resultOffset: String(offset)
-      });
-      const data = await fetchWithTimeout(PLSS_TWP_URL + '?' + q, 12000);
-      const batch = data.features || [];
-      features.push.apply(features, batch);
-      if (batch.length < 1000) break;
-      offset += batch.length;
-    }
-    if (token !== plssTwpToken) return;
-    addPLSS(features);
-    if (features.length < 2000) viewMemory.keep('plss', b);
-  } catch (e) {
-    console.warn('PLSS townships', e);
+  if (!have) {
+    const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+    startLoad('PLSS Townships');
     try {
-      if (!plssTwpLocal) plssTwpLocal = await fetch('plss.geojson').then(r => r.json());
+      const features = [];
+      let offset = 0;
+      while (features.length < 2000) {
+        const q = new URLSearchParams({
+          where: '1=1',
+          geometry: bbox,
+          geometryType: 'esriGeometryEnvelope',
+          inSR: '4326',
+          spatialRel: 'esriSpatialRelIntersects',
+          outFields: 'meridian,twp,twpd,rng,rngd',
+          returnGeometry: 'true',
+          outSR: '4326',
+          f: 'geojson',
+          resultRecordCount: '1000',
+          resultOffset: String(offset)
+        });
+        const data = await fetchWithTimeout(PLSS_TWP_URL + '?' + q, 12000);
+        const batch = data.features || [];
+        features.push.apply(features, batch);
+        if (batch.length < 1000) break;
+        offset += batch.length;
+      }
       if (token !== plssTwpToken) return;
-      const features = (plssTwpLocal.features || []).filter(f => plssFeatureHits(f, b));
-      addPLSS(features);
-      viewMemory.keep('plss', b);
-    } catch (e2) {
-      console.warn('PLSS townships backup', e2);
+      viewMemory.fresh('plss', features, plssTwpKey);
+      if (features.length < 2000) viewMemory.keep('plss', b);
+    } catch (e) {
+      console.warn('PLSS townships', e);
+      try {
+        if (!plssTwpLocal) plssTwpLocal = await fetch('plss.geojson').then(r => r.json());
+        if (token !== plssTwpToken) return;
+        const features = (plssTwpLocal.features || []).filter(f => plssFeatureHits(f, b));
+        viewMemory.fresh('plss', features, plssTwpKey);
+        viewMemory.keep('plss', b);
+      } catch (e2) {
+        console.warn('PLSS townships backup', e2);
+      }
+    } finally {
+      finishLoad();
     }
-  } finally {
-    finishLoad();
   }
+  if (token !== plssTwpToken) return;
+  showPLSS(viewMemory.visible('plss', b));
+  def._window = b;
+  def._zoom = map.getZoom();
 }
 map.on('moveend', refreshPLSS);
-map.on('zoomend', updatePLSSLabels);
 
-const PLSS_SEC_MIN = 11;
-const PLSS_SEC_LABEL = 11;
+
+//PLSS Sections Loader
+const PLSS_SEC_MIN = 12;
+const PLSS_SEC_LABEL = 13;
 const PLSS_SEC_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/3/query';
 let plssSecToken = 0;
 let plssSecLocal = null;
@@ -5455,31 +5486,31 @@ async function plssSecBackup(bounds) {
 }
 function updatePlssSecLabels() {
   const gj = layerDefs.plssSec && layerDefs.plssSec._gj;
-  if (!gj) return;
+  if (!gj || !map.hasLayer(layerDefs.plssSec.layer)) return;
   const show = map.getZoom() >= PLSS_SEC_LABEL;
   gj.eachLayer(l => {
     if (!l.getTooltip()) return;
     show ? l.openTooltip() : l.closeTooltip();
   });
 }
-function addPlssSections(features) {
+function showPlssSections(features) {
   const def = layerDefs.plssSec;
   if (!def.layer) def.layer = L.layerGroup();
   if (!def._gj) {
     def._gj = L.geoJSON(null, {
       style: plssSecStyle,
       onEachFeature: (f, l) => {
+        if (map.getZoom() < PLSS_SEC_LABEL) return;
         const n = f.properties && String(f.properties.parcel_id || '').trim();
         if (n) l.bindTooltip(n, { permanent: true, direction: 'center', className: 'plss-sec-label' });
       }
     });
     def._gj.addTo(def.layer);
   }
-  const fresh = viewMemory.fresh('plssSec', features, plssSecKey);
-  if (fresh.length) def._gj.addData({ type: 'FeatureCollection', features: fresh });
+  def._gj.clearLayers();
+  if (features.length) def._gj.addData({ type: 'FeatureCollection', features: features });
   updatePlssSecLabels();
   if (!def.off && active.includes('plssSec') && map.getZoom() >= PLSS_SEC_MIN && !map.hasLayer(def.layer)) def.layer.addTo(map);
-  syncActiveCheck('plssSec');
 }
 async function loadPlssSections() {
   if (!layerDefs.plssSec.layer) layerDefs.plssSec.layer = L.layerGroup();
@@ -5491,63 +5522,68 @@ async function refreshPlssSections() {
   if (!def.layer) def.layer = L.layerGroup();
   if (!active.includes('plssSec') || map.getZoom() < PLSS_SEC_MIN) {
     if (map.hasLayer(def.layer)) map.removeLayer(def.layer);
-    syncActiveCheck('plssSec');
     return;
   }
   const view = map.getBounds();
-  if (viewMemory.covers('plssSec', view)) {
+  const b = view.pad(0.15);
+  const have = viewMemory.covers('plssSec', view);
+  if (have && def._window && def._window.contains(view) && def._zoom === map.getZoom()) {
     if (!map.hasLayer(def.layer)) def.layer.addTo(map);
     updatePlssSecLabels();
-    syncActiveCheck('plssSec');
     return;
   }
   const token = ++plssSecToken;
-  const query = view.pad(0.15);
-  const bbox = [query.getWest(), query.getSouth(), query.getEast(), query.getNorth()].join(',');
-  startLoad('PLSS Sections');
-  try {
-    const features = [];
-    let offset = 0;
-    while (features.length < 4000) {
-      const q = new URLSearchParams({
-        where: '1=1',
-        geometry: bbox,
-        geometryType: 'esriGeometryEnvelope',
-        inSR: '4326',
-        spatialRel: 'esriSpatialRelIntersects',
-        outFields: 'parcel_id,twp,twpd,rng,rngd,search,type,meridian',
-        returnGeometry: 'true',
-        outSR: '4326',
-        f: 'geojson',
-        resultRecordCount: '1000',
-        resultOffset: String(offset)
-      });
-      const data = await fetchWithTimeout(PLSS_SEC_URL + '?' + q, 12000);
-      const batch = data.features || [];
-      features.push.apply(features, batch);
-      if (batch.length < 1000) break;
-      offset += batch.length;
-    }
-    if (token !== plssSecToken) return;
-    addPlssSections(features);
-    if (features.length < 4000) viewMemory.keep('plssSec', query);
-  } catch (e) {
-    console.warn('PLSS sections', e);
+  if (!have) {
+    const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+    startLoad('PLSS Sections');
     try {
-      const features = await plssSecBackup(query);
-      if (token !== plssSecToken) return;
-      if (features.length > 1500) {
-        console.warn('PLSS sections backup skipped, too many for this view');
-      } else {
-        addPlssSections(features);
-        viewMemory.keep('plssSec', query);
+      const features = [];
+      let offset = 0;
+      while (features.length < 2000) {
+        const q = new URLSearchParams({
+          where: '1=1',
+          geometry: bbox,
+          geometryType: 'esriGeometryEnvelope',
+          inSR: '4326',
+          spatialRel: 'esriSpatialRelIntersects',
+          outFields: 'parcel_id,twp,twpd,rng,rngd,search,type,meridian',
+          returnGeometry: 'true',
+          outSR: '4326',
+          f: 'geojson',
+          resultRecordCount: '1000',
+          resultOffset: String(offset)
+        });
+        const data = await fetchWithTimeout(PLSS_SEC_URL + '?' + q, 12000);
+        const batch = data.features || [];
+        features.push.apply(features, batch);
+        if (batch.length < 1000) break;
+        offset += batch.length;
       }
-    } catch (e2) {
-      console.warn('PLSS sections backup', e2);
+      if (token !== plssSecToken) return;
+      viewMemory.fresh('plssSec', features, plssSecKey);
+      if (features.length < 2000) viewMemory.keep('plssSec', b);
+    } catch (e) {
+      console.warn('PLSS sections', e);
+      try {
+        const features = await plssSecBackup(b);
+        if (token !== plssSecToken) return;
+        if (features.length > 1500) {
+          console.warn('PLSS sections backup skipped, too many for this view');
+        } else {
+          viewMemory.fresh('plssSec', features, plssSecKey);
+          viewMemory.keep('plssSec', b);
+        }
+      } catch (e2) {
+        console.warn('PLSS sections backup', e2);
+      }
+    } finally {
+      finishLoad();
     }
-  } finally {
-    finishLoad();
   }
+  if (token !== plssSecToken) return;
+  showPlssSections(viewMemory.visible('plssSec', b));
+  def._window = b;
+  def._zoom = map.getZoom();
 }
 map.on('moveend', refreshPlssSections);
 
