@@ -2245,12 +2245,275 @@ landfills: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Landfill_Boundaries/FeatureServer/2001'
   }
 },
+hwLoc: {
+  name: 'Hazardous Waste Locations',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — hazardous waste locations',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1500'
+  }
+},
+lust: {
+  name: 'Leaking Underground Storage Tanks',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — leaking underground storage tanks',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1600'
+  }
+},
+spills: {
+  name: 'Spills',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — spills',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1700'
+  }
+},
+scLoc: {
+  name: 'State Cleanup Locations',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — state cleanup locations',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1800'
+  }
+},
+superfund: {
+  name: 'Superfund Sites',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — Superfund sites',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/1900'
+  }
+},
+tires: {
+  name: 'Tire Sites',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — tire sites',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/2000'
+  }
+},
+ust: {
+  name: 'Underground Storage Tanks',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — underground storage tanks',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/2100'
+  }
+},
+vrp: {
+  name: 'Voluntary Remediation',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — voluntary remediation',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/2300'
+  }
+},
+wasteHandle: {
+  name: 'Waste Disposal, Storage, and Handling',
+  lazy: true,
+  group: 'Environmental',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Land Quality — waste disposal, storage, and handling',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/2400'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//OLQ Shared loader
+const OLQ_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/IDEM_Land_Sites/FeatureServer/';
+const OLQ = {
+  hwLoc:       { layer: 1500, name: 'Hazardous Waste Locations', color: '#f15a00', minZoom: 9 },
+  lust:        { layer: 1600, name: 'Leaking Underground Storage Tanks', color: '#f7f7f7', minZoom: 11 },
+  spills:      { layer: 1700, name: 'Spills', color: '#8fd14f', minZoom: 11 },
+  scLoc:       { layer: 1800, name: 'State Cleanup Locations', color: '#32e000', minZoom: 9 },
+  superfund:   { layer: 1900, name: 'Superfund Sites', color: '#f2e2a8', minZoom: 0 },
+  tires:       { layer: 2000, name: 'Tire Sites', color: '#ffff73', minZoom: 0 },
+  ust:         { layer: 2100, name: 'Underground Storage Tanks', color: '#6eb0f0', minZoom: 11 },
+  vrp:         { layer: 2300, name: 'Voluntary Remediation', color: '#c4c000', minZoom: 0 },
+  wasteHandle: { layer: 2400, name: 'Waste Disposal, Storage, and Handling', color: '#888888', minZoom: 0 }
+};
+const OLQ_ICON_DIR = 'images/olq/';
+const OLQ_ICON = {
+  lust: 'lust.png',
+  ust: 'UST.png',
+  spills: 'spills.png',
+  hwLoc: 'HW.png',
+  scLoc: 'state_cleanup.png',
+  superfund: 'superfund.png',
+  vrp: 'VRP.png'
+};
+const OLQ_WASTE_ICON = {
+  CO: 'CO.png',
+  HW: 'HW_disposal.png',
+  LD: 'LD.png',
+  PF: 'PF.png'
+};
+const olqIcons = {};
+function olqIcon(file) {
+  if (!olqIcons[file]) {
+    olqIcons[file] = L.icon({
+      iconUrl: OLQ_ICON_DIR + file,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+  }
+  return olqIcons[file];
+}
+const OLQ_TYPE = {
+  MSWL: 'Municipal solid waste landfill',
+  NSWL: 'Non-municipal solid waste landfill',
+  RWS1: 'Restricted waste site, type I',
+  RWS2: 'Restricted waste site, type II',
+  RWS3: 'Restricted waste site, type III',
+  RWS4: 'Restricted waste site, type IV',
+  RWSX: 'Restricted waste site',
+  TSD: 'Hazardous waste treatment, storage, or disposal',
+  Closed: 'Closed'
+};
+const olqToken = {};
+function olqVfc(ai) {
+  const id = String(ai == null ? '' : ai).replace(/\D/g, '');
+  if (!id) return '';
+  return 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+    + encodeURIComponent('xAIID <contains> `' + id + '`')
+    + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
+}
+function olqMarker(id, props, latlng) {
+  const op = layerDefs[id].opacity != null ? layerDefs[id].opacity : 1;
+  if (id === 'tires') {
+    return L.circleMarker(latlng, {
+      radius: 5,
+      color: '#111',
+      weight: 1,
+      opacity: op > 0 ? 1 : 0,
+      fillColor: '#111',
+      fillOpacity: op
+    });
+  }
+  let file = OLQ_ICON[id];
+  if (id === 'wasteHandle') {
+    const code = String((props && props.program) || '').trim();
+    file = OLQ_WASTE_ICON[code] || 'default.png';
+  }
+  return L.marker(latlng, { icon: olqIcon(file), opacity: op });
+}
+function olqAttrs(p) {
+  p = p || {};
+  const text = v => v != null && String(v).trim() ? String(v).trim() : '';
+  const attrs = {};
+  if (text(p.agency_interest_name)) attrs['Name'] = text(p.agency_interest_name);
+  const place = [text(p.physical_address), text(p.municipality), text(p.zip_code)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  if (p.agency_interest_id) attrs['Agency interest'] = String(p.agency_interest_id);
+  const prog = text(p.regulatory_program_id);
+  if (prog && prog !== String(p.agency_interest_id || '')) attrs['Program ID'] = prog;
+  const program = text(p.program);
+  if (program === 'LD' || program === 'HW' || program === 'PF' || program === 'CO') {
+    const labels = { LD: 'Land disposal', HW: 'Hazardous waste', PF: 'Processing facility', CO: 'CO' };
+    attrs['Program'] = labels[program];
+  }
+  const sub = text(p.sub_program);
+  if (OLQ_TYPE[sub]) attrs['Type'] = OLQ_TYPE[sub];
+  else if (sub && (program === 'LD' || program === 'PF' || program === 'HW' || program === 'CO')) attrs['Type'] = sub;
+  if (text(p.reference_point)) attrs['Reference point'] = text(p.reference_point);
+  if (p.accuracy != null && text(p.accuracy_units)) attrs['Accuracy'] = p.accuracy + ' ' + text(p.accuracy_units);
+  const recorded = Number(p.data_collection_date);
+  if (recorded) {
+    const d = new Date(recorded);
+    if (!isNaN(d.getTime())) attrs['Point recorded'] = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  const vfc = olqVfc(p.agency_interest_id);
+  if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
+  attrs['Note'] = 'A point from the Office of Land Quality monthly location database. It is not a status, and it is not a facility boundary.';
+  return attrs;
+}
+async function refreshOlq(id) {
+  const spec = OLQ[id];
+  const def = layerDefs[id];
+  if (!spec || !def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes(id) || map.getZoom() < spec.minZoom) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = (olqToken[id] = (olqToken[id] || 0) + 1);
+  const b = map.getBounds();
+  startLoad(spec.name);
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'agency_interest_id,regulatory_program_id,agency_interest_name,program,sub_program,reference_point,physical_address,municipality,zip_code,data_collection_date,accuracy,accuracy_units',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(OLQ_URL + spec.layer + '/query?' + q, 12000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== olqToken[id]) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => olqMarker(id, f.properties || {}, latlng)
+    });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn(spec.name, e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadOlq(id) {
+  if (!layerDefs[id].layer) layerDefs[id].layer = L.layerGroup();
+  await refreshOlq(id);
+}
+function refreshOlqAll() {
+  Object.keys(OLQ).forEach(id => { if (active.includes(id)) refreshOlq(id); });
+}
+map.on('moveend', refreshOlqAll);
 
 const LANDFILL_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Landfill_Boundaries/FeatureServer/2001/query';
 function landfillStyle() {
@@ -7069,6 +7332,7 @@ async function addLayer(id) {
   if (id === 'parcels') refreshParcels();
   if (id === 'plssSec') await loadPlssSections();
   if (id === 'landfills') await loadLandfills();
+  if (OLQ[id]) await loadOlq(id);
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -7717,8 +7981,20 @@ hits.push({
     if (file.indexOf('http') === 0) attrs['Program file'] = `<a href="${file}" target="_blank" rel="noopener">Open</a>`;
     const vfc = landfillVfc(p.master_ai_id);
     if (vfc) attrs['Virtual File Cabinet'] = `<a href="${vfc}" target="_blank" rel="noopener">Search by agency interest</a>`;
-    attrs['Note'] = 'IDEM digitized this line from photographs, lidar, or a surveyed map. Current as of January 30, 2023. It is not a survey of the parcel.';
+    //attrs['Note'] = 'IDEM digitized this line from photographs, lidar, or a surveyed map. Current as of January 30, 2023. It is not a survey of the parcel.';
     return attrs;
+  });
+  } else if (OLQ[id]) {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: OLQ[id].name,
+      layer: l,
+      attrs: olqAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
   });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
@@ -8753,7 +9029,17 @@ const sidebar = document.getElementById('sidebar');
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Environmental</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  
+  <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
+<div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
+<div class="basemap-item" data-add="spills" style="margin-left:12px; font-size:12px;">Spills</div>
+<div class="basemap-item" data-add="scLoc" style="margin-left:12px; font-size:12px;">State Cleanup Locations</div>
+<div class="basemap-item" data-add="superfund" style="margin-left:12px; font-size:12px;">Superfund Sites</div>
+<div class="basemap-item" data-add="tires" style="margin-left:12px; font-size:12px;">Tire Sites</div>
+<div class="basemap-item" data-add="ust" style="margin-left:12px; font-size:12px;">Underground Storage Tanks</div>
+<div class="basemap-item" data-add="vrp" style="margin-left:12px; font-size:12px;">Voluntary Remediation</div>
+<div class="basemap-item" data-add="wasteHandle" style="margin-left:12px; font-size:12px;">Waste Disposal, Storage, and Handling</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Facilities</div>
