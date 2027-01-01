@@ -317,7 +317,7 @@ html, body {
   box-shadow: none;
   font-size: 11px;
   font-weight: bold;
-  color: #5a3a1a;
+  color: #111;
   text-shadow: 1px 1px 1px #fff;
 }
 .county-label {
@@ -1561,14 +1561,15 @@ counties: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/County_Boundaries_of_Indiana_2023/FeatureServer'
   }
 },
+//PLSS Townships
   plss: {
     name: 'PLSS Townships',
     lazy: true,          // ← add this
     load: loadPLSS,      // ← point at the existing function
     group: 'Boundaries',
     layer: null,
-    opacity: 0.5,
-    fillScale: 0.15,
+    opacity: 1,
+    fillScale: 0,
     source: { label: 'Indiana GIO PLSS Townships', url: 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/2' }
   },
 
@@ -5254,24 +5255,104 @@ map.on('zoomend', updateCountyLabels);
 
 
 // PLSS (lazy)
+const PLSS_TWP_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/2/query';
+let plssTwpToken = 0;
+let plssTwpLocal = null;
+
+function plssTwpStyle() {
+  const op = layerDefs.plss.opacity != null ? layerDefs.plss.opacity : 1;
+  return { color: '#000', weight: 2.25, opacity: op, fillOpacity: 0 };
+}
+function plssFeatureHits(f, b) {
+  const g = f.geometry;
+  if (!g) return false;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const walk = c => {
+    if (typeof c[0] === 'number') {
+      if (c[0] < minX) minX = c[0];
+      if (c[1] < minY) minY = c[1];
+      if (c[0] > maxX) maxX = c[0];
+      if (c[1] > maxY) maxY = c[1];
+      return;
+    }
+    for (let i = 0; i < c.length; i++) walk(c[i]);
+  };
+  walk(g.coordinates);
+  return !(maxX < b.getWest() || minX > b.getEast() || maxY < b.getSouth() || minY > b.getNorth());
+}
+function drawPLSS(features) {
+  const def = layerDefs.plss;
+  if (!map.getPane('plssTwp')) {
+    map.createPane('plssTwp');
+    map.getPane('plssTwp').style.zIndex = 410;
+  }
+  if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
+  def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+    pane: 'plssTwp',
+    style: plssTwpStyle,
+    onEachFeature: (f, l) => {
+      const p = f.properties || {};
+      const label = (p.twp && p.rng) ? 'T' + p.twp + String(p.twpd || '').trim() + ' R' + p.rng + String(p.rngd || '').trim() : '';
+      if (label) l.bindTooltip(label, { permanent: true, direction: 'center', className: 'plss-label' });
+    }
+  });
+  updatePLSSLabels();
+  if (active.includes('plss')) def.layer.addTo(map);
+}
 async function loadPLSS() {
-  if (layerDefs.plss.layer) return;               // already loaded
-  startLoad('PLSS');
+  await refreshPLSS();
+}
+async function refreshPLSS() {
+  const def = layerDefs.plss;
+  if (!active.includes('plss')) {
+    if (def.layer && map.hasLayer(def.layer)) map.removeLayer(def.layer);
+    return;
+  }
+  const token = ++plssTwpToken;
+  const b = map.getBounds().pad(0.2);
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+  startLoad('PLSS Townships');
   try {
-    const data = await fetch('plss.geojson').then(r => r.json());
-    layerDefs.plss.layer = L.geoJSON(data, {
-      style: { color: '#8B4513', weight: 0.5, fillOpacity: 0.15 },
-      onEachFeature: (f, l) => {
-        const p = f.properties;
-        const label = (p.twp && p.rng) ? `T${p.twp}${(p.twpd||'').trim()} R${p.rng}${(p.rngd||'').trim()}` : '';
-        if (label) l.bindTooltip(label, { permanent: true, direction: 'center', className: 'plss-label' });
-      }
-    });
-    updatePLSSLabels();
+    const features = [];
+    let offset = 0;
+    while (features.length < 2000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        geometry: bbox,
+        geometryType: 'esriGeometryEnvelope',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: 'meridian,twp,twpd,rng,rngd',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '1000',
+        resultOffset: String(offset)
+      });
+      const r = await fetch(PLSS_TWP_URL + '?' + q);
+      if (!r.ok) throw new Error('plss townships');
+      const data = await r.json();
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (token !== plssTwpToken) return;
+    drawPLSS(features);
+  } catch (e) {
+    console.warn('PLSS townships', e);
+    try {
+      if (!plssTwpLocal) plssTwpLocal = await fetch('plss.geojson').then(r => r.json());
+      if (token !== plssTwpToken) return;
+      drawPLSS((plssTwpLocal.features || []).filter(f => plssFeatureHits(f, b)));
+    } catch (e2) {
+      console.warn('PLSS townships backup', e2);
+    }
   } finally {
     finishLoad();
   }
 }
+map.on('moveend', refreshPLSS);
 
 
 function updatePLSSLabels() {
@@ -5287,7 +5368,7 @@ map.on('zoomend', updatePLSSLabels);
 
 //PLSS Sections loader
 const PLSS_SEC_MIN = 11;
-const PLSS_SEC_LABEL = 13;
+const PLSS_SEC_LABEL = 12;
 const PLSS_SEC_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/PLSS_1/FeatureServer/3/query';
 let plssSecToken = 0;
 
@@ -5461,7 +5542,7 @@ function refreshParcels() {
     '&geometryType=esriGeometryEnvelope' +
     '&inSR=4326&outSR=4326' +
     '&spatialRel=esriSpatialRelIntersects' +
-    '&outFields=parcel_id,state_parcel_id,prop_add,prop_city,prop_zip,dlgf_prop_class_code,source_originator,tax_county,esri_poname' +
+    '&outFields=parcel_id,state_parcel_id,prop_add,prop_city,prop_zip,dlgf_prop_address,dlgf_prop_address_city,dlgf_prop_address_zip,esri_zip,dlgf_prop_class_code,source_originator,tax_county,esri_poname' +
     '&geometryPrecision=5' +
     '&f=geojson' +
     '&resultRecordCount=2000';
@@ -6964,16 +7045,27 @@ if (id === 'counties') {
         'Range Direction': (p.rngd || '').trim() || '—'
       }));
       } else if (id === 'plssSec') {
-  checkLayer(def, 'PLSS Sections', p => {
-    const t = p.twp ? 'T' + p.twp + String(p.twpd || '').trim() : '';
-    const r = p.rng ? 'R' + p.rng + String(p.rngd || '').trim() : '';
-    const attrs = {};
-    if (p.parcel_id) attrs['Section'] = String(p.parcel_id).trim();
-    if (t) attrs['Township'] = t;
-    if (r) attrs['Range'] = r;
-    if (p.meridian) attrs['Meridian'] = String(p.meridian).trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-    if (p.type && String(p.type).trim() !== 'SEC') attrs['Type'] = String(p.type).trim();
-    return attrs;
+} else if (id === 'plssSec') {
+  def.layer.eachLayer(group => {
+    const layers = group.eachLayer ? group : { eachLayer: fn => fn(group) };
+    layers.eachLayer(l => {
+      if (!l.feature || !pointInLayer(e.latlng, l)) return;
+      const p = l.feature.properties || {};
+      const td = String(p.twpd || '').trim();
+      const rd = String(p.rngd || '').trim();
+      const attrs = {};
+      if (p.parcel_id) attrs['Section'] = String(p.parcel_id).trim();
+      if (p.twp) attrs['Township'] = 'T' + p.twp + td;
+      if (p.rng) attrs['Range'] = 'R' + p.rng + rd;
+      if (p.meridian) attrs['Meridian'] = String(p.meridian).trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+      if (p.type && String(p.type).trim() !== 'SEC') attrs['Type'] = String(p.type).trim();
+      hits.push({
+        layerName: 'PLSS Sections',
+        layer: l,
+        attrs: attrs,
+        source: def.source || null
+      });
+    });
   });
     } else if (id === 'soils') {
       checkLayer(def, 'SSURGO Soil Map Units', p => {
