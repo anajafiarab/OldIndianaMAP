@@ -2394,13 +2394,34 @@ function olqIcon(file) {
 const OLQ_TYPE = {
   MSWL: 'Municipal solid waste landfill',
   NSWL: 'Non-municipal solid waste landfill',
+  CDSL: 'Construction/demolition site',
+  CFSL: 'Clean fill',
+  ODSL: 'Open dump',
+  SANL: 'Sanitary landfill',
+  SUIL: 'Surface impoundment',
   RWS1: 'Restricted waste site, type I',
   RWS2: 'Restricted waste site, type II',
   RWS3: 'Restricted waste site, type III',
   RWS4: 'Restricted waste site, type IV',
   RWSX: 'Restricted waste site',
+  Closed: 'Closed',
+  CFV: 'Composting (vegetative)',
+  CFOG: 'Composting of confined feeding waste',
+  ALFP: 'Alternate fuel processor',
+  INNP: 'Incinerator',
+  INPP: 'Incinerator',
+  IWNP: 'Incinerator',
+  MRFP: 'Material recovery facility',
+  MWPP: 'Medical waste processor',
+  PF: 'Processing facility',
+  PFOP: 'Processing facility, other',
+  RECP: 'Recycling',
+  TSPF: 'Transfer station',
   TSD: 'Hazardous waste treatment, storage, or disposal',
-  Closed: 'Closed'
+  WTPS: 'Waste tire processing',
+  WTSS: 'Waste tire storage',
+  MGP: 'Manufactured gas plant',
+  LU: 'Leaking underground storage tank'
 };
 const olqToken = {};
 function olqVfc(ai) {
@@ -2429,7 +2450,7 @@ function olqMarker(id, props, latlng) {
   }
   return L.marker(latlng, { icon: olqIcon(file), opacity: op });
 }
-function olqAttrs(p) {
+function olqAttrs(id, p) {
   p = p || {};
   const text = v => v != null && String(v).trim() ? String(v).trim() : '';
   const attrs = {};
@@ -2441,11 +2462,13 @@ function olqAttrs(p) {
   if (prog && prog !== String(p.agency_interest_id || '')) attrs['Program ID'] = prog;
   const program = text(p.program);
   if (program === 'LD' || program === 'HW' || program === 'PF' || program === 'CO') {
-    const labels = { LD: 'Land disposal', HW: 'Hazardous waste', PF: 'Processing facility', CO: 'CO' };
+    const labels = { LD: 'Land disposal', HW: 'Hazardous waste', PF: 'Processing facility', CO: 'Composting' };
     attrs['Program'] = labels[program];
   }
   const sub = text(p.sub_program);
-  if (OLQ_TYPE[sub]) attrs['Type'] = OLQ_TYPE[sub];
+  if (sub === 'LU' && id !== 'ust') {
+    // The leaking-tank layer is already that fact.
+  } else if (OLQ_TYPE[sub]) attrs['Type'] = OLQ_TYPE[sub];
   else if (sub && (program === 'LD' || program === 'PF' || program === 'HW' || program === 'CO')) attrs['Type'] = sub;
   if (text(p.reference_point)) attrs['Reference point'] = text(p.reference_point);
   if (p.accuracy != null && text(p.accuracy_units)) attrs['Accuracy'] = p.accuracy + ' ' + text(p.accuracy_units);
@@ -2456,7 +2479,7 @@ function olqAttrs(p) {
   }
   const vfc = olqVfc(p.agency_interest_id);
   if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
-  attrs['Note'] = 'A point from the Office of Land Quality monthly location database. It is not a status, and it is not a facility boundary.';
+  //attrs['Note'] = 'A point from the Office of Land Quality monthly location database. It is not a status, and it is not a facility boundary.';
   return attrs;
 }
 async function refreshOlq(id) {
@@ -7992,7 +8015,7 @@ hits.push({
     hits.push({
       layerName: OLQ[id].name,
       layer: l,
-      attrs: olqAttrs(l.feature && l.feature.properties),
+      attrs: olqAttrs(id, l.feature && l.feature.properties),
       source: def.source
     });
   });
