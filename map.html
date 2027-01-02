@@ -512,6 +512,33 @@ html, body {
 }
 #pdms-well-controls input[type=checkbox]:active { background: #e0e0e0; }
 /* Windows-style checkboxes */
+.igs-pipe-check {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  flex-shrink: 0;
+  border: 1px solid #808080;
+  background: #fff;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #404040;
+  cursor: pointer;
+  position: relative;
+  margin: 0 5px 0 0;
+  vertical-align: middle;
+}
+.igs-pipe-check:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -3px;
+  left: 0;
+  font-size: 11px;
+  color: #000;
+  font-weight: bold;
+  line-height: 1;
+}
+.igs-pipe-check:active { background: #e0e0e0; }
+
 .la-check {
   -webkit-appearance: none;
   appearance: none;
@@ -2564,12 +2591,64 @@ places: {
     url: 'https://www.cdc.gov/places/'
   }
 },
+gas2019: {
+  name: 'Major Natural Gas Pipelines (2019)',
+  lazy: true,
+  load: loadGas2019,
+  group: 'Utilities',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Indiana GIO — Major Natural Gas Pipelines 2019, from HIFLD / EIA',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Major_Natural_Gas_Pipelines_2019/FeatureServer/9'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//2019 gas pipeilines loader
+const GAS2019_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Major_Natural_Gas_Pipelines_2019/FeatureServer/9/query';
+function gas2019Style() {
+  const op = layerDefs.gas2019.opacity != null ? layerDefs.gas2019.opacity : 1;
+  return { color: '#e69973', weight: 3, opacity: op };
+}
+function gas2019Attrs(p) {
+  p = p || {};
+  const attrs = {};
+  const operator = String(p.operator || '').trim();
+  if (operator) attrs['Operator'] = operator;
+  const kind = String(p.typepipe || '').trim();
+  if (kind) attrs['Type'] = kind;
+  attrs['Product'] = 'Natural gas';
+  attrs['Note'] = 'Major natural gas transmission pipelines in Indiana as of 2019. Indiana GIO saved this from the Homeland Infrastructure Foundation-Level Data set on May 19, 2023. The lines come from the Energy Information Administration, chiefly FERC Form 567. There is no diameter and no depth. The operator is the name in that snapshot. This layer is not intended as a locate.';
+  return attrs;
+}
+async function loadGas2019() {
+  const def = layerDefs.gas2019;
+  if (def._ready) return;
+  startLoad('Major Natural Gas Pipelines (2019)');
+  try {
+    const q = new URLSearchParams({
+      where: '1=1',
+      outFields: 'typepipe,operator',
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultRecordCount: '500'
+    });
+    const data = await fetchJson(GAS2019_URL + '?' + q, 60000);
+    def.layer = L.geoJSON(data, { renderer: utilCanvas, style: gas2019Style });
+    def._ready = true;
+  } catch (e) {
+    console.warn('Major gas pipelines', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //PLACES loader
 const PLACES_URL = 'https://services3.arcgis.com/ZvidGQkLaDJxRSJ2/ArcGIS/rest/services/PLACES_LocalData_for_BetterHealth/FeatureServer/3/query';
@@ -2678,7 +2757,7 @@ function idemAirAttrs(p) {
   if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by source id</a>';
   const where = {
     exact: 'Geocoded to the street address.',
-    nonexact: 'Census did not take this address exactly. The point can sit a house or two off.',
+    nonexact: 'Census did not take this address exactly. Actual location may vary.',
     address: 'Census missed this address. A second geocoder matched the street address.',
     street: 'Matched to the street, not a rooftop.',
     intersection: 'Matched to the intersection named in the address.'
@@ -9128,6 +9207,7 @@ async function addLayer(id) {
   if (id === 'airFac') await loadAirFac();
   if (id === 'idemAir') await loadIdemAir();
   if (id === 'places') await loadPlaces();
+  if (id === 'gas2019') await loadGas2019();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9984,9 +10064,27 @@ hits.push({
     'Depression': placesPct(p.DEPRESSION_CrudePrev),
     'Current smoking': placesPct(p.CSMOKING_CrudePrev),
     'Obesity': placesPct(p.OBESITY_CrudePrev),
-    'Note': 'CDC PLACES, 2025 release. Each figure is the estimated share of adults in this census tract. Cancer is adults who have ever been told they have cancer other than skin cancer, or melanoma. The tract color uses that cancer figure: under 6% is pale, 8 to 10% is the middle of Indiana, and 12% and above is the darkest. These come from the Behavioral Risk Factor Surveillance System, the 2020 census, and the American Community Survey. They are not a count of new cases, and they are not a measurement taken at a landfill, a well, or a stack. The age of the people living in the tract moves the cancer figure more than any one site.'
+    'Note': 'CDC PLACES, 2025 release. Each figure is the estimated share of adults in this census tract. Cancer is adults who have ever been told they have cancer other than skin cancer, or melanoma. The tract color uses that cancer figure: under 6% is pale, 8 to 10% is the middle of Indiana, and 12% and above is the darkest. These come from the Behavioral Risk Factor Surveillance System, the 2020 census, and the American Community Survey. They are not a count of new cases. The data are likely sensitive to the age of the people living in the tract. See the <a href="https://www.cdc.gov/places/about/index.html" target="_blank" rel="noopener">CDC PLACES</a> page for more information.'
   }));
- } else if (id === 'sanborn') {
+ } else if (id === 'gas2019') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  const walk = layer => {
+    if (!layer) return;
+    if (layer.feature && layer.closestLayerPoint) {
+      const near = layer.closestLayerPoint(clickPt);
+      if (near && clickPt.distanceTo(near) <= 10) {
+        hits.push({
+          layerName: 'Major Natural Gas Pipelines (2019)',
+          layer: layer,
+          attrs: gas2019Attrs(layer.feature.properties || {}),
+          source: def.source
+        });
+      }
+    }
+    if (layer.eachLayer) layer.eachLayer(walk);
+  };
+  walk(def.layer);
+} else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
     if (!l.getLatLng) return;
@@ -11169,6 +11267,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="towers" style="margin-left:12px; font-size:12px;">Communications Towers</div>
   <div class="basemap-item" data-add="txLines" style="margin-left:12px; font-size:12px;">Electric Transmission Lines</div>
+  <div class="basemap-item" data-add="gas2019" style="margin-left:12px; font-size:12px;">Major Natural Gas Pipelines (2019)</div>
   <div class="basemap-item" data-add="igsPipes" style="margin-left:12px; font-size:12px;">Oil, Gas, and Products Pipelines</div>
   <div class="basemap-item" data-add="substations" style="margin-left:12px; font-size:12px;">Substations</div>
 
