@@ -2542,12 +2542,100 @@ airFac: {
     url: 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/1'
   }
 },
+idemAir: {
+  name: 'IDEM Air Sources',
+  lazy: true,
+  group: 'Air Quality',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'IDEM Office of Air Quality — currently permitted sources, December 1, 2026',
+    url: 'https://www.in.gov/idem/airpermit/files/permitted_sources.xlsx'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//IDEM air sources loader
+const IDEM_AIR_COLOR = {
+  'Title V': '#9b2c2c',
+  'FESOP': '#c46b1a',
+  'MSOP': '#c4a35a',
+  'SSOA': '#2c6e9b',
+  'Registration': '#5b7c4a',
+  'Exemption': '#9a9a9a',
+  'Permit by rule': '#6b3fa0'
+};
+function idemAirVfc(sourceId) {
+  const id = String(sourceId || '').replace(/^18-/, '').trim();
+  if (!id) return '';
+  return 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+    + encodeURIComponent('xSourceID <matches> `' + id + '`')
+    + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
+}
+function idemAirMarker(latlng, p) {
+  const op = layerDefs.idemAir.opacity != null ? layerDefs.idemAir.opacity : 1;
+  const closed = String((p && p.status) || '').indexOf('Closed') !== -1;
+  const fill = closed ? '#8a8a8a' : (IDEM_AIR_COLOR[p && p.family] || '#8a6a2f');
+  const radius = p && p.family === 'Title V' ? 6 : p && p.family === 'FESOP' ? 5 : 4.5;
+  return L.circleMarker(latlng, {
+    radius: radius,
+    color: '#111',
+    weight: 1,
+    opacity: op > 0 ? 1 : 0,
+    fillColor: fill,
+    fillOpacity: closed ? op * 0.45 : op
+  });
+}
+function idemAirAttrs(p) {
+  p = p || {};
+  const text = v => v != null && String(v).trim() ? String(v).trim() : '';
+  const attrs = {};
+  if (text(p.name)) attrs['Name'] = text(p.name);
+  const place = [text(p.address), text(p.city), text(p.zip)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  if (text(p.county)) attrs['Listed county'] = text(p.county);
+  if (text(p.family)) attrs['Permit'] = text(p.level) && text(p.level) !== text(p.family) ? text(p.family) + ' — ' + text(p.level) : text(p.family);
+  if (text(p.status)) attrs['Status'] = text(p.status);
+  if (text(p.issued)) attrs['Issued'] = text(p.issued);
+  if (text(p.expires)) attrs['Expires'] = text(p.expires);
+  if (text(p.sic)) attrs['SIC'] = text(p.sic);
+  if (text(p.source_id)) attrs['Source id'] = text(p.source_id);
+  if (text(p.permit_id)) attrs['Permit id'] = text(p.permit_id);
+  const vfc = idemAirVfc(p.source_id);
+  if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by source id</a>';
+  const where = {
+    exact: 'Geocoded to the street address.',
+    nonexact: 'Census did not take this address exactly. The point can sit a house or two off.',
+    address: 'Census missed this address. A second geocoder matched the street address.',
+    street: 'Matched to the street, not a rooftop.',
+    intersection: 'Matched to the intersection named in the address.'
+  }[p.geocode] || 'Geocoded from the street address.';
+  attrs['Note'] = where + (p.portable ? ' This is a portable source. The workbook address may be the yard, not the job.' : '') + ' The point is not a surveyed stack.';
+  return attrs;
+}
+async function loadIdemAir() {
+  const def = layerDefs.idemAir;
+  if (def.layer) return;
+  startLoad('IDEM Air Sources');
+  try {
+    const data = await fetch('idem_air.geojson').then(r => {
+      if (!r.ok) throw new Error('idem_air.geojson');
+      return r.json();
+    });
+    def.layer = L.geoJSON(data, {
+      pointToLayer: (f, latlng) => idemAirMarker(latlng, f.properties)
+    });
+  } catch (e) {
+    console.warn('IDEM Air Sources', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //Air Facilities (EPA FRS) Loader
 const AIR_URL = 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/1/query';
@@ -2691,34 +2779,12 @@ async function loadIgsPipes() {
   const def = layerDefs.igsPipes;
   if (def._ready) return;
   startLoad('Oil, Gas, and Products Pipelines');
-  const features = [];
-  let offset = 0;
   try {
-    while (features.length < 5000) {
-      const q = new URLSearchParams({
-        where: '1=1',
-        outFields: 'PIPE_TYPE,PIPE_SIZE,PIPE_CLASS,CO_NAME',
-        returnGeometry: 'true',
-        outSR: '4326',
-        f: 'json',
-        resultRecordCount: '500',
-        resultOffset: String(offset)
-      });
-      const data = await fetchJson(IGS_PIPE_URL + '?' + q, 60000);
-      const batch = esriLines(data);
-      features.push.apply(features, batch);
-      if ((data.features || []).length < 500) break;
-      offset += (data.features || []).length;
-    }
-    if (!features.length) throw new Error('no pipelines');
-    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: igsPipeStyle });
+    const data = await fetchJson('igsPipes.geojson', 60000);
+    def.layer = L.geoJSON(data, { renderer: utilCanvas, style: igsPipeStyle });
     def._ready = true;
   } catch (e) {
     console.warn('IGWS pipelines', e);
-    if (!def.layer && features.length) {
-      def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: igsPipeStyle });
-      def._ready = true;
-    }
   } finally {
     finishLoad();
   }
@@ -8992,6 +9058,7 @@ async function addLayer(id) {
   if (id === 'substations') await loadSubstations();
   if (id === 'igsPipes') await loadIgsPipes();
   if (id === 'airFac') await loadAirFac();
+  if (id === 'idemAir') await loadIdemAir();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9819,6 +9886,18 @@ hits.push({
       layerName: 'Air Facilities',
       layer: l,
       attrs: airAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
+} else if (id === 'idemAir') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'IDEM Air Sources',
+      layer: l,
+      attrs: idemAirAttrs(l.feature && l.feature.properties),
       source: def.source
     });
   });
@@ -10878,7 +10957,8 @@ const sidebar = document.getElementById('sidebar');
 </details>
 <details style="margin:2px 0 4px 6px;">
   <summary>Air Quality</summary>
-  <div class="basemap-item" data-add="airFac" style="margin-left:12px; font-size:12px;">Air Facilities</div>
+  <div class="basemap-item" data-add="airFac" style="margin-left:12px; font-size:12px;">EPA Air Facilities</div>
+  <div class="basemap-item" data-add="idemAir" style="margin-left:12px; font-size:12px;">IDEM Air Sources</div>
 </details>
 <details style="margin:2px 0 4px 6px;">
   <summary style="color:#888;">Water Quality</summary>
