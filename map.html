@@ -2522,7 +2522,7 @@ function towerIconName(p) {
 function towerMarker(latlng, p) {
   const file = towerIconName(p || {});
   if (!towerIcons[file]) {
-    towerIcons[file] = L.icon({ iconUrl: 'images/' + file, iconSize: [24, 24], iconAnchor: [12, 22] });
+    towerIcons[file] = L.icon({ iconUrl: 'images/comm' + file, iconSize: [24, 24], iconAnchor: [12, 22] });
   }
   const op = layerDefs.towers.opacity != null ? layerDefs.towers.opacity : 1;
   return L.marker(latlng, { icon: towerIcons[file], opacity: op });
@@ -2533,6 +2533,14 @@ function towerAttrs(p) {
   const kind = [towerText(p.STRUCTURE_DESC), towerText(p.STRUCTURE_TYPE)].filter(Boolean).join(' ');
   if (kind) attrs['Structure'] = kind;
   if (towerText(p.SITE_TYPE)) attrs['Registration'] = towerText(p.SITE_TYPE);
+  if (towerText(p.CALL_SIGNS)) {
+  attrs['Call signs'] = towerText(p.CALL_SIGNS).split(';').map(s => {
+    const sign = s.trim();
+    if (!sign) return '';
+    const url = 'https://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp?licSearchType=uls&licCallsign=' + encodeURIComponent(sign);
+    return '<a href="' + url + '" target="_blank" rel="noopener">' + sign + '</a>';
+  }).filter(Boolean).join(', ');
+}
   if (Number(p.STRUCTURE_HEIGHT_FT)) attrs['Height above ground'] = Number(p.STRUCTURE_HEIGHT_FT).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ft' + (Number(p.STRUCTURE_HEIGHT_M) ? ' (' + Number(p.STRUCTURE_HEIGHT_M).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m)' : '');
   const ground = towerBoth(p.ASR_GROUND_ELEV_M);
   if (ground) attrs['Ground elevation'] = ground;
@@ -2572,7 +2580,7 @@ function towerAttrs(p) {
   if (towerText(p.FAA_CIRCULAR)) attrs['FAA circular'] = towerText(p.FAA_CIRCULAR);
   if (towerText(p.FAA_EMI)) attrs['FAA EMI'] = towerText(p.FAA_EMI);
   if (towerDate(p.DATA_AS_OF)) attrs['Data as of'] = towerDate(p.DATA_AS_OF);
-  attrs['Note'] = 'Height is the registered structure. Effective radiated power is the highest power filed on a radio license matched to this site. It is not a measurement at a house, and this file does not contain antenna downtilt. The Antenna Structure Registration covers height, painting, and lighting for aircraft. It does not list transmitter power. A tower with no matched license has no wattage here. A county cellular authorization is not filed against the structure.';
+  //attrs['Note'] = 'Height is the registered structure. Effective radiated power is the highest power filed on a radio license matched to this site. It is not a measurement at a house, and this file does not contain antenna downtilt. The Antenna Structure Registration covers height, painting, and lighting for aircraft. It does not list transmitter power. A tower with no matched license has no wattage here. A county cellular authorization is not filed against the structure.';
   return attrs;
 }
 async function refreshTowers() {
@@ -2615,47 +2623,38 @@ async function loadTowers() {
   await refreshTowers();
 }
 map.on('moveend', refreshTowers);
-async function renderTowerLicenses(siteId, divId) {
-  const el = document.getElementById(divId);
-  if (!el || !siteId) return;
-  el.innerHTML = '<div style="margin-top:8px; color:#666;">Licenses…</div>';
-  try {
-    const q = new URLSearchParams({
-      where: "SITE_ID='" + String(siteId).replace(/'/g, '') + "'",
-      outFields: 'CALL_SIGN,LICENSEE_NAME,RADIO_SERVICE_DESC,SERVICE_GROUP,MAX_ERP_W,MAX_POWER_OUTPUT_W,MAX_EIRP,FREQUENCIES_MHZ,LICENSE_URL,EXPIRATION_DATE,ANT_AZIMUTHS,MAX_ANT_HEIGHT_M',
-      returnGeometry: 'false',
-      orderByFields: 'MAX_ERP_W DESC',
-      resultRecordCount: '15',
-      f: 'json'
-    });
-    const data = await fetchWithTimeout(TOWER_LIC_URL + '?' + q, 15000);
+function towerLicenseHtml(siteId) {
+  const q = new URLSearchParams({
+    where: "SITE_ID='" + String(siteId).replace(/'/g, '') + "'",
+    outFields: 'CALL_SIGN,LICENSEE_NAME,RADIO_SERVICE_DESC,MAX_ERP_W,MAX_POWER_OUTPUT_W,FREQUENCIES_MHZ,LICENSE_URL,EXPIRATION_DATE,ANT_AZIMUTHS',
+    returnGeometry: 'false',
+    orderByFields: 'MAX_ERP_W DESC',
+    resultRecordCount: '15',
+    f: 'json'
+  });
+  return fetchWithTimeout(TOWER_LIC_URL + '?' + q, 15000).then(data => {
     const rows = data.features || [];
-    if (!rows.length) {
-      el.innerHTML = '<div style="margin-top:8px;">No radio license is matched to this structure.</div>';
-      return;
-    }
+    if (!rows.length) return '<div style="margin-top:8px;">No radio license is matched to this structure.</div>';
     let html = '<div style="margin-top:8px;"><strong>Licenses matched to this structure</strong>';
     rows.forEach(f => {
       const r = f.attributes || {};
       const sign = towerText(r.CALL_SIGN);
-      const link = towerText(r.LICENSE_URL) && sign ? '<a href="' + towerText(r.LICENSE_URL) + '" target="_blank" rel="noopener">' + sign + '</a>' : sign;
+      const link = towerText(r.LICENSE_URL) && sign
+        ? '<a href="' + towerText(r.LICENSE_URL) + '" target="_blank" rel="noopener">' + sign + '</a>'
+        : sign;
       const bits = [towerText(r.LICENSEE_NAME), towerText(r.RADIO_SERVICE_DESC)];
       const erp = towerWatts(r.MAX_ERP_W);
       const out = towerWatts(r.MAX_POWER_OUTPUT_W);
       if (erp) bits.push('ERP ' + erp);
       if (out) bits.push('transmitter ' + out);
-      if (r.MAX_EIRP != null && r.MAX_EIRP !== '') bits.push('EIRP ' + r.MAX_EIRP + ' dBm');
       if (towerText(r.FREQUENCIES_MHZ)) bits.push(towerText(r.FREQUENCIES_MHZ) + ' MHz');
       if (towerText(r.ANT_AZIMUTHS)) bits.push('azimuth ' + towerText(r.ANT_AZIMUTHS) + '°');
       if (towerDate(r.EXPIRATION_DATE)) bits.push('expires ' + towerDate(r.EXPIRATION_DATE));
       html += '<div style="margin:4px 0 4px 8px;">' + link + '<div style="color:#333;">' + bits.filter(Boolean).join(' · ') + '</div></div>';
     });
     if (rows.length === 15) html += '<div style="color:#666;">Fifteen highest-power licenses are listed.</div>';
-    el.innerHTML = html + '</div>';
-  } catch (e) {
-    el.innerHTML = '';
-    console.warn('Tower licenses', e);
-  }
+    return html + '</div>';
+  }).catch(() => '');
 }
 
 //TRI Lead Loader
@@ -9318,13 +9317,20 @@ hits.push({
     if (!l.getLatLng) return;
     if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 14) return;
     const p = (l.feature && l.feature.properties) || {};
-    hits.push({
+    const hit = {
       layerName: 'Communications Towers',
       layer: l,
       attrs: towerAttrs(p),
       source: def.source,
-      towerSite: p.SITE_ID || ''
-    });
+      logsHtml: ''
+    };
+    hits.push(hit);
+    if (p.SITE_ID) {
+      towerLicenseHtml(p.SITE_ID).then(html => {
+        hit.logsHtml = html;
+        if (typeof window._showHit === 'function') window._showHit();
+      });
+    }
   });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
