@@ -987,6 +987,37 @@ async function fetchWithTimeout(url, timeoutMs = 12000) {
     throw e;
   }
 }
+// Fetch JSON with timeout using XMLHttpRequest
+function fetchJson(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.timeout = timeoutMs || 60000;
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) reject(new Error('bad response'));
+      else {
+        try { resolve(JSON.parse(xhr.responseText)); }
+        catch (e) { reject(e); }
+      }
+    };
+    xhr.onerror = () => reject(new Error('request failed'));
+    xhr.ontimeout = () => reject(new Error('timeout'));
+    xhr.send();
+  });
+}
+function esriLines(data) {
+  return (data.features || []).map(ft => {
+    const paths = (ft.geometry && ft.geometry.paths) || [];
+    if (!paths.length) return null;
+    return {
+      type: 'Feature',
+      properties: ft.attributes || {},
+      geometry: paths.length > 1
+        ? { type: 'MultiLineString', coordinates: paths }
+        : { type: 'LineString', coordinates: paths[0] }
+    };
+  }).filter(Boolean);
+}
 
 //Viewer Memory
 const viewMemory = {
@@ -2500,12 +2531,109 @@ igsPipes: {
     url: 'https://portal.igs.indiana.edu/arcgis/rest/services/Energy_Pipelines_Oil_Gas/FeatureServer/0'
   }
 },
+airFac: {
+  name: 'Air Facilities',
+  lazy: true,
+  group: 'Air Quality',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'U.S. EPA Facility Registry Service — ICIS-Air',
+    url: 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/1'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//Air Facilities (EPA FRS) Loader
+const AIR_URL = 'https://gispub.epa.gov/arcgis/rest/services/OEI/FRS_INTERESTS/MapServer/1/query';
+const AIR_STATUS = {
+  OPERATING: 'Operating',
+  'PERMANENTLY CLOSED': 'Permanently closed',
+  'TEMPORARILY CLOSED': 'Temporarily closed',
+  'UNDER CONSTRUCTION': 'Under construction'
+};
+const AIR_CLASS = {
+  'AIR MAJOR': 'Major',
+  'AIR SYNTHETIC MINOR': 'Synthetic minor',
+  'AIR MINOR': 'Minor',
+  'AIR EMISSIONS CLASSIFICATION UNKNOWN': 'Classification unknown',
+  'AIR - OTHER': 'Other'
+};
+function airMarker(latlng, p) {
+  const op = layerDefs.airFac.opacity != null ? layerDefs.airFac.opacity : 1;
+  const type = triText(p && p.INTEREST_TYPE);
+  const closed = triText(p && p.ACTIVE_STATUS).indexOf('CLOSED') !== -1;
+  let fill = '#8a6a2f', radius = 4.5;
+  if (type === 'AIR MAJOR') { fill = '#9b2c2c'; radius = 6; }
+  else if (type === 'AIR SYNTHETIC MINOR') { fill = '#c46b1a'; radius = 5; }
+  else if (type === 'AIR MINOR') { fill = '#c4a35a'; radius = 4; }
+  if (closed) fill = '#8a8a8a';
+  return L.circleMarker(latlng, {
+    radius: radius,
+    color: '#111',
+    weight: 1,
+    opacity: op > 0 ? 1 : 0,
+    fillColor: fill,
+    fillOpacity: closed ? op * 0.45 : op
+  });
+}
+function airAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  if (triText(p.PRIMARY_NAME)) attrs['Name'] = triText(p.PRIMARY_NAME);
+  const place = [triText(p.LOCATION_ADDRESS), triText(p.CITY_NAME), triText(p.COUNTY_NAME), triText(p.POSTAL_CODE)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  if (AIR_CLASS[triText(p.INTEREST_TYPE)]) attrs['Class'] = AIR_CLASS[triText(p.INTEREST_TYPE)];
+  if (AIR_STATUS[triText(p.ACTIVE_STATUS)]) attrs['Status'] = AIR_STATUS[triText(p.ACTIVE_STATUS)];
+  if (triDate(p.LAST_REPORTED_DATE)) attrs['Last reported'] = triDate(p.LAST_REPORTED_DATE);
+  if (triText(p.PGM_SYS_ID)) attrs['Air plant id'] = triText(p.PGM_SYS_ID);
+  if (triText(p.REGISTRY_ID)) attrs['Registry id'] = triText(p.REGISTRY_ID);
+  if (triText(p.COLLECT_MTH_DESC)) attrs['Location method'] = triText(p.COLLECT_MTH_DESC);
+  if (p.ACCURACY_VALUE != null && Number(p.ACCURACY_VALUE) > 0) attrs['Location accuracy'] = Number(p.ACCURACY_VALUE).toLocaleString() + ' m';
+  if (triText(p.FED_FACILITY_CODE) === 'Y') attrs['Federal facility'] = triText(p.FEDERAL_AGENCY_NAME) || 'Yes';
+  const fid = triText(p.REGISTRY_ID);
+  if (fid) attrs['Facility report'] = '<a href="https://echo.epa.gov/detailed-facility-report?fid=' + encodeURIComponent(fid) + '" target="_blank" rel="noopener">Enforcement and Compliance History Online</a>';
+  attrs['Note'] = 'Registered air source. The point is the facility entrance, not a measured exceedance. Emissions and compliance are on the report. Match the air plant id to an IDEM workbook, or search the Virtual File Cabinet by name and street.';
+  return attrs;
+}
+async function loadAirFac() {
+  const def = layerDefs.airFac;
+  if (def.layer) return;
+  startLoad('Air Facilities');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 4000) {
+      const q = new URLSearchParams({
+        where: "STATE_CODE='IN'",
+        outFields: 'REGISTRY_ID,PRIMARY_NAME,LOCATION_ADDRESS,CITY_NAME,COUNTY_NAME,POSTAL_CODE,ACCURACY_VALUE,COLLECT_MTH_DESC,LAST_REPORTED_DATE,PGM_SYS_ID,ACTIVE_STATUS,INTEREST_TYPE,FEDERAL_AGENCY_NAME,FED_FACILITY_CODE',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '2000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(AIR_URL + '?' + q, 20000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 2000) break;
+      offset += batch.length;
+    }
+    if (!features.length) throw new Error('airFac');
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, {
+      pointToLayer: (f, latlng) => airMarker(latlng, f.properties)
+    });
+  } catch (e) {
+    console.warn('Air Facilities', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //IGS Pipelines Loader
 const IGS_PIPE_URL = 'https://portal.igs.indiana.edu/arcgis/rest/services/Energy_Pipelines_Oil_Gas/FeatureServer/0/query';
@@ -2572,16 +2700,17 @@ async function loadIgsPipes() {
         outFields: 'PIPE_TYPE,PIPE_SIZE,PIPE_CLASS,CO_NAME',
         returnGeometry: 'true',
         outSR: '4326',
-        f: 'geojson',
-        resultRecordCount: '2000',
+        f: 'json',
+        resultRecordCount: '500',
         resultOffset: String(offset)
       });
-      const data = await fetchWithTimeout(IGS_PIPE_URL + '?' + q, 60000);
-      const batch = data.features || [];
+      const data = await fetchJson(IGS_PIPE_URL + '?' + q, 60000);
+      const batch = esriLines(data);
       features.push.apply(features, batch);
-      if (batch.length < 2000) break;
-      offset += batch.length;
+      if ((data.features || []).length < 500) break;
+      offset += (data.features || []).length;
     }
+    if (!features.length) throw new Error('no pipelines');
     def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: igsPipeStyle });
     def._ready = true;
   } catch (e) {
@@ -2723,9 +2852,9 @@ async function loadTxLines() {
   const def = layerDefs.txLines;
   if (def._ready) return;
   startLoad('Electric Transmission Lines');
+  const features = [];
+  let offset = 0;
   try {
-    const features = [];
-    let offset = 0;
     while (features.length < 4000) {
       const q = new URLSearchParams({
         where: '1=1',
@@ -2746,6 +2875,10 @@ async function loadTxLines() {
     def._ready = true;
   } catch (e) {
     console.warn('Transmission lines', e);
+    if (!def.layer && features.length) {
+      def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: txStyle });
+      def._ready = true;
+    }
   } finally {
     finishLoad();
   }
@@ -8858,6 +8991,7 @@ async function addLayer(id) {
   if (id === 'txLines') await loadTxLines();
   if (id === 'substations') await loadSubstations();
   if (id === 'igsPipes') await loadIgsPipes();
+  if (id === 'airFac') await loadAirFac();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9676,6 +9810,18 @@ hits.push({
     if (layer.eachLayer) layer.eachLayer(walk);
   };
   walk(def.layer);
+} else if (id === 'airFac') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    hits.push({
+      layerName: 'Air Facilities',
+      layer: l,
+      attrs: airAttrs(l.feature && l.feature.properties),
+      source: def.source
+    });
+  });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -10731,8 +10877,8 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="wasteHandle" style="margin-left:12px; font-size:12px;">Waste Disposal, Storage, and Handling</div>
 </details>
 <details style="margin:2px 0 4px 6px;">
-  <summary style="color:#888;">Air Quality</summary>
-  <div style="font-size:12px; color:#888; font-style:italic; margin:4px 0 4px 12px;">Coming soon</div>
+  <summary>Air Quality</summary>
+  <div class="basemap-item" data-add="airFac" style="margin-left:12px; font-size:12px;">Air Facilities</div>
 </details>
 <details style="margin:2px 0 4px 6px;">
   <summary style="color:#888;">Water Quality</summary>
