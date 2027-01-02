@@ -2522,7 +2522,11 @@ function towerIconName(p) {
 function towerMarker(latlng, p) {
   const file = towerIconName(p || {});
   if (!towerIcons[file]) {
-    towerIcons[file] = L.icon({ iconUrl: 'images/comm' + file, iconSize: [24, 24], iconAnchor: [12, 22] });
+  towerIcons[file] = L.icon({
+  iconUrl: 'images/comm/' + file,
+  iconSize: [35, 35],
+  iconAnchor: [17, 35]
+});
   }
   const op = layerDefs.towers.opacity != null ? layerDefs.towers.opacity : 1;
   return L.marker(latlng, { icon: towerIcons[file], opacity: op });
@@ -2533,14 +2537,7 @@ function towerAttrs(p) {
   const kind = [towerText(p.STRUCTURE_DESC), towerText(p.STRUCTURE_TYPE)].filter(Boolean).join(' ');
   if (kind) attrs['Structure'] = kind;
   if (towerText(p.SITE_TYPE)) attrs['Registration'] = towerText(p.SITE_TYPE);
-  if (towerText(p.CALL_SIGNS)) {
-  attrs['Call signs'] = towerText(p.CALL_SIGNS).split(';').map(s => {
-    const sign = s.trim();
-    if (!sign) return '';
-    const url = 'https://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp?licSearchType=uls&licCallsign=' + encodeURIComponent(sign);
-    return '<a href="' + url + '" target="_blank" rel="noopener">' + sign + '</a>';
-  }).filter(Boolean).join(', ');
-}
+  if (towerText(p.CALL_SIGNS)) attrs['Call signs'] = towerText(p.CALL_SIGNS);
   if (Number(p.STRUCTURE_HEIGHT_FT)) attrs['Height above ground'] = Number(p.STRUCTURE_HEIGHT_FT).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ft' + (Number(p.STRUCTURE_HEIGHT_M) ? ' (' + Number(p.STRUCTURE_HEIGHT_M).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m)' : '');
   const ground = towerBoth(p.ASR_GROUND_ELEV_M);
   if (ground) attrs['Ground elevation'] = ground;
