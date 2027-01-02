@@ -9512,30 +9512,37 @@ hits.push({
   });
 } else if (id === 'txLines') {
   const clickPt = map.latLngToLayerPoint(e.latlng);
-  def.layer.eachLayer(l => {
-    if (!l.closestLayerPoint) return;
-    if (clickPt.distanceTo(l.closestLayerPoint(clickPt)) > 8) return;
-    const p = (l.feature && l.feature.properties) || {};
-    hits.push({
-      layerName: 'Electric Transmission Lines',
-      layer: l,
-      attrs: txAttrs(p),
-      source: def.source
-    });
-  });
+  const walk = layer => {
+    if (!layer) return;
+    if (layer.feature && layer.closestLayerPoint) {
+      const near = layer.closestLayerPoint(clickPt);
+      if (near && clickPt.distanceTo(near) <= 10) {
+        hits.push({
+          layerName: 'Electric Transmission Lines',
+          layer: layer,
+          attrs: txAttrs(layer.feature.properties || {}),
+          source: def.source
+        });
+      }
+    }
+    if (layer.eachLayer) layer.eachLayer(walk);
+  };
+  walk(def.layer);
 } else if (id === 'substations') {
   const clickPt = map.latLngToLayerPoint(e.latlng);
-  def.layer.eachLayer(l => {
-    if (!l.getLatLng) return;
-    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
-    const p = (l.feature && l.feature.properties) || {};
-    hits.push({
-      layerName: 'Substations',
-      layer: l,
-      attrs: subAttrs(p),
-      source: def.source
-    });
-  });
+  const walk = layer => {
+    if (!layer) return;
+    if (layer.feature && layer.getLatLng && clickPt.distanceTo(map.latLngToLayerPoint(layer.getLatLng())) <= 14) {
+      hits.push({
+        layerName: 'Substations',
+        layer: layer,
+        attrs: subAttrs(layer.feature.properties || {}),
+        source: def.source
+      });
+    }
+    if (layer.eachLayer) layer.eachLayer(walk);
+  };
+  walk(def.layer);
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
