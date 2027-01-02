@@ -2482,12 +2482,108 @@ substations: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Substations/FeatureServer/5'
   }
 },
+igsPipes: {
+  name: 'Oil, Gas, and Products Pipelines',
+  lazy: true,
+  group: 'Utilities',
+  layer: null,
+  opacity: 0.9,
+  parts: { gas: true, crude: true, products: true },
+  source: {
+    label: 'IGWS pipelines, S.J. Keller, Miscellaneous Map 53 (1991)',
+    url: 'https://portal.igs.indiana.edu/arcgis/rest/services/Energy_Pipelines_Oil_Gas/FeatureServer/0'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//IGS Pipelines Loader
+const IGS_PIPE_URL = 'https://portal.igs.indiana.edu/arcgis/rest/services/Energy_Pipelines_Oil_Gas/FeatureServer/0/query';
+const IGS_PIPE_COLOR = { 'Natural Gas': '#2c6e9b', 'Crude Oil': '#6b3e26', 'Refined Products': '#d2691e' };
+function igsPipeOn(type) {
+  const parts = layerDefs.igsPipes.parts || {};
+  if (type === 'Natural Gas') return !!parts.gas;
+  if (type === 'Crude Oil') return !!parts.crude;
+  if (type === 'Refined Products') return !!parts.products;
+  return !!(parts.gas || parts.crude || parts.products);
+}
+function igsPipeStyle(f) {
+  const type = String((f && f.properties && f.properties.PIPE_TYPE) || '').trim();
+  const op = igsPipeOn(type) ? (layerDefs.igsPipes.opacity != null ? layerDefs.igsPipes.opacity : 0.9) : 0;
+  return { color: IGS_PIPE_COLOR[type] || '#666', weight: 1.75, opacity: op };
+}
+function igsPipeSize(v) {
+  const parts = String(v == null ? '' : v).split(',').map(s => s.trim()).filter(Boolean);
+  return parts.length ? parts.join(', ') + ' in' : '';
+}
+function igsPipeAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  const type = String(p.PIPE_TYPE || '').trim();
+  if (type) attrs['Product'] = type;
+  const size = igsPipeSize(p.PIPE_SIZE);
+  if (size) attrs['Diameter'] = size;
+  const klass = String(p.PIPE_CLASS || '').trim();
+  if (klass) attrs['Class'] = klass;
+  const company = String(p.CO_NAME || '').trim();
+  if (company) attrs['Operator in 1991'] = company;
+  attrs['Note'] = 'Digitized from the 1:63,360 county work maps compiled for Indiana Geological Survey Miscellaneous Map 53, S.J. Keller, 1991. The published scale is 1:500,000. The line places a pipeline in the right part of the county. It is not an as-built, it has no depth, and the operator is the name on that map. This layer is not intended as a locate.';
+  return attrs;
+}
+function renderIgsPipeControls() {
+  const el = document.getElementById('igs-pipe-controls');
+  if (!el || !layerDefs.igsPipes) return;
+  const parts = layerDefs.igsPipes.parts;
+  const row = (key, label, color) =>
+    '<label style="display:flex;align-items:center;margin:2px 0 2px 8px;font-size:12px;cursor:pointer;">'
+    + '<input type="checkbox" class="igs-pipe-check" data-pipe="' + key + '"' + (parts[key] ? ' checked' : '') + '>'
+    + '<span style="width:14px;height:3px;margin:0 6px;background:' + color + ';display:inline-block;"></span>'
+    + '<span>' + label + '</span></label>';
+  el.innerHTML = row('gas', 'Natural gas', IGS_PIPE_COLOR['Natural Gas'])
+    + row('crude', 'Crude oil', IGS_PIPE_COLOR['Crude Oil'])
+    + row('products', 'Refined products', IGS_PIPE_COLOR['Refined Products']);
+  el.querySelectorAll('.igs-pipe-check').forEach(box => {
+    box.addEventListener('change', () => {
+      layerDefs.igsPipes.parts[box.dataset.pipe] = box.checked;
+      if (layerDefs.igsPipes.layer) layerDefs.igsPipes.layer.setStyle(igsPipeStyle);
+    });
+  });
+}
+async function loadIgsPipes() {
+  const def = layerDefs.igsPipes;
+  if (def._ready) return;
+  startLoad('Oil, Gas, and Products Pipelines');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 5000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        outFields: 'PIPE_TYPE,PIPE_SIZE,PIPE_CLASS,CO_NAME',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '2000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(IGS_PIPE_URL + '?' + q, 20000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 2000) break;
+      offset += batch.length;
+    }
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { style: igsPipeStyle });
+    def._ready = true;
+  } catch (e) {
+    console.warn('IGWS pipelines', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //Substations Loader
 const SUB_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Substations/FeatureServer/5/query';
@@ -8558,6 +8654,7 @@ function syncActiveCheck(id) {
                 ${id === 'seis' ? '<div id="seis-controls"></div>' : ''}
                 ${id === 'payZones' ? '<div id="pay-controls"></div>' : ''}
                 ${id === 'landApp' ? '<div id="la-controls"></div>' : ''}
+                ${id === 'igsPipes' ? '<div id="igs-pipe-controls"></div>' : ''}
 
                 
       `;
@@ -8663,6 +8760,7 @@ if (active.includes('pdmsShows')) renderPdmsShowControls();
 if (active.includes('seis')) renderSeisControls();
 if (active.includes('payZones')) renderPayControls();
 if (active.includes('landApp')) renderLandAppControls();
+if (active.includes('igsPipes')) renderIgsPipeControls();
   }
 
 async function addLayer(id) {
@@ -8749,6 +8847,7 @@ async function addLayer(id) {
   if (id === 'towers') await loadTowers();
   if (id === 'txLines') await loadTxLines();
   if (id === 'substations') await loadSubstations();
+  if (id === 'igsPipes') await loadIgsPipes();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9539,6 +9638,27 @@ hits.push({
         attrs: subAttrs(layer.feature.properties || {}),
         source: def.source
       });
+    }
+    if (layer.eachLayer) layer.eachLayer(walk);
+  };
+  walk(def.layer);
+} else if (id === 'igsPipes') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  const walk = layer => {
+    if (!layer) return;
+    if (layer.feature && layer.closestLayerPoint) {
+      const near = layer.closestLayerPoint(clickPt);
+      if (near && clickPt.distanceTo(near) <= 10) {
+        const type = String((layer.feature.properties || {}).PIPE_TYPE || '').trim();
+        if (igsPipeOn(type)) {
+          hits.push({
+            layerName: 'Oil, Gas, and Products Pipelines',
+            layer: layer,
+            attrs: igsPipeAttrs(layer.feature.properties || {}),
+            source: def.source
+          });
+        }
+      }
     }
     if (layer.eachLayer) layer.eachLayer(walk);
   };
@@ -10724,6 +10844,7 @@ const sidebar = document.getElementById('sidebar');
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="towers" style="margin-left:12px; font-size:12px;">Communications Towers</div>
   <div class="basemap-item" data-add="txLines" style="margin-left:12px; font-size:12px;">Electric Transmission Lines</div>
+  <div class="basemap-item" data-add="igsPipes" style="margin-left:12px; font-size:12px;">Oil, Gas, and Products Pipelines</div>
   <div class="basemap-item" data-add="substations" style="margin-left:12px; font-size:12px;">Substations</div>
 
 </details>
