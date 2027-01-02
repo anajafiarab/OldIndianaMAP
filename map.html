@@ -1464,6 +1464,12 @@ scaleDiv.update = function () {
 scaleDiv.addTo(map);
 map.on('zoomend moveend', () => scaleDiv.update());
 
+//Utility repaint layer for canvas-based layers 
+const utilCanvas = L.canvas({ padding: 0.5 });
+function revealUtilLayer() {
+  requestAnimationFrame(() => map.panBy([0, 0], { animate: false }));
+}
+
  // ──────────────────────────────────────────────
 // LAYER DEFINITIONS
 // ──────────────────────────────────────────────
@@ -2557,9 +2563,9 @@ async function loadIgsPipes() {
   const def = layerDefs.igsPipes;
   if (def._ready) return;
   startLoad('Oil, Gas, and Products Pipelines');
+  const features = [];
+  let offset = 0;
   try {
-    const features = [];
-    let offset = 0;
     while (features.length < 5000) {
       const q = new URLSearchParams({
         where: '1=1',
@@ -2570,16 +2576,20 @@ async function loadIgsPipes() {
         resultRecordCount: '2000',
         resultOffset: String(offset)
       });
-      const data = await fetchWithTimeout(IGS_PIPE_URL + '?' + q, 20000);
+      const data = await fetchWithTimeout(IGS_PIPE_URL + '?' + q, 60000);
       const batch = data.features || [];
       features.push.apply(features, batch);
       if (batch.length < 2000) break;
       offset += batch.length;
     }
-    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { style: igsPipeStyle });
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: igsPipeStyle });
     def._ready = true;
   } catch (e) {
     console.warn('IGWS pipelines', e);
+    if (!def.layer && features.length) {
+      def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: igsPipeStyle });
+      def._ready = true;
+    }
   } finally {
     finishLoad();
   }
@@ -2641,7 +2651,7 @@ async function loadSubstations() {
         resultRecordCount: '2000',
         resultOffset: String(offset)
       });
-      const data = await fetchWithTimeout(SUB_URL + '?' + q, 20000);
+      const data = await fetchWithTimeout(SUB_URL + '?' + q, 60000);
       const batch = data.features || [];
       features.push.apply(features, batch);
       if (batch.length < 2000) break;
@@ -2726,13 +2736,13 @@ async function loadTxLines() {
         resultRecordCount: '2000',
         resultOffset: String(offset)
       });
-      const data = await fetchWithTimeout(TX_URL + '?' + q, 20000);
+      const data = await fetchWithTimeout(TX_URL + '?' + q, 60000);
       const batch = data.features || [];
       features.push.apply(features, batch);
       if (batch.length < 2000) break;
       offset += batch.length;
     }
-    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { style: txStyle });
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { renderer: utilCanvas, style: txStyle });
     def._ready = true;
   } catch (e) {
     console.warn('Transmission lines', e);
@@ -8854,6 +8864,9 @@ async function addLayer(id) {
     def.layer.addTo(map);
     applyOpacity(def.layer, def.opacity, def.fillScale);
   }
+  if ((id === 'txLines' || id === 'substations' || id === 'igsPipes') && def.layer && map.hasLayer(def.layer)) {
+  revealUtilLayer();
+}
   renderActive();
 }
 
