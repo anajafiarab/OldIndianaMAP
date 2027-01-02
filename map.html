@@ -2553,12 +2553,80 @@ idemAir: {
     url: 'https://www.in.gov/idem/airpermit/files/permitted_sources.xlsx'
   }
 },
+places: {
+  name: 'Health Estimates (CDC PLACES)',
+  lazy: true,
+  group: 'Land Quality',
+  layer: null,
+  opacity: 0.45,
+  source: {
+    label: 'CDC PLACES — census tract estimates, 2025 release',
+    url: 'https://www.cdc.gov/places/'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//PLACES loader
+const PLACES_URL = 'https://services3.arcgis.com/ZvidGQkLaDJxRSJ2/ArcGIS/rest/services/PLACES_LocalData_for_BetterHealth/FeatureServer/3/query';
+function placesCancerColor(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return '#d9d3c7';
+  if (n < 6) return '#f4efe4';
+  if (n < 8) return '#e6d3b0';
+  if (n < 10) return '#d4a574';
+  if (n < 12) return '#b86b45';
+  return '#8c3d2f';
+}
+function placesStyle(feature) {
+  const op = layerDefs.places.opacity != null ? layerDefs.places.opacity : 0.45;
+  const v = feature && feature.properties && feature.properties.CANCER_CrudePrev;
+  return {
+    color: '#6b5a48',
+    weight: 0.4,
+    opacity: op,
+    fillColor: placesCancerColor(v),
+    fillOpacity: op
+  };
+}
+function placesPct(v) {
+  const n = Number(v);
+  return isFinite(n) ? n.toFixed(1) + '%' : '—';
+}
+function placesTract(fips) {
+  const t = String(fips || '').slice(5);
+  if (t.length !== 6) return String(fips || '—');
+  return String(Number(t.slice(0, 4))) + '.' + t.slice(4);
+}
+async function loadPlaces() {
+  const def = layerDefs.places;
+  if (def.layer) return;
+  startLoad('Health Estimates');
+  const fields = 'CountyName,TractFIPS,TotalPopulation,CANCER_CrudePrev,CASTHMA_CrudePrev,COPD_CrudePrev,CHD_CrudePrev,BPHIGH_CrudePrev,DIABETES_CrudePrev,DEPRESSION_CrudePrev,CSMOKING_CrudePrev,OBESITY_CrudePrev';
+  try {
+    const q = new URLSearchParams({
+      where: "StateAbbr='IN'",
+      outFields: fields,
+      returnGeometry: 'true',
+      outSR: '4326',
+      geometryPrecision: '4',
+      maxAllowableOffset: '0.002',
+      f: 'geojson',
+      resultRecordCount: '2000'
+    });
+    const data = await fetchWithTimeout(PLACES_URL + '?' + q, 20000);
+    if (!data.features) throw new Error('places');
+    def.layer = L.geoJSON(data, { style: placesStyle });
+  } catch (e) {
+    console.warn('Health Estimates', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //IDEM air sources loader
 const IDEM_AIR_COLOR = {
@@ -9059,6 +9127,7 @@ async function addLayer(id) {
   if (id === 'igsPipes') await loadIgsPipes();
   if (id === 'airFac') await loadAirFac();
   if (id === 'idemAir') await loadIdemAir();
+  if (id === 'places') await loadPlaces();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9901,7 +9970,23 @@ hits.push({
       source: def.source
     });
   });
-} else if (id === 'sanborn') {
+} else if (id === 'places') {
+  checkLayer(def, 'Health Estimates (CDC PLACES)', p => ({
+    'Census tract': placesTract(p.TractFIPS),
+    'County': p.CountyName || '—',
+    'Population': p.TotalPopulation != null ? Number(p.TotalPopulation).toLocaleString() : '—',
+    'Cancer, other than skin': placesPct(p.CANCER_CrudePrev),
+    'Current asthma': placesPct(p.CASTHMA_CrudePrev),
+    'COPD': placesPct(p.COPD_CrudePrev),
+    'Coronary heart disease': placesPct(p.CHD_CrudePrev),
+    'High blood pressure': placesPct(p.BPHIGH_CrudePrev),
+    'Diabetes': placesPct(p.DIABETES_CrudePrev),
+    'Depression': placesPct(p.DEPRESSION_CrudePrev),
+    'Current smoking': placesPct(p.CSMOKING_CrudePrev),
+    'Obesity': placesPct(p.OBESITY_CrudePrev),
+    'Note': 'CDC PLACES, 2025 release. Each figure is the estimated share of adults in this census tract. Cancer is adults who have ever been told they have cancer other than skin cancer, or melanoma. The tract color uses that cancer figure: under 6% is pale, 8 to 10% is the middle of Indiana, and 12% and above is the darkest. These come from the Behavioral Risk Factor Surveillance System, the 2020 census, and the American Community Survey. They are not a count of new cases, and they are not a measurement taken at a landfill, a well, or a stack. The age of the people living in the tract moves the cancer figure more than any one site.'
+  }));
+ } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
     if (!l.getLatLng) return;
@@ -10941,6 +11026,7 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="cfo" style="margin-left:12px; font-size:12px;">Confined Feeding Operations</div>
   <div class="basemap-item" data-add="triLead" style="margin-left:12px; font-size:12px;">Facilities Reporting Lead</div>
   <div class="basemap-item" data-add="hwLoc" style="margin-left:12px; font-size:12px;">Hazardous Waste Locations</div>
+  <div class="basemap-item" data-add="places" style="margin-left:12px; font-size:12px;">Health Estimates (CDC PLACES)</div>
   <div class="basemap-item" data-add="landApp" style="margin-left:12px; font-size:12px;">Land Application Sites</div>
   <div class="basemap-item" data-add="landfills" style="margin-left:12px; font-size:12px;">Landfill Boundaries</div>
   <div class="basemap-item" data-add="lust" style="margin-left:12px; font-size:12px;">Leaking Underground Storage Tanks</div>
