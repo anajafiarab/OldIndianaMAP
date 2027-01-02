@@ -2603,12 +2603,112 @@ gas2019: {
     url: 'https://gisdata.in.gov/server/rest/services/Hosted/Major_Natural_Gas_Pipelines_2019/FeatureServer/9'
   }
 },
-
+arsenic: {
+  name: 'Private Well Arsenic (USGS)',
+  lazy: true,
+  group: 'Water Quality',
+  layer: null,
+  opacity: 0.6,
+  source: {
+    label: 'USGS — private-well arsenic, Lombard and others, 2021',
+    url: 'https://doi.org/10.5066/P90RBJXS'
+  }
+},
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//Arsenic loader
+function arsenicColor(p) {
+  const stops = [[0, [244, 240, 216]], [10, [232, 196, 92]], [25, [196, 112, 42]], [50, [120, 48, 36]], [100, [70, 24, 20]]];
+  const n = Number(p);
+  if (n <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    if (n <= stops[i][0]) {
+      const t = (n - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      return stops[i - 1][1].map((c, k) => Math.round(c + t * (stops[i][1][k] - c)));
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+function arsenicAt(latlng) {
+  const g = layerDefs.arsenic._grid;
+  if (!g) return null;
+  const c = Math.floor((latlng.lng - g.west) / g.cell);
+  const r = Math.floor((g.north - latlng.lat) / g.cell);
+  if (r < 0 || c < 0 || r >= g.rows || c >= g.cols) return null;
+  const v = Number(g.values[r][c]);
+  return v === 255 ? null : v;
+}
+async function loadArsenic() {
+  const def = layerDefs.arsenic;
+  if (def.layer) return;
+  if (typeof parseGeoraster !== 'function') {
+    alert('Overlay libraries did not load. Check the network tab for georaster.');
+    return;
+  }
+  startLoad('Private Well Arsenic');
+  try {
+    const response = await fetch('arsenic_in.tif');
+    if (!response.ok) throw new Error('arsenic_in.tif');
+    const georaster = await parseGeoraster(await response.arrayBuffer());
+    const w = georaster.width, h = georaster.height, band = georaster.values[0];
+    def._grid = {
+      west: georaster.xmin,
+      north: georaster.ymax,
+      cell: (georaster.xmax - georaster.xmin) / w,
+      rows: h,
+      cols: w,
+      values: band
+    };
+    const src = document.createElement('canvas');
+    src.width = w;
+    src.height = h;
+    const sctx = src.getContext('2d');
+    const img = sctx.createImageData(w, h);
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        const v = band[r][c];
+        if (v == null || v >= 255) continue;
+        const rgb = arsenicColor(v);
+        const i = (r * w + c) * 4;
+        img.data[i] = rgb[0];
+        img.data[i + 1] = rgb[1];
+        img.data[i + 2] = rgb[2];
+        img.data[i + 3] = 255;
+      }
+    }
+    sctx.putImageData(img, 0, 0);
+    const mercY = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const latFromMercY = y => (180 / Math.PI) * (2 * Math.atan(Math.exp(y)) - Math.PI / 2);
+    const yN = mercY(georaster.ymax), yS = mercY(georaster.ymin);
+    const sheet = document.createElement('canvas');
+    sheet.width = w;
+    sheet.height = h;
+    const dctx = sheet.getContext('2d');
+    const srcData = sctx.getImageData(0, 0, w, h);
+    const dstData = dctx.createImageData(w, h);
+    for (let row = 0; row < h; row++) {
+      const f = h === 1 ? 0 : row / (h - 1);
+      const lat = latFromMercY(yN + f * (yS - yN));
+      let srcRow = Math.round((georaster.ymax - lat) / (georaster.ymax - georaster.ymin) * (h - 1));
+      if (srcRow < 0) srcRow = 0;
+      if (srcRow > h - 1) srcRow = h - 1;
+      dstData.data.set(srcData.data.subarray(srcRow * w * 4, srcRow * w * 4 + w * 4), row * w * 4);
+    }
+    dctx.putImageData(dstData, 0, 0);
+    def.layer = L.imageOverlay(await canvasToOverlayUrl(sheet), [[georaster.ymin, georaster.xmin], [georaster.ymax, georaster.xmax]], {
+      opacity: def.opacity != null ? def.opacity : 0.6,
+      interactive: false
+    });
+  } catch (e) {
+    console.warn('Private Well Arsenic', e);
+  } finally {
+    finishLoad();
+  }
+}
 
 //2019 gas pipeilines loader
 const GAS2019_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Major_Natural_Gas_Pipelines_2019/FeatureServer/9/query';
@@ -9208,6 +9308,7 @@ async function addLayer(id) {
   if (id === 'idemAir') await loadIdemAir();
   if (id === 'places') await loadPlaces();
   if (id === 'gas2019') await loadGas2019();
+  if (id === 'arsenic') await loadArsenic();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -10084,6 +10185,28 @@ hits.push({
     if (layer.eachLayer) layer.eachLayer(walk);
   };
   walk(def.layer);
+} else if (id === 'arsenic') {
+  if (!def.layer || !map.hasLayer(def.layer)) return;
+  const pct = arsenicAt(e.latlng);
+  if (pct == null) return;
+  const g = def._grid;
+  const c = Math.floor((e.latlng.lng - g.west) / g.cell);
+  const r = Math.floor((g.north - e.latlng.lat) / g.cell);
+  const west = g.west + c * g.cell;
+  const north = g.north - r * g.cell;
+  highlight = L.rectangle([[north - g.cell, west], [north, west + g.cell]], {
+    color: '#5c3a1e', weight: 1, fillOpacity: 0
+  }).addTo(map);
+  hits.push({
+    layerName: 'Private Well Arsenic (USGS)',
+    layer: def.layer,
+    attrs: {
+      'Chance above 10 µg/L': pct + '%',
+      'Cell': '1 kilometer',
+      'Note': 'USGS boosted regression tree, Lombard and others, 2021. This is the modeled chance that water from a private domestic well in this cell exceeds 10 micrograms per liter, the federal drinking-water standard for arsenic. The model was fit to 20,450 private wells across the country and then applied to a 1-kilometer grid. It is not a laboratory result from a well on the parcel. A public water system is a different supply. Pale is a low chance. The darkest rust is about 50 percent and above. Across Indiana the middle cell is about 10 percent.'
+    },
+    source: def.source
+  });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
   def.layer.eachLayer(l => {
@@ -11145,8 +11268,8 @@ const sidebar = document.getElementById('sidebar');
   <div class="basemap-item" data-add="idemAir" style="margin-left:12px; font-size:12px;">IDEM Air Sources</div>
 </details>
 <details style="margin:2px 0 4px 6px;">
-  <summary style="color:#888;">Water Quality</summary>
-  <div style="font-size:12px; color:#888; font-style:italic; margin:4px 0 4px 12px;">Coming soon</div>
+  <summary>Water Quality</summary>
+  <div class="basemap-item" data-add="arsenic" style="margin-left:12px; font-size:12px;">Private Well Arsenic (USGS)</div>
 </details>
 
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Facilities</div>
