@@ -2449,12 +2449,214 @@ triLead: {
     url: 'https://gispub.epa.gov/arcgis/rest/services/OCSPP/TRI_NA_WhereYouLive_2024/MapServer/39'
   }
 },
+towers: {
+  name: 'Communications Towers',
+  lazy: true,
+  group: 'Utilities',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'FCC Antenna Structure Registration and Universal Licensing System, compiled as Communication Tower Sites and Radio Licenses',
+    url: 'https://services.arcgis.com/B7X7NCOKKXditlwZ/arcgis/rest/services/Communication_Tower_Sites_and_Radio_Licenses_(United_States)/FeatureServer/0'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+//Communication Towers Loader
+const TOWER_MIN = 10;
+const TOWER_URL = 'https://services.arcgis.com/B7X7NCOKKXditlwZ/arcgis/rest/services/Communication_Tower_Sites_and_Radio_Licenses_(United_States)/FeatureServer/0/query';
+const TOWER_LIC_URL = 'https://services.arcgis.com/B7X7NCOKKXditlwZ/arcgis/rest/services/Communication_Tower_Sites_and_Radio_Licenses_(United_States)/FeatureServer/1/query';
+const TOWER_FIELDS = 'SITE_ID,SITE_TYPE,SITE_NAME,OWNER,STRUCTURE_TYPE,STRUCTURE_DESC,STRUCTURE_HEIGHT_FT,STRUCTURE_HEIGHT_M,ADDRESS,CITY,LATITUDE,LONGITUDE,N_CALL_SIGNS,SERVICE_GROUPS,RADIO_SERVICES,BANDS,N_FREQUENCIES,FREQ_MIN_MHZ,FREQ_MAX_MHZ,MAX_ERP_W,MAX_ANT_HEIGHT_M,CALL_SIGNS,FIRST_GRANT_DATE,LATEST_GRANT_DATE,NEXT_EXPIRATION_DATE,LATEST_ACTION_DATE,ASR_NUM,ASR_STATUS,ASR_DATE_CONSTRUCTED,ASR_URL,ASR_GROUND_ELEV_M,ASR_OVERALL_AMSL_M,ASR_OWNER,ASR_OWNER_TYPE,ASR_OWNER_FRN,ASR_OWNER_PHONE,ASR_OWNER_EMAIL,ASR_OWNER_ADDRESS,ASR_OWNER_CITY,ASR_OWNER_STATE,ASR_OWNER_ZIP,FAA_STUDY_NUM,FAA_DETERMINATION_DATE,FAA_CIRCULAR,PAINTING_LIGHTING,FAA_EMI,DATA_AS_OF';
+let towerToken = 0;
+const towerIcons = {};
+function towerText(v) {
+  return v != null && String(v).trim() && String(v).trim().toLowerCase() !== 'null' ? String(v).trim() : '';
+}
+function towerDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function towerBoth(m) {
+  const n = Number(m);
+  if (!n) return '';
+  return Math.round(n * 3.28084).toLocaleString() + ' ft (' + n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m)';
+}
+function towerWatts(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const digits = Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1;
+  return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) + ' W';
+}
+function towerFreq(min, max) {
+  const a = Number(min), b = Number(max);
+  if (!a && !b) return '';
+  const fmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  if (a && b && Math.abs(a - b) > 0.0001) return fmt(a) + '–' + fmt(b) + ' MHz';
+  return fmt(a || b) + ' MHz';
+}
+function towerPhone(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  return towerText(v);
+}
+function towerIconName(p) {
+  const g = towerText(p.SERVICE_GROUPS);
+  const registered = towerText(p.SITE_TYPE).indexOf('Registered') === 0;
+  if (registered && !(Number(p.N_CALL_SIGNS) > 0)) return 'registered_tower_no_licenses.png';
+  if (g.indexOf('Cellular') !== -1) return 'cellular.png';
+  if (g.indexOf('Broadcast') !== -1) return 'broadcast.png';
+  if (g.indexOf('Public Safety') !== -1) return 'public_safety.png';
+  if (g.indexOf('Commercial Land Mobile') !== -1) return 'commercial_land_mobile.png';
+  if (g.indexOf('Industrial/Business') !== -1) return 'industrial_business_utility.png';
+  if (g === 'Microwave') return 'microwave_only.png';
+  if (g.indexOf('Paging') !== -1) return 'paging.png';
+  if (g.indexOf('Maritime') !== -1 || g.indexOf('Aviation') !== -1) return 'aviation_marine.png';
+  return 'other.png';
+}
+function towerMarker(latlng, p) {
+  const file = towerIconName(p || {});
+  if (!towerIcons[file]) {
+    towerIcons[file] = L.icon({ iconUrl: 'images/' + file, iconSize: [24, 24], iconAnchor: [12, 22] });
+  }
+  const op = layerDefs.towers.opacity != null ? layerDefs.towers.opacity : 1;
+  return L.marker(latlng, { icon: towerIcons[file], opacity: op });
+}
+function towerAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  const kind = [towerText(p.STRUCTURE_DESC), towerText(p.STRUCTURE_TYPE)].filter(Boolean).join(' ');
+  if (kind) attrs['Structure'] = kind;
+  if (towerText(p.SITE_TYPE)) attrs['Registration'] = towerText(p.SITE_TYPE);
+  if (Number(p.STRUCTURE_HEIGHT_FT)) attrs['Height above ground'] = Number(p.STRUCTURE_HEIGHT_FT).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ft' + (Number(p.STRUCTURE_HEIGHT_M) ? ' (' + Number(p.STRUCTURE_HEIGHT_M).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m)' : '');
+  const ground = towerBoth(p.ASR_GROUND_ELEV_M);
+  if (ground) attrs['Ground elevation'] = ground;
+  const amsl = towerBoth(p.ASR_OVERALL_AMSL_M);
+  if (amsl) attrs['Overall height'] = amsl;
+  const place = [towerText(p.ADDRESS), towerText(p.CITY)].filter(Boolean).join(', ');
+  if (place) attrs['Address'] = place;
+  const owner = towerText(p.ASR_OWNER) || towerText(p.OWNER);
+  if (owner) attrs['Owner'] = owner;
+  if (towerText(p.ASR_OWNER_TYPE)) attrs['Owner type'] = towerText(p.ASR_OWNER_TYPE);
+  if (towerText(p.ASR_OWNER_FRN)) attrs['Owner FRN'] = towerText(p.ASR_OWNER_FRN);
+  const phone = towerPhone(p.ASR_OWNER_PHONE);
+  if (phone) attrs['Phone'] = phone;
+  if (towerText(p.ASR_OWNER_EMAIL)) attrs['Email'] = '<a href="mailto:' + towerText(p.ASR_OWNER_EMAIL) + '">' + towerText(p.ASR_OWNER_EMAIL) + '</a>';
+  const mail = [towerText(p.ASR_OWNER_ADDRESS), [towerText(p.ASR_OWNER_CITY), towerText(p.ASR_OWNER_STATE), towerText(p.ASR_OWNER_ZIP)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  if (mail) attrs['Mailing address'] = mail;
+  const erp = towerWatts(p.MAX_ERP_W);
+  if (erp) attrs['Highest effective radiated power'] = erp;
+  const freq = towerFreq(p.FREQ_MIN_MHZ, p.FREQ_MAX_MHZ);
+  if (freq) attrs['Frequency range'] = freq;
+  if (Number(p.N_FREQUENCIES)) attrs['Frequencies filed'] = Number(p.N_FREQUENCIES).toLocaleString();
+  if (towerText(p.BANDS)) attrs['Bands'] = towerText(p.BANDS);
+  if (towerText(p.RADIO_SERVICES)) attrs['Radio services'] = towerText(p.RADIO_SERVICES);
+  if (towerText(p.SERVICE_GROUPS)) attrs['Service groups'] = towerText(p.SERVICE_GROUPS);
+  const ant = towerBoth(p.MAX_ANT_HEIGHT_M);
+  if (ant) attrs['Highest antenna'] = ant;
+  if (towerDate(p.FIRST_GRANT_DATE)) attrs['First grant'] = towerDate(p.FIRST_GRANT_DATE);
+  if (towerDate(p.LATEST_GRANT_DATE)) attrs['Most recent grant'] = towerDate(p.LATEST_GRANT_DATE);
+  if (towerDate(p.LATEST_ACTION_DATE)) attrs['Latest license action'] = towerDate(p.LATEST_ACTION_DATE);
+  if (towerDate(p.NEXT_EXPIRATION_DATE)) attrs['Next expiration'] = towerDate(p.NEXT_EXPIRATION_DATE);
+  if (p.ASR_NUM) attrs['ASR number'] = towerText(p.ASR_URL) ? '<a href="' + towerText(p.ASR_URL) + '" target="_blank" rel="noopener">' + p.ASR_NUM + '</a>' : String(p.ASR_NUM);
+  if (towerText(p.ASR_STATUS)) attrs['ASR status'] = towerText(p.ASR_STATUS);
+  if (towerDate(p.ASR_DATE_CONSTRUCTED)) attrs['Constructed'] = towerDate(p.ASR_DATE_CONSTRUCTED);
+  if (towerText(p.FAA_STUDY_NUM)) attrs['FAA study'] = towerText(p.FAA_STUDY_NUM);
+  if (towerDate(p.FAA_DETERMINATION_DATE)) attrs['FAA determination'] = towerDate(p.FAA_DETERMINATION_DATE);
+  if (towerText(p.PAINTING_LIGHTING)) attrs['Marking and lighting'] = 'Advisory circular chapters ' + towerText(p.PAINTING_LIGHTING);
+  if (towerText(p.FAA_CIRCULAR)) attrs['FAA circular'] = towerText(p.FAA_CIRCULAR);
+  if (towerText(p.FAA_EMI)) attrs['FAA EMI'] = towerText(p.FAA_EMI);
+  if (towerDate(p.DATA_AS_OF)) attrs['Data as of'] = towerDate(p.DATA_AS_OF);
+  attrs['Note'] = 'Height is the registered structure. Effective radiated power is the highest power filed on a radio license matched to this site. It is not a measurement at a house, and this file does not contain antenna downtilt. The Antenna Structure Registration covers height, painting, and lighting for aircraft. It does not list transmitter power. A tower with no matched license has no wattage here. A county cellular authorization is not filed against the structure.';
+  return attrs;
+}
+async function refreshTowers() {
+  const def = layerDefs.towers;
+  if (!def) return;
+  if (!def.layer) def.layer = L.layerGroup();
+  if (def.off || !active.includes('towers') || map.getZoom() < TOWER_MIN) {
+    def.layer.clearLayers();
+    return;
+  }
+  const token = ++towerToken;
+  const b = map.getBounds();
+  startLoad('Communications Towers');
+  try {
+    const q = new URLSearchParams({
+      where: "STATE='IN'",
+      geometry: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outFields: TOWER_FIELDS,
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultRecordCount: '2000'
+    });
+    const data = await fetchWithTimeout(TOWER_URL + '?' + q, 20000);
+    if (token !== towerToken) return;
+    def.layer.clearLayers();
+    const gj = L.geoJSON(data, { pointToLayer: (f, latlng) => towerMarker(latlng, f.properties) });
+    gj.eachLayer(l => def.layer.addLayer(l));
+  } catch (e) {
+    console.warn('Communications towers', e);
+  } finally {
+    finishLoad();
+  }
+}
+async function loadTowers() {
+  if (!layerDefs.towers.layer) layerDefs.towers.layer = L.layerGroup();
+  await refreshTowers();
+}
+map.on('moveend', refreshTowers);
+async function renderTowerLicenses(siteId, divId) {
+  const el = document.getElementById(divId);
+  if (!el || !siteId) return;
+  el.innerHTML = '<div style="margin-top:8px; color:#666;">Licenses…</div>';
+  try {
+    const q = new URLSearchParams({
+      where: "SITE_ID='" + String(siteId).replace(/'/g, '') + "'",
+      outFields: 'CALL_SIGN,LICENSEE_NAME,RADIO_SERVICE_DESC,SERVICE_GROUP,MAX_ERP_W,MAX_POWER_OUTPUT_W,MAX_EIRP,FREQUENCIES_MHZ,LICENSE_URL,EXPIRATION_DATE,ANT_AZIMUTHS,MAX_ANT_HEIGHT_M',
+      returnGeometry: 'false',
+      orderByFields: 'MAX_ERP_W DESC',
+      resultRecordCount: '15',
+      f: 'json'
+    });
+    const data = await fetchWithTimeout(TOWER_LIC_URL + '?' + q, 15000);
+    const rows = data.features || [];
+    if (!rows.length) {
+      el.innerHTML = '<div style="margin-top:8px;">No radio license is matched to this structure.</div>';
+      return;
+    }
+    let html = '<div style="margin-top:8px;"><strong>Licenses matched to this structure</strong>';
+    rows.forEach(f => {
+      const r = f.attributes || {};
+      const sign = towerText(r.CALL_SIGN);
+      const link = towerText(r.LICENSE_URL) && sign ? '<a href="' + towerText(r.LICENSE_URL) + '" target="_blank" rel="noopener">' + sign + '</a>' : sign;
+      const bits = [towerText(r.LICENSEE_NAME), towerText(r.RADIO_SERVICE_DESC)];
+      const erp = towerWatts(r.MAX_ERP_W);
+      const out = towerWatts(r.MAX_POWER_OUTPUT_W);
+      if (erp) bits.push('ERP ' + erp);
+      if (out) bits.push('transmitter ' + out);
+      if (r.MAX_EIRP != null && r.MAX_EIRP !== '') bits.push('EIRP ' + r.MAX_EIRP + ' dBm');
+      if (towerText(r.FREQUENCIES_MHZ)) bits.push(towerText(r.FREQUENCIES_MHZ) + ' MHz');
+      if (towerText(r.ANT_AZIMUTHS)) bits.push('azimuth ' + towerText(r.ANT_AZIMUTHS) + '°');
+      if (towerDate(r.EXPIRATION_DATE)) bits.push('expires ' + towerDate(r.EXPIRATION_DATE));
+      html += '<div style="margin:4px 0 4px 8px;">' + link + '<div style="color:#333;">' + bits.filter(Boolean).join(' · ') + '</div></div>';
+    });
+    if (rows.length === 15) html += '<div style="color:#666;">Fifteen highest-power licenses are listed.</div>';
+    el.innerHTML = html + '</div>';
+  } catch (e) {
+    el.innerHTML = '';
+    console.warn('Tower licenses', e);
+  }
+}
 
 //TRI Lead Loader
 const TRI_LEAD_URL = 'https://gispub.epa.gov/arcgis/rest/services/OCSPP/TRI_NA_WhereYouLive_2024/MapServer/39/query';
@@ -8369,6 +8571,7 @@ async function addLayer(id) {
   if (id === 'landApp') await loadLandApp();
   if (id === 'tri') await loadTri();
   if (id === 'triLead') await loadTriLead();
+  if (id === 'towers') await loadTowers();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9107,6 +9310,20 @@ hits.push({
       layer: l,
       attrs: triLeadAttrs(l.feature && l.feature.properties),
       source: def.source
+    });
+  });
+} else if (id === 'towers') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 14) return;
+    const p = (l.feature && l.feature.properties) || {};
+    hits.push({
+      layerName: 'Communications Towers',
+      layer: l,
+      attrs: towerAttrs(p),
+      source: def.source,
+      towerSite: p.SITE_ID || ''
     });
   });
 } else if (id === 'sanborn') {
@@ -10288,6 +10505,7 @@ const sidebar = document.getElementById('sidebar');
 <div style="font-weight:bold; margin:10px 0 2px; font-size:13px;">Utilities</div>
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
+  <div class="basemap-item" data-add="towers" style="margin-left:12px; font-size:12px;">Communications Towers</div>
 
 </details>
 
