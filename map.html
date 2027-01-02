@@ -2460,12 +2460,191 @@ towers: {
     url: 'https://services.arcgis.com/B7X7NCOKKXditlwZ/arcgis/rest/services/Communication_Tower_Sites_and_Radio_Licenses_(United_States)/FeatureServer/0'
   }
 },
+txLines: {
+  name: 'Electric Transmission Lines',
+  lazy: true,
+  group: 'Utilities',
+  layer: null,
+  opacity: 0.9,
+  source: {
+    label: 'Indiana transmission lines, 2022 inventory',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Electric_Power_Transmission_Lines_2022/FeatureServer/0'
+  }
+},
+substations: {
+  name: 'Substations',
+  lazy: true,
+  group: 'Utilities',
+  layer: null,
+  opacity: 1,
+  source: {
+    label: 'Indiana substations, same 2022 inventory as the transmission lines',
+    url: 'https://gisdata.in.gov/server/rest/services/Hosted/Substations/FeatureServer/5'
+  }
+},
 
 };
 
 // ──────────────────────────────────────────────
 // LOADERS
 // ──────────────────────────────────────────────
+
+//Substations Loader
+const SUB_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Substations/FeatureServer/5/query';
+const SUB_TYPE = { SUBSTATION: 'Substation', TAP: 'Tap', 'DEAD END': 'Dead end', RISER: 'Riser' };
+function subPlace(v) {
+  const s = txText(v);
+  return s ? s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()) : '';
+}
+function subMarker(latlng) {
+  if (!subMarker.icon) {
+    subMarker.icon = L.icon({ iconUrl: 'images/sub.png', iconSize: [23, 23], iconAnchor: [11, 11] });
+  }
+  const op = layerDefs.substations.opacity != null ? layerDefs.substations.opacity : 1;
+  return L.marker(latlng, { icon: subMarker.icon, opacity: op });
+}
+function subAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  const name = txText(p.name);
+  if (name && !/^UNKNOWN/i.test(name)) attrs['Name'] = name;
+  if (SUB_TYPE[txText(p.type)]) attrs['Type'] = SUB_TYPE[txText(p.type)];
+  const place = [subPlace(p.city), subPlace(p.county) ? subPlace(p.county) + ' County' : ''].filter(Boolean).join(', ');
+  if (place) attrs['Place'] = place;
+  const status = txText(p.status);
+  if (status) attrs['Status'] = status.charAt(0) + status.slice(1).toLowerCase();
+  if (Number(p.lines) > 0) attrs['Connected lines'] = String(Number(p.lines));
+  const hi = Number(p.max_volt), lo = Number(p.min_volt);
+  const ok = n => n && n > 0;
+  if (ok(hi) && ok(lo) && hi !== lo) attrs['Voltage'] = lo.toLocaleString() + '–' + hi.toLocaleString() + ' kV';
+  else if (ok(hi) || ok(lo)) attrs['Voltage'] = (ok(hi) ? hi : lo).toLocaleString() + ' kV';
+  const inferred = txText(p.max_infer) === 'Y' || txText(p.min_infer) === 'Y';
+  if (inferred) attrs['Voltage inferred'] = 'Yes';
+  else if (txText(p.max_infer) === 'N' || txText(p.min_infer) === 'N') attrs['Voltage inferred'] = 'No';
+  if (txText(p.source)) attrs['Compiled from'] = txText(p.source);
+  if (txDate(p.sourcedate)) attrs['Source date'] = txDate(p.sourcedate);
+  if (txText(p.val_method)) attrs['Checked by'] = txText(p.val_method).charAt(0) + txText(p.val_method).slice(1).toLowerCase();
+  if (txDate(p.val_date)) attrs['Checked'] = txDate(p.val_date);
+  attrs['Note'] = 'The name is the inventory name used on the transmission-line ends. A tap is a connection along a line, not a fenced station. Voltage comes from the lines matched to the point.';
+  return attrs;
+}
+async function loadSubstations() {
+  const def = layerDefs.substations;
+  if (def._ready) return;
+  startLoad('Substations');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 4000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        outFields: 'name,city,county,type,status,lines,max_volt,min_volt,max_infer,min_infer,source,sourcedate,val_method,val_date',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '2000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(SUB_URL + '?' + q, 20000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 2000) break;
+      offset += batch.length;
+    }
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { pointToLayer: (f, latlng) => subMarker(latlng) });
+    def._ready = true;
+  } catch (e) {
+    console.warn('Substations', e);
+  } finally {
+    finishLoad();
+  }
+}
+
+//High Voltage Lines Loader
+const TX_URL = 'https://gisdata.in.gov/server/rest/services/Hosted/Electric_Power_Transmission_Lines_2022/FeatureServer/0/query';
+function txText(v) {
+  const s = v != null ? String(v).trim() : '';
+  if (!s || s.toUpperCase() === 'NOT AVAILABLE' || s.toUpperCase() === 'NULL') return '';
+  return s;
+}
+function txDate(v) {
+  const n = Number(v);
+  if (!n) return '';
+  const d = new Date(n);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function txSub(v) {
+  const s = txText(v);
+  if (!s || /^UNKNOWN/i.test(s)) return '';
+  return s;
+}
+function txStyle(f) {
+  const v = Number(f && f.properties && f.properties.voltage);
+  const op = layerDefs.txLines.opacity != null ? layerDefs.txLines.opacity : 0.9;
+  let weight = 1.5;
+  if (v >= 700) weight = 3.5;
+  else if (v >= 300) weight = 2.75;
+  else if (v >= 200) weight = 2.25;
+  else if (v >= 100) weight = 1.75;
+  return { color: '#a8a800', weight: weight, opacity: op };
+}
+function txAttrs(p) {
+  p = p || {};
+  const attrs = {};
+  const owner = txText(p.owner);
+  if (owner) attrs['Owner'] = owner;
+  const kv = Number(p.voltage);
+  if (kv) attrs['Voltage'] = kv.toLocaleString() + ' kV';
+  const klass = txText(p.volt_class);
+  if (klass && klass !== String(kv)) attrs['Voltage class'] = klass;
+  const kind = txText(p.type);
+  if (kind) attrs['Line'] = kind.toLowerCase().replace(';', ',').replace(/\bac\b/g, 'AC');
+  const status = txText(p.status);
+  if (status) attrs['Status'] = status.charAt(0) + status.slice(1).toLowerCase();
+  const ends = [txSub(p.sub_1), txSub(p.sub_2)].filter(Boolean);
+  if (ends.length) attrs['Substations'] = ends.join(' to ');
+  if (txText(p.inferred) === 'Y') attrs['Inferred'] = 'Yes';
+  else if (txText(p.inferred) === 'N') attrs['Inferred'] = 'No';
+  const compiled = txText(p.source);
+  if (compiled) attrs['Compiled from'] = compiled;
+  if (txDate(p.sourcedate)) attrs['Source date'] = txDate(p.sourcedate);
+  if (txText(p.val_method)) attrs['Checked by'] = txText(p.val_method).charAt(0) + txText(p.val_method).slice(1).toLowerCase();
+  if (txDate(p.val_date)) attrs['Checked'] = txDate(p.val_date);
+  attrs['Note'] = 'A path from the 2022 statewide inventory. Inferred means it was taken from imagery or another inventory, not from a utility as-built. The line is not a right-of-way.';
+  return attrs;
+}
+async function loadTxLines() {
+  const def = layerDefs.txLines;
+  if (def._ready) return;
+  startLoad('Electric Transmission Lines');
+  try {
+    const features = [];
+    let offset = 0;
+    while (features.length < 4000) {
+      const q = new URLSearchParams({
+        where: '1=1',
+        outFields: 'owner,voltage,volt_class,type,status,inferred,sub_1,sub_2,source,sourcedate,val_method,val_date',
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '2000',
+        resultOffset: String(offset)
+      });
+      const data = await fetchWithTimeout(TX_URL + '?' + q, 20000);
+      const batch = data.features || [];
+      features.push.apply(features, batch);
+      if (batch.length < 2000) break;
+      offset += batch.length;
+    }
+    def.layer = L.geoJSON({ type: 'FeatureCollection', features: features }, { style: txStyle });
+    def._ready = true;
+  } catch (e) {
+    console.warn('Transmission lines', e);
+  } finally {
+    finishLoad();
+  }
+}
+
 //Communication Towers Loader
 const TOWER_MIN = 10;
 const TOWER_URL = 'https://services.arcgis.com/B7X7NCOKKXditlwZ/arcgis/rest/services/Communication_Tower_Sites_and_Radio_Licenses_(United_States)/FeatureServer/0/query';
@@ -8568,6 +8747,8 @@ async function addLayer(id) {
   if (id === 'tri') await loadTri();
   if (id === 'triLead') await loadTriLead();
   if (id === 'towers') await loadTowers();
+  if (id === 'txLines') await loadTxLines();
+  if (id === 'substations') await loadSubstations();
 
 
     if (def.layer && !map.hasLayer(def.layer)) {
@@ -9328,6 +9509,32 @@ hits.push({
         if (typeof window._showHit === 'function') window._showHit();
       });
     }
+  });
+} else if (id === 'txLines') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.closestLayerPoint) return;
+    if (clickPt.distanceTo(l.closestLayerPoint(clickPt)) > 8) return;
+    const p = (l.feature && l.feature.properties) || {};
+    hits.push({
+      layerName: 'Electric Transmission Lines',
+      layer: l,
+      attrs: txAttrs(p),
+      source: def.source
+    });
+  });
+} else if (id === 'substations') {
+  const clickPt = map.latLngToLayerPoint(e.latlng);
+  def.layer.eachLayer(l => {
+    if (!l.getLatLng) return;
+    if (clickPt.distanceTo(map.latLngToLayerPoint(l.getLatLng())) > 12) return;
+    const p = (l.feature && l.feature.properties) || {};
+    hits.push({
+      layerName: 'Substations',
+      layer: l,
+      attrs: subAttrs(p),
+      source: def.source
+    });
   });
 } else if (id === 'sanborn') {
   if (!def.layer || !map.hasLayer(def.layer)) return;
@@ -10509,6 +10716,8 @@ const sidebar = document.getElementById('sidebar');
 <details style="margin:2px 0 4px 6px;">
   <summary style="font-weight:600; font-size:12px; cursor:pointer; margin:2px 0;">Layers</summary>
   <div class="basemap-item" data-add="towers" style="margin-left:12px; font-size:12px;">Communications Towers</div>
+  <div class="basemap-item" data-add="txLines" style="margin-left:12px; font-size:12px;">Electric Transmission Lines</div>
+  <div class="basemap-item" data-add="substations" style="margin-left:12px; font-size:12px;">Substations</div>
 
 </details>
 
