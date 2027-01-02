@@ -3444,12 +3444,12 @@ function olqAttrs(id, p) {
   p = p || {};
   const text = v => v != null && String(v).trim() ? String(v).trim() : '';
   const attrs = {};
-  if (text(p.agency_interest_name)) attrs['Name'] = text(p.agency_interest_name);
+  if (id !== 'spills' && text(p.agency_interest_name)) attrs['Name'] = text(p.agency_interest_name);
   const place = [text(p.physical_address), text(p.municipality), text(p.zip_code)].filter(Boolean).join(', ');
   if (place) attrs['Address'] = place;
   if (p.agency_interest_id) attrs['Agency interest'] = String(p.agency_interest_id);
   const prog = text(p.regulatory_program_id);
-  if (prog && prog !== String(p.agency_interest_id || '')) attrs['Program ID'] = prog;
+  if (id !== 'spills' && prog && prog !== String(p.agency_interest_id || '')) attrs['Program ID'] = prog;
   const program = text(p.program);
   if (program === 'LD' || program === 'HW' || program === 'PF' || program === 'CO') {
     const labels = { LD: 'Land disposal', HW: 'Hazardous waste', PF: 'Processing facility', CO: 'Composting' };
@@ -3467,11 +3467,22 @@ function olqAttrs(id, p) {
     const d = new Date(recorded);
     if (!isNaN(d.getTime())) attrs['Point recorded'] = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   }
-  const vfc = olqVfc(p.agency_interest_id);
-  if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
-  //attrs['Note'] = 'A point from the Office of Land Quality monthly location database. It is not a status, and it is not a facility boundary.';
+  if (id === 'spills') {
+    const spillNo = text(p.regulatory_program_id);
+    if (spillNo) {
+      const url = 'https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText='
+        + encodeURIComponent('<ftx>' + spillNo + '</ftx> <AND> xProgram <matches> `Emergency Response`')
+        + '&listTemplateId=SearchResultsIDEM&searchFormType=standard&SearchQueryFormat=UNIVERSAL&AdvSearch=True&ResultCount=20&SortField=xDocumentDate&SortOrder=Desc';
+      attrs['Spill number'] = spillNo;
+      attrs['Virtual File Cabinet'] = '<a href="' + url + '" target="_blank" rel="noopener">Search by spill number</a>';
+    }
+  } else {
+    const vfc = olqVfc(p.agency_interest_id);
+    if (vfc) attrs['Virtual File Cabinet'] = '<a href="' + vfc + '" target="_blank" rel="noopener">Search by agency interest</a>';
+  }
   return attrs;
 }
+
 async function refreshOlq(id) {
   const spec = OLQ[id];
   const def = layerDefs[id];
